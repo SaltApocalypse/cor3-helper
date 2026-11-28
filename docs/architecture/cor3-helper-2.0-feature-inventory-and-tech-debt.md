@@ -5,10 +5,10 @@
 - **Method:** static source review of popup, content scripts, MAIN-world hooks, background scheduler, bridge contracts, tests, build/release config, and architecture docs
 - **Status legend for v1 → v2:** `Implemented` = equivalent user capability exists; `Partial` = core exists but visible scope/behavior differs; `Missing` = no counterpart found; `Unknown` = cannot confirm without runtime QA
 - **Caveat:** this is not a runtime parity sign-off. The 2.0 release line is complete; local builds use `<version>-salta.<build>`. Historical sections retain their original development labels.
-- **Last verified:** 2026-11-27 against build `2.0.13-salta.338`
+- **Last verified:** 2026-11-27 against build `2.0.14-salta.338`
 - **Current verification:** `npm run typecheck`, `npm run lint`, `npm test` (131 files / 1102 tests) and `npm run build` all pass.
 
-## Current completion snapshot (build `2.0.13-salta.338`)
+## Current completion snapshot (build `2.0.14-salta.338`)
 
 | Metric | Value |
 |---|---|
@@ -607,7 +607,7 @@ Residual risk: these changes have unit coverage but still need a live-game smoke
 - `npm run typecheck` — pass
 - `npm run lint` — pass
 - `npm test` — 131 files / 1102 tests pass
-- `npm run build` — pass, `2.0.13-salta.338`
+- `npm run build` — pass, `2.0.14-salta.338`
 
 ---
 
@@ -1675,3 +1675,16 @@ Root causes and fixes recorded from real user logs (`B.log`, `C.log`, `A.log`) a
 - **Collection dedupe:** successfully opened rows are recorded in `auto-expedition-opened` for 6 hours and passed to `payout()` as `skipIds`, so a row whose `containerOpenedAt` never updates (the game answers OK anyway) is not re-opened every cycle and no longer triggers a mailbox claim each time.
 - **Tests:** new domain coverage for slot ownership and service coverage for the skip set.
 - **Verification:** typecheck, lint, build and Vitest (131 files / 1102 tests) pass at build `2.0.13-salta.338`.
+
+---
+
+# Part 90 — Release 2.0.14-salta
+
+- **Version:** `package.json` `2.0.14`; release artifact `2.0.14-salta`; local build identity `2.0.14-salta.338`.
+- **Expedition rewards:** expired or already-consumed loot is terminal, so old archived rows no longer postpone every launch (log A/B).
+- **Expedition slot:** a completed-but-unclaimed expedition keeps the game's slot; the launch gate now waits for it, and `Maximum N active expedition allowed` retries after one minute instead of disabling Auto Expedition (log C).
+- **Collection dedupe:** opened rows are remembered for six hours, so a row whose `containerOpenedAt` never updates is not re-opened every cycle (nor triggers a mailbox claim each time).
+- **Data Upload:** the server file list is primed with `sai get.files` before `file.upload`, fixing `sai-files-not-available`.
+- **Status label:** market fetch failures show "Market data fetch failed" instead of the generic label.
+- **Packaging:** draft release only; the tag is created when the release is published.
+- **Verification:** typecheck, lint, build and Vitest (131 files / 1102 tests) pass at build `2.0.14-salta.338`.
