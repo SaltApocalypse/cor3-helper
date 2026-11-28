@@ -51,6 +51,15 @@ export interface ExpeditionPayout {
     readonly error: string | null;
 }
 
+export interface ExpeditionPayoutOptions {
+    /**
+     * Rows collected shortly before. The game can answer `open.container`
+     * successfully without ever setting `containerOpenedAt`, which made the
+     * helper re-open the same archived row (and run the mailbox) every cycle.
+     */
+    readonly skipIds?: ReadonlySet<string>;
+}
+
 export interface ExpeditionPayoutResult {
     readonly ready: number;
     readonly opened: number;
@@ -280,8 +289,11 @@ export class ExpeditionService {
         return ok(candidates);
     }
 
-    async payout(marketId: string): Promise<Result<ExpeditionPayoutResult, { readonly code: string; readonly message: string }>> {
-        const ready = await this.readyExpeditions(marketId);
+    async payout(
+        marketId: string,
+        options: ExpeditionPayoutOptions = {},
+    ): Promise<Result<ExpeditionPayoutResult, { readonly code: string; readonly message: string }>> {
+        const ready = await this.readyExpeditions(marketId, options.skipIds);
         if (!ready.ok) return ready;
         const failed: { expeditionId: string; message: string }[] = [];
         const payouts: ExpeditionPayout[] = [];
@@ -334,11 +346,14 @@ export class ExpeditionService {
         return ok({ ready: ready.value.length, opened, terminal, failed, payouts });
     }
 
-    async readyExpeditions(marketId: string): Promise<Result<readonly ActiveExpedition[], { readonly code: string; readonly message: string }>> {
+    async readyExpeditions(
+        marketId: string,
+        skipIds?: ReadonlySet<string>,
+    ): Promise<Result<readonly ActiveExpedition[], { readonly code: string; readonly message: string }>> {
         const overview = await this.overview(marketId, { includeMercenaries: false, includeConfig: false });
         if (!overview.ok) return overview;
         return ok([...overview.value.active, ...overview.value.archived]
-            .filter((entry) => isExpeditionReady(entry) && entry.containerOpenedAt === null));
+            .filter((entry) => isExpeditionReady(entry) && entry.containerOpenedAt === null && !skipIds?.has(entry.id)));
     }
 
     async openContainer(expeditionId: string): Promise<Result<unknown, { readonly code: string; readonly message: string }>> {

@@ -193,6 +193,21 @@ describe('expedition payout state', () => {
         }
     });
 
+    it('skips rows collected recently instead of probing them again', async () => {
+        let opened = 0;
+        const service = new ExpeditionService(payoutPort(async () => {
+            opened += 1;
+            return { ok: true, value: undefined };
+        }));
+        const result = await service.payout('home', { skipIds: new Set(['unpaid']) });
+        expect(result.ok).toBe(true);
+        expect(opened).toBe(0);
+        if (result.ok) {
+            expect(result.value).toMatchObject({ ready: 0, opened: 0, terminal: 0 });
+            expect(result.value.payouts).toEqual([]);
+        }
+    });
+
     it('keeps a real connection failure as a blocking failure', async () => {
         const service = new ExpeditionService(payoutPort(async () => ({
             ok: false,

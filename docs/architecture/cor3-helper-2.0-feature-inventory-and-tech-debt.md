@@ -5,10 +5,10 @@
 - **Method:** static source review of popup, content scripts, MAIN-world hooks, background scheduler, bridge contracts, tests, build/release config, and architecture docs
 - **Status legend for v1 → v2:** `Implemented` = equivalent user capability exists; `Partial` = core exists but visible scope/behavior differs; `Missing` = no counterpart found; `Unknown` = cannot confirm without runtime QA
 - **Caveat:** this is not a runtime parity sign-off. The 2.0 release line is complete; local builds use `<version>-salta.<build>`. Historical sections retain their original development labels.
-- **Last verified:** 2026-11-27 against build `2.0.13-salta.337`
-- **Current verification:** `npm run typecheck`, `npm run lint`, `npm test` (130 files / 1097 tests) and `npm run build` all pass.
+- **Last verified:** 2026-11-27 against build `2.0.13-salta.338`
+- **Current verification:** `npm run typecheck`, `npm run lint`, `npm test` (131 files / 1102 tests) and `npm run build` all pass.
 
-## Current completion snapshot (build `2.0.13-salta.337`)
+## Current completion snapshot (build `2.0.13-salta.338`)
 
 | Metric | Value |
 |---|---|
@@ -606,8 +606,8 @@ Residual risk: these changes have unit coverage but still need a live-game smoke
 
 - `npm run typecheck` — pass
 - `npm run lint` — pass
-- `npm test` — 130 files / 1097 tests pass
-- `npm run build` — pass, `2.0.13-salta.337`
+- `npm test` — 131 files / 1102 tests pass
+- `npm run build` — pass, `2.0.13-salta.338`
 
 ---
 
@@ -1665,3 +1665,13 @@ Root causes and fixes recorded from real user logs (`B.log`, `C.log`, `A.log`) a
 - **Data Upload (user log B):** `uploadFile` now loads the server file list (`sai get.files`) before `file.upload`, matching v1. Without the priming the game answered `sai-files-not-available` and the job kept retrying forever. The read is best-effort; a failed list still attempts the upload.
 - **Status labels (user log C):** the Overview extension-status summary now maps `market-not-reachable` / `MARKET_FETCH_FAILED` to "Market data fetch failed" instead of the generic "Data fetch failed". The underlying failures were transient market fetches that already used the Complete retry and market retry queue; no logic change was needed.
 - **Verification:** typecheck, lint, build and Vitest (130 files / 1097 tests) pass at build `2.0.13-salta.337`.
+
+---
+
+# Part 89 — Expedition slot ownership and collection dedupe (2.0.13-salta.338)
+
+- **Slot ownership:** the game keeps a completed-but-unclaimed expedition in its single slot until the container is collected. `occupiesExpeditionSlot()` now treats any `active` row with `containerOpenedAt === null` (including COMPLETED) as occupied, while archived ready rows and FAILED/EXPIRED rows stay non-blocking. Both the cycle gate and the pre-launch re-check use it; before this the helper launched into `Maximum 1 active expedition allowed` whenever auto-pay was off.
+- **Transient launch rejection:** `Maximum N active expedition allowed` is now a 1-minute wait (`AUTO_EXPEDITION_SLOT_BUSY_RETRY_MS`) instead of `disable`. Only configuration/capability failures still disable Auto Expedition.
+- **Collection dedupe:** successfully opened rows are recorded in `auto-expedition-opened` for 6 hours and passed to `payout()` as `skipIds`, so a row whose `containerOpenedAt` never updates (the game answers OK anyway) is not re-opened every cycle and no longer triggers a mailbox claim each time.
+- **Tests:** new domain coverage for slot ownership and service coverage for the skip set.
+- **Verification:** typecheck, lint, build and Vitest (131 files / 1102 tests) pass at build `2.0.13-salta.338`.

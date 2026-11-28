@@ -11,6 +11,9 @@ import type { JobRouting } from './job-routing.js';
 /** Persisted keys used by the expedition easter egg and internal payout log. */
 export const MYSTERY_EGG_STATE_KEY = 'auto-expedition-egg';
 export const EXPEDITION_PAYOUT_STATE_KEY = 'auto-expedition-payout';
+export const EXPEDITION_OPENED_STATE_KEY = 'auto-expedition-opened';
+/** How long a collected row is not probed again. */
+export const EXPEDITION_OPENED_TTL_MS = 6 * 60 * 60_000;
 
 export interface AutoExpeditionLast {
     readonly at: number;

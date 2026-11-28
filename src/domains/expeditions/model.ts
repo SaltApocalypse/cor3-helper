@@ -172,3 +172,19 @@ export function isExpeditionReady(expedition: ActiveExpedition): boolean {
         || status.includes('CLAIM')
         || status.includes('SUCCESS');
 }
+
+export function isExpeditionFailedOrExpired(expedition: ActiveExpedition): boolean {
+    const status = expedition.status.toUpperCase();
+    return status.includes('FAILED') || status.includes('EXPIRED');
+}
+
+/**
+ * The game allows a single expedition at a time. A completed row keeps that
+ * slot until its container is collected, so an unopened expedition occupies
+ * the slot even when it is already "ready". Opened rows and failed/expired
+ * rows do not.
+ */
+export function occupiesExpeditionSlot(expedition: ActiveExpedition): boolean {
+    if (isExpeditionFailedOrExpired(expedition)) return false;
+    return expedition.containerOpenedAt === null;
+}

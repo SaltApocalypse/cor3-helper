@@ -4,7 +4,7 @@ import { selectMercenary } from '../../../domains/expeditions/selection.js';
 import { MERC_EXPEDITION_PROFILES, mercProfileKeyForMarket } from '../../../domains/expeditions/profiles.js';
 import { totalCostInfo } from '../../../application/expeditions/service.js';
 import { expeditionCreditBudget } from '../../../application/expeditions/credits.js';
-import { isExpeditionReady } from '../../../domains/expeditions/model.js';
+import { isExpeditionFailedOrExpired, isExpeditionReady, occupiesExpeditionSlot } from '../../../domains/expeditions/model.js';
 import { AUTO_EXPEDITION_RETRY_ALARM } from './alarm-ids.js';
 import { humanDelay, readWithRetry } from './delay.js';
 import { MYSTERY_EGG_STATE_KEY } from './expedition-types.js';
@@ -12,6 +12,8 @@ import type { AutoExpeditionDeps, AutoExpeditionLast, ExpeditionPreparation, Exp
 
 const AUTO_EXPEDITION_CONNECTION_RETRY_MS = 30_000;
 const AUTO_EXPEDITION_ACTIVE_RETRY_MS = 60_000;
+/** The completed-but-unclaimed expedition frees the slot when it is collected. */
+const AUTO_EXPEDITION_SLOT_BUSY_RETRY_MS = 60_000;
 
 type SelectedMercenary = NonNullable<ReturnType<typeof selectMercenary>>;
 
@@ -231,10 +233,12 @@ export async function launchExpedition(ctx: ExpeditionLaunchContext): Promise<vo
         return;
     }
     state.lastViewAt = deps.clock.now();
-    const stillActive = [...activeCheck.value.active, ...activeCheck.value.archived].filter((entry) => {
-        const status = entry.status.toUpperCase();
-        return !isExpeditionReady(entry) && !status.includes('FAILED') && !status.includes('EXPIRED');
-    });
+    // A completed-but-unclaimed row keeps the game's single expedition slot
+    // until its container is collected. Archived ready rows are stale rewards.
+    const stillActive = [
+        ...activeCheck.value.active.filter((entry) => occupiesExpeditionSlot(entry)),
+        ...activeCheck.value.archived.filter((entry) => !isExpeditionReady(entry) && !isExpeditionFailedOrExpired(entry)),
+    ];
     const stillDecisionActive = activeCheck.value.decisions.length > 0;
     if (stillActive.length > 0 || stillDecisionActive) {
         state.last = {
@@ -316,6 +320,22 @@ export async function launchExpedition(ctx: ExpeditionLaunchContext): Promise<vo
         if (creditFailure) await ctx.disable('expedition launch failed with insufficient credits');
         else if (/maintenance|unreachable|no route|ROUTE_FAILED/i.test(launched.error.message)) {
             await ctx.scheduleMaintenanceRetry(AUTO_EXPEDITION_RETRY_ALARM);
+        } else if (/maximum\s+\d+\s+active expedition|active expedition allowed|already (?:have|has) an active expedition/i.test(launched.error.message)) {
+            // A completed-but-unclaimed expedition still owns the only slot.
+            // This is transient: wait for it to be collected instead of
+            // disabling Auto Expedition.
+            state.last = {
+                ...state.last,
+                message: 'An expedition slot is still occupied; retrying later',
+            };
+            await deps.state.set('auto-expedition', {
+                phase: 'waiting',
+                nextActionAt: deps.clock.now() + AUTO_EXPEDITION_SLOT_BUSY_RETRY_MS,
+                lastError: launched.error.message,
+                payload: { last: state.last },
+            });
+            deps.scheduler.create(AUTO_EXPEDITION_RETRY_ALARM, { when: deps.clock.now() + AUTO_EXPEDITION_SLOT_BUSY_RETRY_MS });
+            deps.events.publish('expeditions.auto.done', state.last);
         } else {
             await ctx.disable('expedition launch failed');
         }
