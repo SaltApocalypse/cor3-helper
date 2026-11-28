@@ -179,6 +179,24 @@ const droneAutoResultSchema = z.object({
     blockedReason: z.enum(['no-drone', 'destroyed', 'repairing', 'active-mission', 'no-mission']).optional(),
     eventId: z.string().optional(),
 }).strict();
+const droneArchivedLootSchema = z.object({
+    name: z.string(),
+    quantity: z.number(),
+    tier: z.string().nullable(),
+    imageUrl: z.string().nullable(),
+    isCollected: z.boolean().nullable(),
+    isDeleted: z.boolean().nullable(),
+}).strict();
+const droneArchivedMissionSchema = z.object({
+    id: z.string(),
+    name: z.string(),
+    outcome: z.string().nullable(),
+    locationName: z.string().nullable(),
+    finalRisk: z.number().nullable(),
+    damageDealt: z.number().nullable(),
+    completedAt: z.string().nullable(),
+    loot: z.array(droneArchivedLootSchema),
+}).strict();
 export const droneStateSchema = z.object({
     drone: droneStatusSchema.nullable(),
     battery: z.number(),
@@ -186,7 +204,7 @@ export const droneStateSchema = z.object({
     batteryRestoreSeconds: z.number().nullable().optional(),
     activeMissionId: z.string().nullable(),
     missions: z.array(droneMissionSchema),
-    archived: z.array(z.object({ id: z.string(), name: z.string() }).strict()),
+    archived: z.array(droneArchivedMissionSchema),
 }).strict();
 const dailyHackSchema = z.object({
     solved: z.boolean(),

@@ -47,8 +47,34 @@ export const rawDroneOptionsSchema = z.object({
     }).passthrough().nullable().optional(),
 }).passthrough();
 
+const rawDroneArchivedLootSchema = z.object({
+    name: z.string().optional(),
+    itemName: z.string().optional(),
+    quantity: z.number().optional(),
+    tier: z.string().optional(),
+    imageUrl: z.string().optional(),
+    isCollected: z.boolean().optional(),
+    isDeleted: z.boolean().optional(),
+    item: z.record(z.string(), z.unknown()).nullable().optional(),
+}).passthrough();
+
 export const rawDroneArchivedSchema = z.object({
-    items: z.array(z.object({ id: z.string().optional(), name: z.string().optional() }).passthrough()).optional(),
+    items: z.array(z.object({
+        id: z.string().optional(),
+        name: z.string().optional(),
+        outcome: z.string().optional(),
+        status: z.string().optional(),
+        location: z.object({ name: z.string().optional() }).passthrough().nullable().optional(),
+        locationName: z.string().optional(),
+        mission: z.object({ name: z.string().optional() }).passthrough().nullable().optional(),
+        missionName: z.string().optional(),
+        finalRisk: z.number().optional(),
+        damageDealt: z.number().optional(),
+        completedAt: z.string().optional(),
+        endTime: z.string().optional(),
+        startTime: z.string().optional(),
+        loot: z.array(rawDroneArchivedLootSchema).nullable().optional(),
+    }).passthrough()).optional(),
 }).passthrough();
 
 export const rawDroneEventOptionSchema = z.object({

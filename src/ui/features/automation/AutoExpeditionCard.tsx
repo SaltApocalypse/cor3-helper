@@ -126,11 +126,47 @@ function expeditionStatusLabel(status: string, tr: TranslateSource): string {
     }
 }
 
-function expeditionOutcomeTag(expedition: ExpeditionOverview['active'][number]): string {
-    const value = (expedition.outcome ?? expedition.status).toUpperCase();
-    if (value.includes('DEATH') || value.includes('FAIL')) return 'v2-tag-error';
-    if (value.includes('PARTIAL')) return 'v2-tag-warn';
+function outcomeTagClass(value: string | null): string {
+    const normalized = (value ?? '').toUpperCase();
+    if (normalized.includes('DESTROY') || normalized.includes('DEATH') || normalized.includes('FAIL')) return 'v2-tag-error';
+    if (normalized.includes('PARTIAL') || normalized.includes('DAMAGED')) return 'v2-tag-warn';
     return 'v2-tag-ok';
+}
+
+function expeditionOutcomeTag(expedition: ExpeditionOverview['active'][number]): string {
+    return outcomeTagClass(expedition.outcome ?? expedition.status);
+}
+
+function droneOutcomeLabel(outcome: string | null, tr: TranslateSource): string {
+    const value = (outcome ?? 'ARCHIVED').toUpperCase();
+    if (value.includes('DESTROY')) return tr('Destroyed');
+    if (value.includes('DAMAGED') || value.includes('PARTIAL')) return tr('Partial success');
+    if (value.includes('FAIL')) return tr('Failed');
+    if (value.includes('SUCCESS')) return tr('Full success');
+    return tr('Archived');
+}
+
+function tierTagClass(tier: string): string {
+    return `v2-tier-${tier.toLowerCase()}`;
+}
+
+function LootList({ loot, idPrefix }: {
+    readonly loot: readonly { readonly name: string; readonly quantity: number; readonly tier: string | null; readonly imageUrl: string | null }[];
+    readonly idPrefix: string;
+}) {
+    if (loot.length === 0) return null;
+    return (
+        <div class="v2-expedition-history-loot">
+            {loot.map((item, index) => (
+                <span class="v2-expedition-loot-item" key={`${idPrefix}-loot-${index}`}>
+                    {item.imageUrl ? <img src={item.imageUrl} alt="" loading="lazy" /> : null}
+                    <span>{item.name}</span>
+                    {item.quantity > 1 ? <strong>×{item.quantity}</strong> : null}
+                    {item.tier ? <span class={tierTagClass(item.tier)}>{item.tier}</span> : null}
+                </span>
+            ))}
+        </div>
+    );
 }
 
 function decisionOptionScore(
@@ -237,6 +273,7 @@ export function AutoExpeditionCard({
     const mercSelectionOpen = panelOpen['auto-expedition.merc.selection'] ?? true;
     const mercDecisionOpen = panelOpen['auto-expedition.merc.decision'] ?? true;
     const mercHistoryOpen = panelOpen['auto-expedition.merc.history'] ?? false;
+    const droneHistoryOpen = panelOpen['auto-expedition.drone.history'] ?? false;
     const droneDecisionOpen = panelOpen['auto-expedition.drone.decision'] ?? true;
     const droneOptionsOpen = panelOpen['auto-expedition.drone.options'] ?? true;
 
@@ -739,7 +776,7 @@ export function AutoExpeditionCard({
                         {expeditionHistory.length === 0 ? (
                             <p class="v2-muted">{tr('No expedition history yet.')}</p>
                         ) : (
-                            <div class="v2-expedition-stage-list">
+                            <div class="v2-expedition-history-list">
                                 {expeditionHistory.map((expedition) => (
                                     <article class="v2-stage-card" key={`history-${expedition.id}`}>
                                         <div class="v2-stage-head">
@@ -763,6 +800,7 @@ export function AutoExpeditionCard({
                                                 </span>
                                             ) : null}
                                         </div>
+                                        <LootList loot={expedition.loot} idPrefix={expedition.id} />
                                     </article>
                                 ))}
                             </div>
@@ -1002,6 +1040,45 @@ export function AutoExpeditionCard({
                             onClick={() => void updateSettings({ droneAutoSendEnabled: !(settings?.droneAutoSendEnabled ?? true) })}
                         />
                     </div>
+
+                    <div class="v2-expedition-divider" aria-hidden="true" />
+
+                    <Fold
+                        title={tr('History')}
+                        open={droneHistoryOpen}
+                        onToggle={() => updatePanelOpen('auto-expedition.drone.history', !droneHistoryOpen)}
+                    >
+                        {(drone?.archived.length ?? 0) === 0 ? (
+                            <p class="v2-muted">{tr('No drone history yet.')}</p>
+                        ) : (
+                            <div class="v2-expedition-history-list">
+                                {(drone?.archived ?? []).map((mission, index) => (
+                                    <article class="v2-stage-card" key={`drone-history-${mission.id || index}`}>
+                                        <div class="v2-stage-head">
+                                            <span class="v2-stage-title">
+                                                {tr('🛩️ {name}', { name: mission.name || tr('Drone') })}
+                                            </span>
+                                            <span class={`v2-tag ${outcomeTagClass(mission.outcome)}`}>
+                                                {droneOutcomeLabel(mission.outcome, tr)}
+                                            </span>
+                                        </div>
+                                        <div class="v2-stage-stats">
+                                            {mission.locationName ? <span>{tr('Location')} <strong>{mission.locationName}</strong></span> : null}
+                                            {mission.finalRisk !== null ? <span>{tr('Risk')} <strong>⚠ {mission.finalRisk}</strong></span> : null}
+                                            {mission.damageDealt !== null ? <span>{tr('Damage')} <strong>💥 {mission.damageDealt}</strong></span> : null}
+                                            {mission.completedAt ? (
+                                                <span>
+                                                    {tr('Completed')}{' '}
+                                                    <strong>{new Date(mission.completedAt).toLocaleString()}</strong>
+                                                </span>
+                                            ) : null}
+                                        </div>
+                                        <LootList loot={mission.loot} idPrefix={`drone-${mission.id || index}`} />
+                                    </article>
+                                ))}
+                            </div>
+                        )}
+                    </Fold>
 
                     <div class="v2-actions">
                         <button type="button" disabled={droneBusy} onClick={() => void onRunDrone()}>{tr('Run once')}</button>

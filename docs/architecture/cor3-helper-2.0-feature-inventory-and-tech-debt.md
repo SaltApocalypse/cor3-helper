@@ -5,10 +5,10 @@
 - **Method:** static source review of popup, content scripts, MAIN-world hooks, background scheduler, bridge contracts, tests, build/release config, and architecture docs
 - **Status legend for v1 → v2:** `Implemented` = equivalent user capability exists; `Partial` = core exists but visible scope/behavior differs; `Missing` = no counterpart found; `Unknown` = cannot confirm without runtime QA
 - **Caveat:** this is not a runtime parity sign-off. The 2.0 release line is complete; local builds use `<version>-salta.<build>`. Historical sections retain their original development labels.
-- **Last verified:** 2026-11-27 against build `2.0.14-salta.338`
-- **Current verification:** `npm run typecheck`, `npm run lint`, `npm test` (131 files / 1102 tests) and `npm run build` all pass.
+- **Last verified:** 2026-11-27 against build `2.0.14-salta.339`
+- **Current verification:** `npm run typecheck`, `npm run lint`, `npm test` (131 files / 1103 tests) and `npm run build` all pass.
 
-## Current completion snapshot (build `2.0.14-salta.338`)
+## Current completion snapshot (build `2.0.14-salta.339`)
 
 | Metric | Value |
 |---|---|
@@ -606,8 +606,8 @@ Residual risk: these changes have unit coverage but still need a live-game smoke
 
 - `npm run typecheck` — pass
 - `npm run lint` — pass
-- `npm test` — 131 files / 1102 tests pass
-- `npm run build` — pass, `2.0.14-salta.338`
+- `npm test` — 131 files / 1103 tests pass
+- `npm run build` — pass, `2.0.14-salta.339`
 
 ---
 
@@ -1688,3 +1688,12 @@ Root causes and fixes recorded from real user logs (`B.log`, `C.log`, `A.log`) a
 - **Status label:** market fetch failures show "Market data fetch failed" instead of the generic label.
 - **Packaging:** draft release only; the tag is created when the release is published.
 - **Verification:** typecheck, lint, build and Vitest (131 files / 1102 tests) pass at build `2.0.14-salta.338`.
+
+---
+
+# Part 91 — Expedition and drone history panels (2.0.14-salta.339)
+
+- **Mercenary loot:** each history card shows the expedition's collected loot as compact chips (image, name, quantity, tier) when the overview provides it.
+- **Scrollable history:** both history lists use a fixed 260px scroll area matching the inventory item list, so long archives no longer stretch the card.
+- **Drone history:** the drone tab gained a History fold backed by `get.archived`. The mapping now keeps outcome, location, final risk, damage dealt, completion time and loot items (v1 parity); the persisted drone cache and portal schema were extended to match.
+- **Verification:** typecheck, lint, build and Vitest (131 files / 1103 tests) pass at build `2.0.14-salta.339`.

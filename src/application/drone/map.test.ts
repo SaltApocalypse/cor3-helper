@@ -19,6 +19,38 @@ describe('mapDroneState', () => {
         expect(state?.batteryRestoreSeconds).toBe(300);
     });
 
+    it('maps archived missions with outcome, stats and loot', () => {
+        const state = mapDroneState({ drone: null, missions: [], battery: { current: 0, max: 100 } }, {
+            items: [{
+                id: 'a1',
+                name: 'Survey',
+                outcome: 'FULL_SUCCESS',
+                location: { name: 'Surface' },
+                finalRisk: 12,
+                damageDealt: 3,
+                completedAt: '2026-11-28T10:00:00.000Z',
+                loot: [
+                    { item: { name: 'Alloy', quantity: 2, tier: 'RARE', imageUrl: 'https://example.test/alloy.png' }, isCollected: true },
+                    { name: 'Scrap' },
+                ],
+            }],
+        });
+        expect(state?.archived).toHaveLength(1);
+        expect(state?.archived[0]).toMatchObject({
+            id: 'a1',
+            name: 'Survey',
+            outcome: 'FULL_SUCCESS',
+            locationName: 'Surface',
+            finalRisk: 12,
+            damageDealt: 3,
+            completedAt: '2026-11-28T10:00:00.000Z',
+        });
+        expect(state?.archived[0]?.loot).toEqual([
+            { name: 'Alloy', quantity: 2, tier: 'RARE', imageUrl: 'https://example.test/alloy.png', isCollected: true, isDeleted: null },
+            { name: 'Scrap', quantity: 1, tier: null, imageUrl: null, isCollected: null, isDeleted: null },
+        ]);
+    });
+
     it('accepts a bare mission array payload', () => {
         const state = mapDroneState([
             {

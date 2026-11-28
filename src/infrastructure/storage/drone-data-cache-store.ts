@@ -26,6 +26,24 @@ const missionSchema = z.object({
     risk: z.number(),
     durationSeconds: z.number(),
 }).strict();
+const archivedLootSchema = z.object({
+    name: z.string(),
+    quantity: z.number(),
+    tier: z.string().nullable(),
+    imageUrl: z.string().nullable(),
+    isCollected: z.boolean().nullable(),
+    isDeleted: z.boolean().nullable(),
+}).strict();
+const archivedMissionSchema = z.object({
+    id: z.string(),
+    name: z.string(),
+    outcome: z.string().nullable(),
+    locationName: z.string().nullable(),
+    finalRisk: z.number().nullable(),
+    damageDealt: z.number().nullable(),
+    completedAt: z.string().nullable(),
+    loot: z.array(archivedLootSchema),
+}).strict();
 const stateSchema = z.object({
     at: z.number(),
     value: z.object({
@@ -35,7 +53,7 @@ const stateSchema = z.object({
         batteryRestoreSeconds: z.number().nullable().optional(),
         activeMissionId: z.string().nullable(),
         missions: z.array(missionSchema),
-        archived: z.array(z.object({ id: z.string(), name: z.string() }).strict()),
+        archived: z.array(archivedMissionSchema),
     }).strict(),
 }).strict();
 

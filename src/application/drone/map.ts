@@ -1,5 +1,5 @@
 import { rawDroneArchivedSchema, rawDroneEventSchema, rawDroneOptionsSchema } from '../../contracts/drone.js';
-import type { DroneMission, DroneState } from '../../domains/drone/model.js';
+import type { DroneLootItem, DroneMission, DroneState } from '../../domains/drone/model.js';
 
 function normalizeDroneOptions(value: unknown): unknown {
     if (value && typeof value === 'object' && !Array.isArray(value)) {
@@ -24,6 +24,33 @@ function normalizeDroneOptions(value: unknown): unknown {
     // empty payload so the UI can mark the feature unavailable instead of
     // surfacing a schema validation error.
     return {};
+}
+
+function mapDroneLoot(raw: unknown): DroneLootItem[] {
+    if (!Array.isArray(raw)) return [];
+    const items: DroneLootItem[] = [];
+    for (const entry of raw) {
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+        const slot = entry as Record<string, unknown>;
+        const nested = slot.item && typeof slot.item === 'object' && !Array.isArray(slot.item)
+            ? slot.item as Record<string, unknown>
+            : slot;
+        const name = typeof nested.name === 'string'
+            ? nested.name
+            : typeof nested.itemName === 'string'
+                ? nested.itemName
+                : typeof slot.name === 'string' ? slot.name : '';
+        if (name.length === 0) continue;
+        items.push({
+            name,
+            quantity: typeof nested.quantity === 'number' ? nested.quantity : typeof slot.quantity === 'number' ? slot.quantity : 1,
+            tier: typeof nested.tier === 'string' ? nested.tier : typeof slot.tier === 'string' ? slot.tier : null,
+            imageUrl: typeof nested.imageUrl === 'string' ? nested.imageUrl : typeof slot.imageUrl === 'string' ? slot.imageUrl : null,
+            isCollected: typeof slot.isCollected === 'boolean' ? slot.isCollected : typeof nested.isCollected === 'boolean' ? nested.isCollected : null,
+            isDeleted: typeof slot.isDeleted === 'boolean' ? slot.isDeleted : typeof nested.isDeleted === 'boolean' ? nested.isDeleted : null,
+        });
+    }
+    return items;
 }
 
 export function mapDroneState(optionsRaw: unknown, archivedRaw: unknown): DroneState | null {
@@ -75,7 +102,13 @@ export function mapDroneState(optionsRaw: unknown, archivedRaw: unknown): DroneS
         missions,
         archived: (archived.success ? archived.data.items ?? [] : []).map((item) => ({
             id: item.id ?? '',
-            name: item.name ?? item.id ?? 'Mission',
+            name: item.name ?? item.missionName ?? item.mission?.name ?? item.id ?? 'Mission',
+            outcome: item.outcome ?? item.status ?? null,
+            locationName: item.locationName ?? item.location?.name ?? null,
+            finalRisk: item.finalRisk ?? null,
+            damageDealt: item.damageDealt ?? null,
+            completedAt: item.completedAt ?? item.endTime ?? item.startTime ?? null,
+            loot: mapDroneLoot(item.loot),
         })),
     };
 }

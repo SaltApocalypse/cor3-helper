@@ -21,13 +21,33 @@ export interface DroneMission {
     readonly durationSeconds: number;
 }
 
+export interface DroneLootItem {
+    readonly name: string;
+    readonly quantity: number;
+    readonly tier: string | null;
+    readonly imageUrl: string | null;
+    readonly isCollected: boolean | null;
+    readonly isDeleted: boolean | null;
+}
+
+export interface DroneArchivedMission {
+    readonly id: string;
+    readonly name: string;
+    readonly outcome: string | null;
+    readonly locationName: string | null;
+    readonly finalRisk: number | null;
+    readonly damageDealt: number | null;
+    readonly completedAt: string | null;
+    readonly loot: readonly DroneLootItem[];
+}
+
 export interface DroneState {
     readonly drone: DroneStatus | null;
     readonly battery: number;
     readonly maxBattery: number;
     readonly activeMissionId: string | null;
     readonly missions: readonly DroneMission[];
-    readonly archived: readonly { readonly id: string; readonly name: string }[];
+    readonly archived: readonly DroneArchivedMission[];
     /** Seconds until the battery is fully restored, when provided by the game. */
     readonly batteryRestoreSeconds?: number | null;
 }
