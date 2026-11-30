@@ -5,10 +5,10 @@
 - **Method:** static source review of popup, content scripts, MAIN-world hooks, background scheduler, bridge contracts, tests, build/release config, and architecture docs
 - **Status legend for v1 → v2:** `Implemented` = equivalent user capability exists; `Partial` = core exists but visible scope/behavior differs; `Missing` = no counterpart found; `Unknown` = cannot confirm without runtime QA
 - **Caveat:** this is not a runtime parity sign-off. The 2.0 release line is complete; local builds use `<version>-salta.<build>`. Historical sections retain their original development labels.
-- **Last verified:** 2026-12-01 against build `2.0.14-salta.343`
+- **Last verified:** 2026-12-01 against build `2.0.15-salta.344`
 - **Current verification:** `npm run typecheck`, `npm run lint`, `npm test` (134 files / 1132 tests) and `npm run build` all pass.
 
-## Current completion snapshot (build `2.0.14-salta.343`)
+## Current completion snapshot (build `2.0.15-salta.344`)
 
 | Metric | Value |
 |---|---|
@@ -607,7 +607,7 @@ Residual risk: these changes have unit coverage but still need a live-game smoke
 - `npm run typecheck` — pass
 - `npm run lint` — pass
 - `npm test` — 134 files / 1132 tests pass
-- `npm run build` — pass, `2.0.14-salta.343`
+- `npm run build` — pass, `2.0.15-salta.344`
 
 ---
 
@@ -1740,3 +1740,17 @@ Root causes and fixes recorded from real user logs (`B.log`, `C.log`, `A.log`) a
 - **UI:** when notes are available, the Updates section shows `更新内容：点击查看` / `Release notes: view` next to the release-page link. Clicking opens a native `<dialog>` with the raw release notes in a scrollable, pre-wrapped block; the close button, Escape/backdrop close and 24-hour formatting are handled by the existing UI conventions.
 - **Compatibility:** `releaseNotes` is optional/nullable in both the success and cached-result contracts, so pre-343 cache entries parse unchanged. If the latest check fails, notes from `lastSuccess` are still shown.
 - **Verification:** typecheck, lint, build and Vitest (134 files / 1132 tests) pass at build `2.0.14-salta.343`.
+
+---
+
+# Part 96 — Release 2.0.15-salta
+
+- **Version:** `package.json` `2.0.15`; release artifact `2.0.15-salta`; local build identity `2.0.15-salta.344`.
+- **Loadout:** zero requirement means max power on the Loadout page; automatic HACK and DECRYPT jobs reuse the strongest plan (`maximize` ranking) instead of keeping requirement-only hardware.
+- **Terminal Hack:** log parsing now accepts the newer prompt/echo formats, waits for a newer attempt instead of reusing stale lines, paces repeated key presses like v1 and solves within the game's attempt limit.
+- **Expeditions:** mercenary and drone decisions mark the option auto-selection will use; the drone tab gained a pending-decision panel; Auto Expedition records a dismissible disable notice with time and reason.
+- **Jobs:** explicit missing target/job/file/log/IP Complete results are business rejections, not completion-unknown barriers, and render the server-error tag.
+- **Drone/network:** removed the unsupported `drone-missions:get.event` request that produced the game's `unknown-action` toast; events come from pushes and `get.options`, and game error frames record the pending request names.
+- **UI:** all timestamps use 24-hour local time; the update check shows a `更新内容：点击查看` link backed by the GitHub release body and a scrollable dialog.
+- **Packaging:** draft release only; the tag is created when the release is published.
+- **Verification:** typecheck, lint, build and Vitest (134 files / 1132 tests) pass at build `2.0.15-salta.344`.
