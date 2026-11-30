@@ -229,6 +229,8 @@ export interface AutoExpeditionStatus {
     readonly decision: ExpeditionDecisionView | null;
     /** Hidden easter egg state; shown until the next expedition starts. */
     readonly egg: ExpeditionMysteryEgg | null;
+    /** Present after Auto Expedition turned itself off; cleared on enable/dismiss. */
+    readonly disableNotice?: { readonly at: number; readonly reason: string } | null;
     readonly last: {
         readonly at: number;
         readonly decisions: number;
@@ -605,11 +607,13 @@ export interface PopupPortal {
     cancelExpeditionPreparation(): Promise<BridgeResult<void>>;
     enableAutoExpedition(intervalMinutes: number): Promise<BridgeResult<unknown>>;
     disableAutoExpedition(): Promise<BridgeResult<unknown>>;
+    dismissExpeditionDisableNotice(): Promise<BridgeResult<void>>;
     autoMailStatus(): Promise<BridgeResult<AutoMailStatus>>;
     enableAutoMail(intervalMinutes: number): Promise<BridgeResult<unknown>>;
     disableAutoMail(): Promise<BridgeResult<unknown>>;
     droneView(): Promise<BridgeResult<DroneState>>;
     droneAutoRun(): Promise<BridgeResult<DroneAutoResult>>;
+    resolveDroneEvent(eventId: string, optionId: string, missionId?: string): Promise<BridgeResult<void>>;
     autoDroneStatus(): Promise<BridgeResult<AutoDroneStatus>>;
     enableAutoDrone(intervalMinutes: number): Promise<BridgeResult<unknown>>;
     disableAutoDrone(): Promise<BridgeResult<unknown>>;

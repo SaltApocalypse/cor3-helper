@@ -63,10 +63,11 @@ function statusRank(status: string | undefined): number {
         case 'claimable': return 2;
         case 'retry': return 3;
         case 'unknown': return 4;
-        case 'failed': return 5;
-        case 'expired': return 6;
-        case 'done': return 7;
-        case 'skipped': return 8;
+        case 'server-error': return 5;
+        case 'failed': return 6;
+        case 'expired': return 7;
+        case 'done': return 8;
+        case 'skipped': return 9;
         default: return 1;
     }
 }

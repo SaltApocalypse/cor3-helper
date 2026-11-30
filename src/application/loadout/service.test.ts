@@ -457,4 +457,65 @@ describe('LoadoutService', () => {
         expect(inventory.equippedHardware.cpu).toBe('cpu-strong');
         expect(calls).toContain('equip-hardware:cpu-strong');
     });
+
+    it('maximizes under a known requirement and keeps the cache entry separate', async () => {
+        const weakCpu: HardwareDefinition = { id: 'cpu-weak', name: 'CPU Weak', slot: 'cpu', specs: { cpuFrequency: 10, cpuConsuming: 10 } };
+        const strongCpu: HardwareDefinition = { id: 'cpu-strong', name: 'CPU Strong', slot: 'cpu', specs: { cpuFrequency: 30, cpuConsuming: 10 } };
+        const gpu: HardwareDefinition = { id: 'gpu1', name: 'GPU', slot: 'gpu', specs: { gpuPower: 10, gpuConsuming: 20 } };
+        const ram: HardwareDefinition = { id: 'ram1', name: 'RAM', slot: 'ram', specs: { ramFrequency: 10, ramMemory: 10 } };
+        const psu: HardwareDefinition = { id: 'psu100', name: 'PSU100', slot: 'psu', specs: { psuPower: 100 } };
+        const scaling: SoftwareDefinition = {
+            id: 'sw1',
+            name: 'Hack',
+            abilities: [{ type: 'HACK', minPower: 10, maxPower: 20, serverTypes: ['CEDRT'] }],
+            consuming: { cpu_frequency: [0, 5, 25] },
+        };
+        let inventory: InventorySnapshot = {
+            ownedHardwareIds: new Set(['cpu-weak', 'cpu-strong', 'gpu1', 'ram1', 'psu100']),
+            ownedSoftwareIds: new Set(['sw1']),
+            equippedHardware: { cpu: 'cpu-weak', gpu: 'gpu1', ram: 'ram1', psu: 'psu100' },
+            equippedSoftwareIds: ['sw1'],
+            capturedAt: 1,
+        };
+        const calls: string[] = [];
+        const service = new LoadoutService({
+            get: async () => ({
+                ok: true,
+                value: {
+                    catalog: { catalogVersion: '1', gameVersion: 'test', hardware: [weakCpu, strongCpu, gpu, ram, psu], software: [scaling] },
+                    inventory,
+                },
+            }),
+        }, {
+            equipHardware: async (id) => {
+                calls.push(`equip-hardware:${id}`);
+                if (id.startsWith('cpu')) inventory = { ...inventory, equippedHardware: { ...inventory.equippedHardware, cpu: id } };
+                return { ok: true, value: undefined };
+            },
+            equipSoftware: async (id) => {
+                inventory = { ...inventory, equippedSoftwareIds: [id] };
+                return { ok: true, value: undefined };
+            },
+            unequipSoftware: async () => {
+                inventory = { ...inventory, equippedSoftwareIds: [] };
+                return { ok: true, value: undefined };
+            },
+        }, async () => undefined);
+
+        const kept = await service.ensure({ ability: 'HACK', target: 'CEDRT', requiredPower: 1 });
+        if (!kept.ok) throw new Error(kept.error.message);
+        expect(kept.value.hardware.cpu.id).toBe('cpu-weak');
+        expect(kept.value.power).toBe(12);
+        expect(calls).not.toContain('equip-hardware:cpu-strong');
+
+        const maximized = await service.ensure({ ability: 'HACK', target: 'CEDRT', requiredPower: 1, maximize: true });
+        if (!maximized.ok) throw new Error(maximized.error.message);
+        expect(maximized.value.hardware.cpu.id).toBe('cpu-strong');
+        expect(maximized.value.power).toBe(20);
+
+        const again = await service.ensure({ ability: 'HACK', target: 'CEDRT', requiredPower: 1, maximize: true });
+        if (!again.ok) throw new Error(again.error.message);
+        expect(again.value.hardware.cpu.id).toBe('cpu-strong');
+        expect(calls.filter((call) => call === 'equip-hardware:cpu-strong')).toHaveLength(1);
+    });
 });

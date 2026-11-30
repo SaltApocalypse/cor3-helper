@@ -98,8 +98,10 @@ server.register('game.expeditionAction', z.object({ kind: z.string().min(1), pay
 });
 server.register('game.droneAction', z.object({ kind: z.string().min(1), payload: z.record(z.string(), z.unknown()) }).strict(), async ({ kind, payload }) => {
     if (kind === 'getEvent') {
-        // Keep the event until it is successfully resolved. Clearing on every
-        // poll lost events that could not be handled on the first attempt.
+        // Drone decisions are push-only (`drone-missions` / action `event`).
+        // Do not send a synthetic get.event request: the game answers it with
+        // an `unknown-action` error banner. The pending event is also mapped
+        // from the `get.options` payload by DroneService.
         return ok(hub.latestDroneEvent());
     }
     if (kind === 'getCompleted') {

@@ -18,6 +18,13 @@ export interface LoadoutRequest {
      * Defaults from `requiredPower`.
      */
     readonly requirement?: 'none' | 'known' | 'unknown';
+    /**
+     * Rank the highest attainable power first, even when the current hardware
+     * already satisfies `requiredPower`. Feasibility still follows
+     * `requirement`. Auto jobs use this so a following job of the same kind
+     * reuses the same strongest loadout.
+     */
+    readonly maximize?: boolean;
 }
 
 export interface LoadoutServiceError {
@@ -253,6 +260,7 @@ export class LoadoutService {
             request.fallbackToAnyAbility === true ? 'fallback' : 'exact',
             strategy,
             requirement,
+            request.maximize === true ? 'max' : 'default',
             policy.id,
             String(policy.version),
         ].join('|');
@@ -282,6 +290,7 @@ export class LoadoutService {
             requiredPower: request.requiredPower,
             ...(request.fallbackToAnyAbility ? { fallbackToAnyAbility: true } : {}),
             ...(request.requirement !== undefined ? { requirement: request.requirement } : {}),
+            ...(request.maximize === true ? { maximize: true } : {}),
             strategy,
             policy,
         });
@@ -345,6 +354,7 @@ export class LoadoutService {
             request.fallbackToAnyAbility === true ? 'fallback' : 'exact',
             strategy,
             requirement,
+            request.maximize === true ? 'max' : 'default',
             policy.id,
             policy.version,
         ].join('|');
@@ -361,6 +371,7 @@ export class LoadoutService {
                 requiredPower: request.requiredPower,
                 ...(request.fallbackToAnyAbility ? { fallbackToAnyAbility: true } : {}),
                 ...(request.requirement !== undefined ? { requirement: request.requirement } : {}),
+                ...(request.maximize === true ? { maximize: true } : {}),
                 strategy,
                 policy,
             });
@@ -381,6 +392,7 @@ export class LoadoutService {
                 target: request.target,
                 requiredPower: request.requiredPower,
                 requirement,
+                maximize: request.maximize === true,
                 bestAvailablePower,
                 shortfall,
                 power: optimized.plan.power,
@@ -411,6 +423,7 @@ export class LoadoutService {
             fallbackUsed: optimized.fallbackUsed,
             requiredPower: plan.requiredPower,
             requirement: plan.requirement ?? null,
+            maximize: request.maximize === true,
             power: plan.power,
             rawPower: plan.rawPower,
             ratio: plan.ratio ?? null,

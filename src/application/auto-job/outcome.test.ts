@@ -13,6 +13,14 @@ describe('classifyJobFailure', () => {
         expect(classifyJobFailure({ code: 'JOB_FAILED', detailCode: 'LOADOUT_NO_PLAN', message: 'NO_SOFTWARE' }).status).toBe('skipped');
     });
 
+    it('does not retry an explicit server target missing failure', () => {
+        expect(classifyJobFailure({
+            code: 'JOB_FAILED',
+            detailCode: 'COMPLETE_FAILED',
+            message: 'Job with id: 01a22842-aefc-7912-98cd-da3408e431e9 not found',
+        })).toEqual({ status: 'failed', reason: 'server-state' });
+    });
+
     it('retries conditions-not-met and server-state failures', () => {
         expect(classifyJobFailure({ code: 'JOB_FAILED', detailCode: 'COMPLETE_FAILED', message: 'job-conditions-not-met' }).status).toBe('retry');
         expect(classifyJobFailure({ code: 'JOB_FAILED', detailCode: 'FILE_NOT_FOUND', message: 'No file found in the Downloads folder' }).status).toBe('retry');

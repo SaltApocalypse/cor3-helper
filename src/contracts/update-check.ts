@@ -30,6 +30,8 @@ export const updateCheckSuccessSchema = z.object({
     releaseUrl: z.string().url(),
     checkedAt: z.number().int().nonnegative(),
     source: z.string().min(1),
+    /** GitHub release body (Markdown), when the API returned one. */
+    releaseNotes: z.string().nullable().optional(),
 }).strict();
 
 export type UpdateCheckSuccess = z.infer<typeof updateCheckSuccessSchema>;
@@ -39,6 +41,7 @@ export const updateCheckResultSchema = z.object({
     currentVersion: z.string().min(1),
     latestVersion: z.string().min(1).optional(),
     releaseUrl: z.string().url().optional(),
+    releaseNotes: z.string().nullable().optional(),
     checkedAt: z.number().int().nonnegative(),
     error: updateCheckErrorSchema.optional(),
     lastSuccess: updateCheckSuccessSchema.nullable().default(null),

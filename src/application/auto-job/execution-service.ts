@@ -1,4 +1,5 @@
 import { DECRYPT_CONDITION_TYPES, decryptFileType, isServerlessJob, type JobOffer } from '../../domains/jobs/model.js';
+import { isServerTargetMissingMessage } from '../../domains/jobs/errors.js';
 import type { GameError } from '../game/ports.js';
 import { err, ok, type Result } from '../../kernel/result.js';
 import type { JobExecutionPort, JobReward } from './runner.js';
@@ -49,6 +50,12 @@ function isAlreadyCompletedMessage(message: string): boolean {
 function unconfirmedCompleteError(error: GameError): boolean {
     if (isAlreadyCompletedMessage(error.message)) return false;
     if (isTransientCompleteMessage(error.message)) return false;
+    // The server can answer Complete with an explicit "job/file/log/IP not
+    // found" after it accepted the job but never created the target. That is
+    // a business rejection (the row is gone), not an ambiguous reply:
+    // treating it as unconfirmed creates a completion barrier and the
+    // misleading "completion unknown" tag for a job that can never finish.
+    if (isServerTargetMissingMessage(error.message)) return false;
     if (error.unconfirmed !== undefined) return error.unconfirmed;
     if (UNCONFIRMED_COMPLETE_CODES.has(error.code)) return true;
     if (EXPLICIT_COMPLETE_CODES.has(error.code)) return false;

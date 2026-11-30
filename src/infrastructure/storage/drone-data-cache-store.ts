@@ -44,6 +44,21 @@ const archivedMissionSchema = z.object({
     completedAt: z.string().nullable(),
     loot: z.array(archivedLootSchema),
 }).strict();
+const eventOptionSchema = z.object({
+    id: z.string(),
+    label: z.string(),
+    lootDelta: z.number(),
+    riskDelta: z.number(),
+    risk: z.number().nullable(),
+    requiredModuleId: z.string().nullable(),
+}).strict();
+const eventSchema = z.object({
+    missionId: z.string(),
+    eventId: z.string(),
+    type: z.string(),
+    riskScore: z.number().nullable(),
+    options: z.array(eventOptionSchema),
+}).strict();
 const stateSchema = z.object({
     at: z.number(),
     value: z.object({
@@ -54,6 +69,7 @@ const stateSchema = z.object({
         activeMissionId: z.string().nullable(),
         missions: z.array(missionSchema),
         archived: z.array(archivedMissionSchema),
+        event: eventSchema.nullable().optional(),
     }).strict(),
 }).strict();
 

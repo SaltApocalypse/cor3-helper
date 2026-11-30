@@ -15,6 +15,12 @@ const loadoutApplySchema = z.object({
     target: z.string().min(1),
     requiredPower: z.number().nonnegative().default(0),
     strategy: z.enum(['best', 'weakest']).default('best'),
+    /**
+     * Explicit opt-in for the strongest plan. When omitted, a zero required
+     * power means "maximize", matching v1 and the Loadout page's 0 = max
+     * power semantics.
+     */
+    maximize: z.boolean().optional(),
 }).strict();
 
 const loadoutModuleSchema = z.object({ moduleConfigId: z.string().min(1) }).strict();
@@ -66,9 +72,12 @@ export function registerLoadoutHandlers(server: CoreRuntime['server'], deps: Loa
         return ok(body);
     });
     server.register('loadout.apply', loadoutApplySchema, async (request) => {
-        const result = await game.loadout.ensure(request);
+        // 0 = max power: without a stated requirement, "optimized" means the
+        // strongest plan, matching v1. Weakest keeps its own semantics.
+        const maximize = request.maximize ?? (request.strategy === 'best' && request.requiredPower === 0);
+        const result = await game.loadout.ensure({ ...request, maximize });
         if (!result.ok) {
-            core.logger.warn('loadout', 'Loadout apply failed', { strategy: request.strategy, ability: request.ability, target: request.target, requiredPower: request.requiredPower, code: result.error.code, message: result.error.message });
+            core.logger.warn('loadout', 'Loadout apply failed', { strategy: request.strategy, ability: request.ability, target: request.target, requiredPower: request.requiredPower, maximize, code: result.error.code, message: result.error.message });
             return { ok: false, error: { code: result.error.code, message: result.error.message } };
         }
         core.logger.info('loadout', 'Loadout applied', {
@@ -76,6 +85,7 @@ export function registerLoadoutHandlers(server: CoreRuntime['server'], deps: Loa
             ability: request.ability,
             target: request.target,
             requiredPower: request.requiredPower,
+            maximize,
             power: result.value.power,
             feasible: result.value.feasible,
             software: result.value.software.name,

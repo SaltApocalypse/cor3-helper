@@ -374,6 +374,15 @@ describe('D0-1B unknown and ready dimensions', () => {
         expect(status[jobStatusKey('home', 'a')]).toBe('failed');
     });
 
+    it('T01b maps an explicit missing target to the server-error tag', () => {
+        const missing = { ...failedJob('home'), error: 'Job with id: 01a22842 not found' };
+        const status = buildJobStatusById(true, [market('home', reset, [missing])], {}, {});
+        expect(status[jobStatusKey('home', 'a')]).toBe('server-error');
+        const tag = jobTagView(offer({ id: 'a', marketKey: 'home' }), 'server-error');
+        expect(tag?.primary).toBe('server-error');
+        expect(tag?.title).toContain('did not create the target');
+    });
+
     it('T02 maps an unconfirmed failure to Unknown', () => {
         const unknown = buildUnknownJobIds([market('home', reset, [failedJob('home')])], [failure('home')], { home: reset });
         const status = buildJobStatusById(true, [market('home', reset, [failedJob('home')])], {}, {

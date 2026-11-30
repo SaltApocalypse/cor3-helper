@@ -1,3 +1,5 @@
+import { formatClock } from '../kernel/time-format.js';
+
 export function formatRemaining(timestamp: string, now: number): string {
     const target = new Date(timestamp).getTime();
     if (!Number.isFinite(target)) return timestamp;
@@ -42,7 +44,7 @@ export function formatLogLines(lines: readonly FormattableLogLine[]): string {
     return lines
         .map((line) => {
             const data = compactLogData(line.data);
-            return `${new Date(line.at).toLocaleTimeString()} [${line.level}] ${line.scope}: ${line.message}${data ? ` | ${data}` : ''}`;
+            return `${formatClock(line.at)} [${line.level}] ${line.scope}: ${line.message}${data ? ` | ${data}` : ''}`;
         })
         .join('\n');
 }

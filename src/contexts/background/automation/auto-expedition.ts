@@ -5,8 +5,15 @@ import type { AutomationState } from '../../../infrastructure/storage/automation
 import type { Result } from '../../../kernel/result.js';
 import { AUTO_EXPEDITION_ALARM, AUTO_EXPEDITION_RETRY_ALARM } from './alarm-ids.js';
 import { ExpeditionCycle } from './expedition-cycle.js';
-import { MYSTERY_EGG_STATE_KEY } from './expedition-types.js';
-import type { AutoExpeditionDeps, AutoExpeditionLast, ExpeditionDecisionState, ExpeditionPreparation, ExpeditionRunState } from './expedition-types.js';
+import { AUTO_EXPEDITION_DISABLE_NOTICE_KEY, MYSTERY_EGG_STATE_KEY } from './expedition-types.js';
+import type {
+    AutoExpeditionDeps,
+    AutoExpeditionLast,
+    ExpeditionDecisionState,
+    ExpeditionDisableNotice,
+    ExpeditionPreparation,
+    ExpeditionRunState,
+} from './expedition-types.js';
 
 export type { AutoExpeditionLast, ExpeditionPreparation } from './expedition-types.js';
 
@@ -88,6 +95,20 @@ export class AutoExpeditionCoordinator {
         }
     }
 
+    private async readDisableNotice(): Promise<ExpeditionDisableNotice | null> {
+        const stored = await this.deps.state.get(AUTO_EXPEDITION_DISABLE_NOTICE_KEY);
+        const notice = stored.payload.notice;
+        if (!notice || typeof notice !== 'object') return null;
+        const entry = notice as { at?: unknown; reason?: unknown };
+        return typeof entry.at === 'number' && typeof entry.reason === 'string'
+            ? { at: entry.at, reason: entry.reason }
+            : null;
+    }
+
+    async dismissDisableNotice(): Promise<void> {
+        await this.deps.state.clear(AUTO_EXPEDITION_DISABLE_NOTICE_KEY);
+    }
+
     async status() {
         const current = await this.deps.settings.get();
         const storedEgg = await this.deps.state.get(MYSTERY_EGG_STATE_KEY);
@@ -102,6 +123,7 @@ export class AutoExpeditionCoordinator {
             last: this.state.last,
             decision: this.state.lastDecision,
             egg: stored,
+            disableNotice: await this.readDisableNotice(),
         };
     }
 
@@ -121,6 +143,7 @@ export class AutoExpeditionCoordinator {
             autoExpeditionEnabled: true,
             ...(intervalMinutes !== undefined ? { autoExpeditionIntervalMinutes: intervalMinutes } : {}),
         });
+        await this.deps.state.clear(AUTO_EXPEDITION_DISABLE_NOTICE_KEY);
         this.deps.scheduler.create(AUTO_EXPEDITION_ALARM, { periodInMinutes: next.autoExpeditionIntervalMinutes });
         // Apply the switch immediately; the 30 s preparation window follows.
         void this.run();
@@ -132,6 +155,8 @@ export class AutoExpeditionCoordinator {
         const next = await this.deps.settings.update({ autoExpeditionEnabled: false });
         await this.deps.scheduler.clear(AUTO_EXPEDITION_ALARM);
         await this.deps.scheduler.clear(AUTO_EXPEDITION_RETRY_ALARM);
+        // A manual toggle-off is not an error notice.
+        await this.deps.state.clear(AUTO_EXPEDITION_DISABLE_NOTICE_KEY);
         return next;
     }
 

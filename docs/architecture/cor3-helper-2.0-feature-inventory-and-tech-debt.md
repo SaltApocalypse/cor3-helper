@@ -5,15 +5,15 @@
 - **Method:** static source review of popup, content scripts, MAIN-world hooks, background scheduler, bridge contracts, tests, build/release config, and architecture docs
 - **Status legend for v1 → v2:** `Implemented` = equivalent user capability exists; `Partial` = core exists but visible scope/behavior differs; `Missing` = no counterpart found; `Unknown` = cannot confirm without runtime QA
 - **Caveat:** this is not a runtime parity sign-off. The 2.0 release line is complete; local builds use `<version>-salta.<build>`. Historical sections retain their original development labels.
-- **Last verified:** 2026-11-27 against build `2.0.14-salta.339`
-- **Current verification:** `npm run typecheck`, `npm run lint`, `npm test` (131 files / 1103 tests) and `npm run build` all pass.
+- **Last verified:** 2026-12-01 against build `2.0.14-salta.343`
+- **Current verification:** `npm run typecheck`, `npm run lint`, `npm test` (134 files / 1132 tests) and `npm run build` all pass.
 
-## Current completion snapshot (build `2.0.14-salta.339`)
+## Current completion snapshot (build `2.0.14-salta.343`)
 
 | Metric | Value |
 |---|---|
-| TypeScript/TSX source files | 481 (including 130 test files) |
-| Files under `src/` | 490 (vendored JavaScript is limited to `src/libs/`) |
+| TypeScript/TSX source files | 488 (including 134 test files) |
+| Files under `src/` | 497 (vendored JavaScript is limited to `src/libs/`) |
 | v1 parity rows with a status | 147 |
 | Implemented / improved | 89 |
 | Partial | 37 |
@@ -606,8 +606,8 @@ Residual risk: these changes have unit coverage but still need a live-game smoke
 
 - `npm run typecheck` — pass
 - `npm run lint` — pass
-- `npm test` — 131 files / 1103 tests pass
-- `npm run build` — pass, `2.0.14-salta.339`
+- `npm test` — 134 files / 1132 tests pass
+- `npm run build` — pass, `2.0.14-salta.343`
 
 ---
 
@@ -1697,3 +1697,46 @@ Root causes and fixes recorded from real user logs (`B.log`, `C.log`, `A.log`) a
 - **Scrollable history:** both history lists use a fixed 260px scroll area matching the inventory item list, so long archives no longer stretch the card.
 - **Drone history:** the drone tab gained a History fold backed by `get.archived`. The mapping now keeps outcome, location, final risk, damage dealt, completion time and loot items (v1 parity); the persisted drone cache and portal schema were extended to match.
 - **Verification:** typecheck, lint, build and Vitest (131 files / 1103 tests) pass at build `2.0.14-salta.339`.
+
+---
+
+# Part 92 — Loadout max power by default and auto-job maximize (2.0.14-salta.340)
+
+- **Manual Loadout page:** a zero power requirement now means "max power" (v1 parity); a positive value still means "meet this requirement and keep the current hardware when it is sufficient". The weakest button keeps its min-power semantics.
+- **Auto HACK / DECRYPT:** both automatic loadouts pass `maximize: true`. Consecutive jobs of the same kind therefore reuse the strongest hardware instead of swapping between a requirement-only plan and the next job's plan. HACK still uses the known defence rate for `feasible`.
+- **Separate ranking flag:** `maximize` was reintroduced as an optimizer flag independent of `requirement`. `requirement` decides feasibility; `maximize` ranks the highest power first. This avoids overloading `unknown` (which makes every plan feasible).
+- **Evidence:** `1.log` reproduces Porter-triX lr8 at 14 with I-Partner/Force Recon and 20 with UNO/Force Industry; A/Bver 410 gives 19/14 on the same hardware. The `resources.softwarePower` sample (ratio 0.9315068493, computedPower 36) still matches the formula.
+- **Cache and UI:** plan/capability cache keys include `maximize`; the Loadout page shows `Power N (max)` for a zero requirement.
+- **Scope:** SEARCH stays "keep current when sufficient"; no static combination table or offline tool was added.
+- **Verification:** typecheck, lint, build and Vitest (132 files / 1112 tests) pass at build `2.0.14-salta.340`.
+
+---
+
+# Part 93 — Terminal Hack recovery, expedition decision UX and server-target tags (2.0.14-salta.341)
+
+- **Terminal Hack log parsing:** the solver no longer regex-matches one fixed `Input:/Result:` shape. `config-hack.ts` reads the older one-line form, the newer `> guess` + `Mismatched` prompt form, split lines, slash separators and the echoed input line, using only innermost log entries so an attempt is not counted twice. It waits for an attempt newer than the submitted one, so an old log line cannot satisfy the next wait.
+- **Attempt-aware solving:** the new solver picks the move that wins the most remaining targets within the game's attempt limit (normally 6) instead of only minimizing worst-case guesses. It uses the game's `Attempts: N` / `attempts left == N` when present. Submission now spaces repeated arrow presses like v1, waits longer for each field update and verifies the full combo before Enter.
+- **Background tabs:** response waiting uses a `MutationObserver` on the log plus a timer fallback. Background tabs still throttle timers/rAF; the solver is less timer-dependent, but a foreground tab remains the reliable setup. An optional "focus the game tab for minigames" setting is left as a follow-up rather than silently stealing focus.
+- **Drone decisions:** `drone.view` now carries the pending `DroneMissionEvent`; `drone.resolve` exposes the option response. The drone tab gained a Pending decision panel, and both mercenary and drone options mark the option the current auto policy/score would choose.
+- **Drone event fetch:** `getEvent` previously only returned the cached socket push, so events could stay invisible until the game's drone panel was opened. It now asks the game for `get.event` when the cache is empty, and empty replies are not cached as decisions.
+- **Auto-disable notice:** `Auto Expedition` records `{ at, reason }` when it turns itself off, persists it under `auto-expedition-disable-notice`, and shows a small dismissible banner under the mercenary toggle. Enabling the automation, manually disabling it or closing the banner clears the notice.
+- **Server target missing:** an explicit `job/file/log/IP not found` Complete result is a business rejection, not an unconfirmed completion. It no longer creates an Unknown/`完成未确认` barrier or retries; the job is `failed` with reason `server-state`, and the UI shows the amber `服务端目标缺失` tag with an explanation.
+- **Verification:** typecheck, lint, build and Vitest (133 files / 1126 tests) pass at build `2.0.14-salta.341`.
+
+---
+
+# Part 94 — 24-hour timestamps and the drone unknown-action fix (2.0.14-salta.342)
+
+- **24-hour timestamps:** all log and UI date/time formatting now goes through `kernel/time-format.ts` (`formatClock`, `formatTime`, `formatDateTime`). The previous `toLocaleTimeString()` / `toLocaleString()` calls followed the browser locale and could render 上午/下午 in Chinese; logs, the live log viewer, DevTools exports, daily schedule messages, expedition history and overview dates now use explicit 24-hour local time.
+- **Drone `unknown-action`:** the active `drone-missions:get.event` request introduced in the previous batch is not a valid game action. The game rejected it with the `Something went wrong — unknown-action` toast. The request is removed; the pending event remains push-only (`drone-missions` action `event`) and is additionally mapped from the `get.options` payload (`event`, `events`, `decision`, or `activeMission.event`) when present. `DroneService.latestEvent()` falls back to that view event, so Auto Drone and the UI still see decisions without a synthetic request.
+- **Diagnostics:** the socket hub now records game `error` frames with the pending request names (`ws: Game error frame`), so a future `unknown-action` can be traced to the exact bridge request.
+- **Verification:** typecheck, lint, build and Vitest (134 files / 1129 tests) pass at build `2.0.14-salta.342`.
+
+---
+
+# Part 95 — Release notes in the update check (2.0.14-salta.343)
+
+- **Release notes fetch:** the GitHub latest-release response already contains `body`; `UpdateChecker` now keeps it as `releaseNotes` (trimmed, capped at 20,000 characters) and stores it in the update cache. Empty bodies are omitted, so old cache entries stay valid.
+- **UI:** when notes are available, the Updates section shows `更新内容：点击查看` / `Release notes: view` next to the release-page link. Clicking opens a native `<dialog>` with the raw release notes in a scrollable, pre-wrapped block; the close button, Escape/backdrop close and 24-hour formatting are handled by the existing UI conventions.
+- **Compatibility:** `releaseNotes` is optional/nullable in both the success and cached-result contracts, so pre-343 cache entries parse unchanged. If the latest check fails, notes from `lastSuccess` are still shown.
+- **Verification:** typecheck, lint, build and Vitest (134 files / 1132 tests) pass at build `2.0.14-salta.343`.

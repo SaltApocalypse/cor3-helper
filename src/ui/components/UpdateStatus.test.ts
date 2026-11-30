@@ -49,6 +49,22 @@ describe('UpdateStatus', () => {
         expect(text).toContain('Last checked:');
     });
 
+    it('S03b renders a release-notes link when notes are cached', () => {
+        const text = render(result({
+            releaseNotes: '# Changes\n- fixed',
+            lastSuccess: {
+                status: 'available',
+                currentVersion: '2.0.6-salta.310',
+                latestVersion: '2.0.7-salta',
+                releaseUrl: 'https://example.test/release',
+                releaseNotes: '# Changes\n- fixed',
+                checkedAt: 1_700_000_000_000,
+                source: 'test',
+            },
+        }));
+        expect(text).toContain('Release notes: view');
+    });
+
     it('S04 renders the latest state', () => {
         const text = render(result({
             status: 'latest',

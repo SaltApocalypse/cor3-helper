@@ -7,6 +7,7 @@ import type {
     OverviewState,
 } from '../../application/popup/portal.js';
 import { formatRemaining } from '../format.js';
+import { formatDateTime } from '../../kernel/time-format.js';
 import { ExtensionStatusCard } from '../components/ExtensionStatusCard.js';
 import { GameSection } from '../components/GameSection.js';
 import { InfoPanel } from '../components/InfoPanel.js';
@@ -107,7 +108,7 @@ export function OverviewPage({
                                             {tr(entry.status)}
                                         </span>
                                         <span class="v2-muted">
-                                            {new Date(entry.at).toLocaleString()}
+                                            {formatDateTime(entry.at)}
                                             {entry.error ? ` · ${entry.error}` : ''}
                                         </span>
                                     </li>
@@ -208,7 +209,7 @@ export function OverviewPage({
                     {daily?.nextTaskTime ? (
                         <InfoPanel title={tr('Next daily task')} meta={formatRemaining(daily.nextTaskTime, now)}>
                             <p class="v2-muted">
-                                {tr('Scheduled at {date}', { date: new Date(daily.nextTaskTime).toLocaleString() })}
+                                {tr('Scheduled at {date}', { date: formatDateTime(daily.nextTaskTime) })}
                             </p>
                         </InfoPanel>
                     ) : null}
@@ -221,7 +222,7 @@ export function OverviewPage({
                                 {tr('+{slots} slots · {status} · ends {date}', {
                                     slots: specialists.expansions[0].bonusSlots,
                                     status: specialists.expansions[0].status,
-                                    date: new Date(specialists.expansions[0].expiresAt).toLocaleString(),
+                                    date: formatDateTime(specialists.expansions[0].expiresAt),
                                 })}
                             </p>
                         </InfoPanel>
@@ -234,7 +235,7 @@ export function OverviewPage({
                                 meta={formatRemaining(maintenance.endsAt, now)}
                             >
                                 <p class="v2-muted">
-                                    {tr('Ends at {date}', { date: new Date(maintenance.endsAt).toLocaleString() })}
+                                    {tr('Ends at {date}', { date: formatDateTime(maintenance.endsAt) })}
                                 </p>
                             </InfoPanel>
                         ) : null,

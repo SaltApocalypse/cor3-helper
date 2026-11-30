@@ -7,6 +7,7 @@ import { planNextDailyRun } from '../../../application/daily-ops/schedule.js';
 import type { DailyOpsState } from '../../../domains/daily-ops/model.js';
 import type { AutomationLogger, EventPublisher, SchedulerPort, SettingsPort } from '../../../application/automation/ports.js';
 import { ok, type Result } from '../../../kernel/result.js';
+import { formatDateTime } from '../../../kernel/time-format.js';
 import { AUTO_DAILY_HACK_ALARM } from './alarm-ids.js';
 import type { DailyOpsCacheService } from './daily-cache.js';
 
@@ -168,7 +169,7 @@ export class AutoDailyCoordinator {
         this.nextRunAt = decision.at;
         this.nextRunReason = decision.reason;
         this.deps.scheduler.create(AUTO_DAILY_HACK_ALARM, { when: decision.at });
-        this.deps.logger.info('daily-hack', `Next daily auto run scheduled: ${new Date(decision.at).toLocaleString()} (${decision.reason})`, {
+        this.deps.logger.info('daily-hack', `Next daily auto run scheduled: ${formatDateTime(decision.at)} (${decision.reason})`, {
             at: decision.at,
             reason: decision.reason,
             hasClaimedToday: state?.hasClaimedToday ?? null,

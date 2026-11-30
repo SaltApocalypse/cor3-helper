@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'preact/hooks';
 import type { DevToolsPortal, DevToolsStorageInspection } from '../../application/devtools/portal.js';
 import { useT } from '../i18n-context.js';
 import { RefreshButton } from '../components/RefreshButton.js';
+import { formatClock } from '../../kernel/time-format.js';
 
 interface DevToolsPanelProps {
     readonly portal: DevToolsPortal;
@@ -33,7 +34,7 @@ export function DevToolsPanel({ portal }: DevToolsPanelProps) {
             setLogs(snapshot.logs);
             setBridgeLogs(snapshot.bridgeLogs);
             setWsLogs(snapshot.wsLogs);
-            setStatus(`Updated ${new Date().toLocaleTimeString()}`);
+            setStatus(`Updated ${formatClock(new Date())}`);
         } catch (error) {
             setStatus(error instanceof Error ? error.message : String(error));
         }
@@ -54,11 +55,11 @@ export function DevToolsPanel({ portal }: DevToolsPanelProps) {
 
     const exportMarkdown = () => {
         const lines = ['# COR3 Helper DevTools export', '', `Exported: ${new Date().toISOString()}`, '', '## Diagnostics', '```json', JSON.stringify(diagnostics, null, 2), '```', '', '## Recent logs', '| Time | Level | Scope | Message |', '|---|---|---|---|'];
-        for (const entry of logs) lines.push(`| ${new Date(entry.at).toLocaleTimeString()} | ${entry.level} | ${entry.scope} | ${entry.message.replace(/\|/g, '\\|')} |`);
+        for (const entry of logs) lines.push(`| ${formatClock(entry.at)} | ${entry.level} | ${entry.scope} | ${entry.message.replace(/\|/g, '\\|')} |`);
         lines.push('', '## Bridge requests', '| Time | OK | Type | Source → Target | Duration | Code |', '|---|---|---|---|---|---|');
-        for (const entry of bridgeLogs) lines.push(`| ${new Date(entry.at).toLocaleTimeString()} | ${entry.ok ? 'ok' : 'err'} | ${entry.type} | ${entry.source} → ${entry.target} | ${entry.durationMs}ms | ${entry.code ?? ''} |`);
+        for (const entry of bridgeLogs) lines.push(`| ${formatClock(entry.at)} | ${entry.ok ? 'ok' : 'err'} | ${entry.type} | ${entry.source} → ${entry.target} | ${entry.durationMs}ms | ${entry.code ?? ''} |`);
         lines.push('', '## WebSocket frames', '| Time | Dir | Event/Action | Text |', '|---|---|---|---|');
-        for (const frame of wsLogs) lines.push(`| ${new Date(frame.at).toLocaleTimeString()} | ${frame.direction} | ${frame.event}/${frame.action} | ${frame.text.replace(/\|/g, '\\|').slice(0, 500)} |`);
+        for (const frame of wsLogs) lines.push(`| ${formatClock(frame.at)} | ${frame.direction} | ${frame.event}/${frame.action} | ${frame.text.replace(/\|/g, '\\|').slice(0, 500)} |`);
         portal.download(`cor3-helper-devtools-${Date.now()}.md`, lines.join('\n'), 'text/markdown');
         setActionStatus('Exported Markdown');
     };
@@ -149,7 +150,7 @@ export function DevToolsPanel({ portal }: DevToolsPanelProps) {
                         .reverse()
                         .map((event, index) => (
                         <li key={`${event.at}-${index}`} class={`devtools-log-${event.level}`}>
-                            <span>{new Date(event.at).toLocaleTimeString()}</span>
+                            <span>{formatClock(event.at)}</span>
                             <strong>{event.level}</strong>
                             <span>{event.scope}</span>
                             <span>{event.message}</span>
@@ -169,7 +170,7 @@ export function DevToolsPanel({ portal }: DevToolsPanelProps) {
                         .reverse()
                         .map((entry, index) => (
                             <li key={`${entry.id}-${index}`} class={entry.ok ? 'devtools-bridge-ok' : 'devtools-bridge-error'}>
-                                <span>{new Date(entry.at).toLocaleTimeString()}</span>
+                                <span>{formatClock(entry.at)}</span>
                                 <strong>{entry.ok ? 'ok' : 'err'}</strong>
                                 <span>{entry.type}</span>
                                 <span>{entry.source} → {entry.target} · {entry.durationMs}ms{entry.code ? ` · ${entry.code}` : ''}</span>
@@ -202,7 +203,7 @@ export function DevToolsPanel({ portal }: DevToolsPanelProps) {
                         .reverse()
                         .map((frame, index) => (
                         <li key={`${frame.at}-${index}`} class={frame.direction === 'in' ? 'devtools-ws-in' : 'devtools-ws-out'}>
-                            <span>{new Date(frame.at).toLocaleTimeString()}</span>
+                            <span>{formatClock(frame.at)}</span>
                             <strong>{frame.direction}</strong>
                             <span>{frame.event}/{frame.action}</span>
                             {frame.socketUrl ? <span title={frame.socketUrl}>{frame.socketUrl.replace(/^wss?:\/\//, '').slice(0, 32)}</span> : null}

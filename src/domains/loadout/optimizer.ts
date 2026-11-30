@@ -34,6 +34,14 @@ export interface LoadoutOptimizationRequest {
      * Defaults to `known` when requiredPower > 0, otherwise `none`.
      */
     readonly requirement?: 'none' | 'known' | 'unknown';
+    /**
+     * Rank the highest attainable power first, even when the current hardware
+     * already satisfies `requiredPower`. Feasibility still follows
+     * `requirement`, so a known threshold can be enforced while preferring the
+     * strongest plan. This restores v1 auto-loadout behavior: the strongest
+     * plan is equipped and a following job of the same kind needs no swap.
+     */
+    readonly maximize?: boolean;
 }
 
 export type LoadoutInfeasibleReason =
@@ -117,6 +125,7 @@ export function optimizeLoadout(request: LoadoutOptimizationRequest): LoadoutOpt
         requiredPower,
         requirement,
         strategy,
+        maximize: request.maximize === true,
         policy,
         context,
         currentSoftwareIds,
@@ -190,6 +199,7 @@ interface BetterContext {
     readonly requiredPower: number;
     readonly requirement: 'none' | 'known' | 'unknown';
     readonly strategy: 'best' | 'weakest';
+    readonly maximize: boolean;
     readonly policy: PsuSelectionPolicy;
     readonly context: PsuPolicyContext;
     readonly currentSoftwareIds: readonly string[];
@@ -216,9 +226,11 @@ function isBetterPlan(plan: LoadoutPlan, best: LoadoutPlan, ctx: BetterContext):
     const bestCurrentHardware = best.switchCost === 0;
 
     // Unknown requirement: the current plan is not proven sufficient, so
-    // "keep current hardware" is not a valid reason to stop. Pick the highest
-    // power first.
-    if (ctx.requirement === 'unknown') {
+    // "keep current hardware" is not a valid reason to stop. Maximize mode
+    // applies the same ordering to a known requirement: feasibility is
+    // already resolved above, and among feasible (or among infeasible) plans
+    // the strongest one wins so consecutive jobs of the same kind reuse it.
+    if (ctx.requirement === 'unknown' || (ctx.strategy === 'best' && ctx.maximize)) {
         if (plan.power !== best.power) return plan.power > best.power;
         if (planCurrent !== bestCurrent) return planCurrent;
         if (plan.switchCost !== best.switchCost) return plan.switchCost < best.switchCost;

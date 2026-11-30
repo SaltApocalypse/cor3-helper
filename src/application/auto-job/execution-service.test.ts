@@ -1455,6 +1455,30 @@ describe('JobExecutionService Complete classification', () => {
         expect(lifecycle.transitions).not.toContain('expired');
     });
 
+    it('treats an explicit job-not-found Complete as a business rejection', async () => {
+        const fake = actions();
+        fake.port.complete = async () => {
+            fake.calls.push('complete');
+            return { ok: false as const, error: { code: 'GAME_JOB_FAILED', message: 'Job with id: 01a22842-aefc-7912-98cd-da3408e431e9 not found' } };
+        };
+        const lifecycle = lifecycleRecorder();
+        const service = serviceWithComplete(fake.port, lifecycle.recorder);
+
+        const result = await service.executeDetailed(job('Data Download', {
+            alreadyTaken: true,
+            canComplete: true,
+        }));
+
+        expect(result.ok).toBe(false);
+        if (!result.ok) {
+            expect(result.error.code).toBe('COMPLETE_FAILED');
+            expect(result.error.unconfirmed).not.toBe(true);
+        }
+        expect(fake.calls.filter((call) => call === 'complete')).toHaveLength(1);
+        expect(lifecycle.transitions).not.toContain('unknown');
+        expect(lifecycle.transitions.at(-1)).toBe('failed');
+    });
+
     it('does not retry an ambiguous Complete timeout', async () => {
         const fake = actions();
         fake.port.complete = async () => {

@@ -126,6 +126,10 @@ export function registerExpeditionHandlers(server: CoreRuntime['server'], deps: 
     server.register('expeditions.autoDisable', z.object({}).strict(), async () => {
         return ok(await automation.expedition.disable());
     });
+    server.register('expeditions.dismissDisableNotice', z.object({}).strict(), async () => {
+        await automation.expedition.dismissDisableNotice();
+        return ok(undefined);
+    });
     server.register('expeditions.autoRun', z.object({}).strict(), async () => {
         await automation.expedition.run();
         return ok(automation.expedition.lastRun());

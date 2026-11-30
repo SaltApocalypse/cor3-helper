@@ -4,6 +4,7 @@ import { JOB_MARKETS, jobMarketByKey, type JobOffer } from '../../../application
 import type { JobQueueResult } from '../../../application/popup/portal.js';
 import { jobIdentityKey, jobIdentityParts } from '../../../contracts/jobs.js';
 import { isExpiredJobFailureText } from '../../../application/auto-job/expiry.js';
+import { isServerTargetMissingMessage } from '../../../domains/jobs/errors.js';
 import { isCompletedForMarketReset } from '../../../application/auto-job/market-completion.js';
 import { EMPTY_MARKET_COMPLETED_JOBS, type MarketCompletedJobsState } from '../../../contracts/market-completed-jobs.js';
 import type { JobMarketView } from '../../components/JobMarketList.js';
@@ -206,10 +207,11 @@ export type JobDisplayStatus =
     | 'failed'
     | 'expired'
     | 'skipped'
-    | 'unknown';
+    | 'unknown'
+    | 'server-error';
 
 const JOB_DISPLAY_STATUSES: ReadonlySet<JobDisplayStatus> = new Set([
-    'pending', 'running', 'retry', 'claimable', 'done', 'failed', 'expired', 'skipped', 'unknown',
+    'pending', 'running', 'retry', 'claimable', 'done', 'failed', 'expired', 'skipped', 'unknown', 'server-error',
 ]);
 
 export function normalizeJobStatus(status: string | undefined): JobDisplayStatus | undefined {
@@ -271,6 +273,13 @@ export function jobTagView(
             primary: 'unknown',
             tone: 'warn',
             title: 'The previous completion result was unconfirmed. Auto Finish will retry it after it is recovered.',
+        };
+    }
+    if (normalized === 'server-error') {
+        return {
+            primary: 'server-error',
+            tone: 'warn',
+            title: 'The game did not create the target file/log/IP. This job cannot be completed and will not be retried.',
         };
     }
     const tone = normalized === 'failed'
@@ -403,9 +412,11 @@ export function buildJobStatusById(
                 if (staleMarket && result[key] === 'done') continue;
                 const status = job.code === 'EXPIRED' || job.status === 'expired'
                     ? 'expired'
-                    : job.status === 'failed' && extras.unknownByIdentity?.has(key) === true
-                        ? 'unknown'
-                        : job.status;
+                    : job.status === 'failed' && isServerTargetMissingMessage(job.error ?? '')
+                        ? 'server-error'
+                        : job.status === 'failed' && extras.unknownByIdentity?.has(key) === true
+                            ? 'unknown'
+                            : job.status;
                 setStatusKey(market.marketKey, job.jobId, status);
             }
         }

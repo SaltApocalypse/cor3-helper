@@ -74,6 +74,24 @@ describe('UpdateChecker single source', () => {
         }
     });
 
+    it('T01b carries the GitHub release body as release notes', async () => {
+        const result = await checker({
+            fetchImpl: (async () => new Response(JSON.stringify(release({ body: '# Changes\n- fixed' })), { status: 200 })) as typeof fetch,
+        }).check('2.0.6-salta.310');
+        expect(result.ok).toBe(true);
+        if (result.ok) {
+            expect(result.value.releaseNotes).toBe('# Changes\n- fixed');
+        }
+    });
+
+    it('T01c omits empty release bodies', async () => {
+        const result = await checker({
+            fetchImpl: (async () => new Response(JSON.stringify(release({ body: '' })), { status: 200 })) as typeof fetch,
+        }).check('2.0.6-salta.310');
+        expect(result.ok).toBe(true);
+        if (result.ok) expect(result.value.releaseNotes).toBeUndefined();
+    });
+
     it('T02 surfaces HTTP 404', async () => {
         const result = await checker({ fetchImpl: (async () => new Response('', { status: 404 })) as typeof fetch }).check('2.0.6-salta');
         expect(result.ok).toBe(false);

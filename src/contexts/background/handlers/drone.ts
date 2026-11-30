@@ -25,6 +25,7 @@ export function registerDroneHandlers(server: CoreRuntime['server'], deps: Drone
                 hasDrone: result.value.drone !== null,
                 missions: result.value.missions.length,
                 activeMissionId: result.value.activeMissionId,
+                hasEvent: result.value.event !== null,
             });
             await core.stores.featureAvailability.set({ droneExpedition: result.value.drone !== null });
         } else {
@@ -44,6 +45,14 @@ export function registerDroneHandlers(server: CoreRuntime['server'], deps: Drone
     });
     server.register('drone.repair', z.object({ targetDurability: z.number().nonnegative() }).strict(), async ({ targetDurability }) => {
         const result = await game.droneService.repair(targetDurability);
+        return result.ok ? ok(undefined) : { ok: false, error: { code: result.error.code, message: result.error.message } };
+    });
+    server.register('drone.resolve', z.object({
+        eventId: z.string().min(1),
+        optionId: z.string().min(1),
+        missionId: z.string().optional(),
+    }).strict(), async ({ eventId, optionId, missionId }) => {
+        const result = await game.droneService.resolve(eventId, optionId, missionId);
         return result.ok ? ok(undefined) : { ok: false, error: { code: result.error.code, message: result.error.message } };
     });
     server.register('drone.autoStatus', z.object({}).strict(), async () => ok(await automation.drone.status()));

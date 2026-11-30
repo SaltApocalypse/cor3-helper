@@ -2,15 +2,25 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { AutoDroneStatus, AutoExpeditionStatus, ExpeditionDecisionView } from '../../../application/popup/portal.js';
 import type { SettingsPatch, SettingsV1 } from '../../../contracts/storage.js';
-import type { DroneState } from '../../../domains/drone/model.js';
-import type { ExpeditionOverview } from '../../../domains/expeditions/model.js';
-import { decisionScore } from '../../../domains/expeditions/model.js';
+import type { DroneDecisionPolicy, DroneState } from '../../../domains/drone/model.js';
+import {
+    chooseDroneEventOption,
+    chooseScoredDroneEventOption,
+    droneEventScore,
+} from '../../../domains/drone/model.js';
+import type { DecisionPolicy, ExpeditionOverview } from '../../../domains/expeditions/model.js';
+import {
+    chooseDecisionOption,
+    chooseScoredDecisionOption,
+    decisionScore,
+} from '../../../domains/expeditions/model.js';
 import { DRONE_EXPEDITION_PROFILE, MERC_EXPEDITION_PROFILES, buildDroneCardState, mercProfileKeyForMarket, partitionExpeditions } from '../../../application/expeditions/view.js';
 import { AutomationCard } from '../../components/AutomationCard.js';
 import { InfoTip } from '../../components/InfoTip.js';
 import { MysteryEggBanner } from '../../components/MysteryEggBanner.js';
 import { RefreshButton } from '../../components/RefreshButton.js';
 import { formatRemaining } from '../../format.js';
+import { formatDateTime } from '../../../kernel/time-format.js';
 import { useT, type TranslateSource } from '../../i18n-context.js';
 
 export interface AutoExpeditionCardProps {
@@ -26,11 +36,13 @@ export interface AutoExpeditionCardProps {
     readonly panelOpen: Readonly<Record<string, boolean>>;
     readonly updatePanelOpen: (key: string, open: boolean) => void;
     readonly onToggleMerc: () => Promise<string | null> | string | null;
+    readonly onDismissMercNotice: () => Promise<void>;
     readonly onToggleDrone: () => Promise<string | null> | string | null;
     readonly onRunDrone: () => Promise<void>;
     readonly onCancelMercPreparation: () => Promise<void>;
     readonly onLoadMerc: () => Promise<void>;
     readonly onRespondDecision: (expeditionId: string, messageId: string, optionId: string) => Promise<string | null>;
+    readonly onRespondDroneDecision: (eventId: string, optionId: string, missionId?: string) => Promise<string | null>;
     readonly onLoadDrone: () => Promise<void>;
     readonly onUpdateSettings: (patch: SettingsPatch) => Promise<{ readonly ok: boolean; readonly error?: string }>;
     readonly now: number;
@@ -123,6 +135,16 @@ function expeditionStatusLabel(status: string, tr: TranslateSource): string {
             return tr('Idle');
         default:
             return status;
+    }
+}
+
+function disableReasonLabel(reason: string, tr: TranslateSource): string {
+    switch (reason) {
+        case 'credits below threshold': return tr('Credits below threshold');
+        case 'mystery egg triggered': return tr('Mystery egg triggered');
+        case 'reward payment failed with insufficient credits': return tr('Reward payment failed with insufficient credits');
+        case 'no available mercenary': return tr('No available mercenary');
+        default: return reason;
     }
 }
 
@@ -255,11 +277,13 @@ export function AutoExpeditionCard({
     panelOpen,
     updatePanelOpen,
     onToggleMerc,
+    onDismissMercNotice,
     onToggleDrone,
     onRunDrone,
     onCancelMercPreparation,
     onLoadMerc,
     onRespondDecision,
+    onRespondDroneDecision,
     onLoadDrone,
     onUpdateSettings,
     now,
@@ -356,6 +380,30 @@ export function AutoExpeditionCard({
     } : null);
     const decisionAutoSeconds = decisionView?.autoRespondAt != null
         ? Math.max(0, Math.ceil((decisionView.autoRespondAt - now) / 1000))
+        : null;
+    const mercPolicy: DecisionPolicy = decisionView?.policy === 'veterans'
+        || decisionView?.policy === 'loot'
+        || decisionView?.policy === 'risk'
+        || decisionView?.policy === 'off'
+        ? decisionView.policy
+        : 'off';
+    const mercAutoOption = decisionView && decisionView.resolvedAt === null
+        ? (decisionView.mode === 'score'
+            ? chooseScoredDecisionOption(decisionView.options, decisionView.riskScore, {
+                loot: decisionView.lootWeight,
+                risk: decisionView.riskWeight,
+            })
+            : chooseDecisionOption(decisionView.options, mercPolicy))
+        : null;
+    const droneEvent = drone?.event ?? null;
+    const dronePolicy = (settings?.droneDecisionPolicy ?? 'off') as DroneDecisionPolicy;
+    const droneAutoOption = droneEvent
+        ? (droneDecisionMode === 'score'
+            ? chooseScoredDroneEventOption(droneEvent, { loot: droneDecisionLoot, risk: droneDecisionRisk })
+            : chooseDroneEventOption(droneEvent, dronePolicy))
+        : null;
+    const droneAutoScore = droneEvent && droneAutoOption && droneDecisionMode === 'score'
+        ? droneEventScore(droneAutoOption, droneEvent.riskScore, { loot: droneDecisionLoot, risk: droneDecisionRisk })
         : null;
     const droneView = buildDroneCardState(drone, now);
     const activeDroneMission = droneView.activeMission;
@@ -480,15 +528,21 @@ export function AutoExpeditionCard({
                                             {tr('Auto decision in {seconds}s', { seconds: decisionAutoSeconds })}
                                         </p>
                                     ) : null}
+                                    {mercAutoOption && decisionView.resolvedAt === null ? (
+                                        <p class="v2-stage-note v2-text-ok">
+                                            {tr('Auto will choose: {option}', { option: mercAutoOption.label })}
+                                        </p>
+                                    ) : null}
                                     <div class="v2-decision-options">
                                         {decisionView.options.map((option) => {
                                             const score = decisionOptionScore(option, decisionView);
                                             const chosen = decisionView.chosenOptionId === option.id;
+                                            const auto = mercAutoOption?.id === option.id;
                                             return (
                                                 <button
                                                     type="button"
                                                     key={option.id}
-                                                    class={`v2-decision-option${chosen ? ' is-selected' : ''}`}
+                                                    class={`v2-decision-option${chosen ? ' is-selected' : ''}${auto ? ' is-auto' : ''}`}
                                                     disabled={mercBusy || decisionView.resolvedAt !== null}
                                                     onClick={() => {
                                                         setMercError(null);
@@ -499,6 +553,7 @@ export function AutoExpeditionCard({
                                                 >
                                                     <span class="v2-decision-option-label">
                                                         {chosen ? '✓ ' : ''}{option.label}
+                                                        {auto ? <span class="v2-decision-auto-badge">{tr('Auto')}</span> : null}
                                                     </span>
                                                     <span class="v2-decision-option-stats">
                                                         <span>{tr('Loot: {value}', { value: `${option.lootModifier >= 0 ? '+' : ''}${option.lootModifier}` })}</span>
@@ -553,6 +608,25 @@ export function AutoExpeditionCard({
                                 onClick={() => void setMercSwitch()}
                             />
                         </div>
+                        {mercStatus?.disableNotice ? (
+                            <div class="v2-expedition-disable-notice" role="status">
+                                <span>
+                                    {tr('Auto expedition was turned off on {time}: {reason}', {
+                                        time: formatDateTime(mercStatus.disableNotice.at),
+                                        reason: disableReasonLabel(mercStatus.disableNotice.reason, tr),
+                                    })}
+                                </span>
+                                <button
+                                    type="button"
+                                    class="v2-icon-button"
+                                    title={tr('Dismiss')}
+                                    aria-label={tr('Dismiss')}
+                                    onClick={() => void onDismissMercNotice()}
+                                >
+                                    ×
+                                </button>
+                            </div>
+                        ) : null}
                         {mercError ? <p class="v2-muted v2-text-error">{mercError}</p> : null}
 
                         <Fold
@@ -796,7 +870,7 @@ export function AutoExpeditionCard({
                                             {expedition.completedAt ? (
                                                 <span>
                                                     {tr('Completed')}{' '}
-                                                    <strong>{new Date(expedition.completedAt).toLocaleString()}</strong>
+                                                    <strong>{formatDateTime(expedition.completedAt)}</strong>
                                                 </span>
                                             ) : null}
                                         </div>
@@ -877,6 +951,66 @@ export function AutoExpeditionCard({
                             </div>
                         ) : null}
                     </section>
+
+                    {droneEvent ? (
+                        <Fold
+                            title={tr('Pending decision')}
+                            open={droneDecisionOpen}
+                            onToggle={() => updatePanelOpen('auto-expedition.drone.decision', !droneDecisionOpen)}
+                        >
+                            <article class="v2-stage-card is-warn">
+                                <div class="v2-stage-head">
+                                    <span class="v2-stage-title">{tr('Drone event: {type}', { type: droneEvent.type })}</span>
+                                    <span class="v2-tag v2-tag-warn">
+                                        {droneEvent.riskScore !== null
+                                            ? tr('Risk {value}', { value: droneEvent.riskScore })
+                                            : tr('Decision')}
+                                    </span>
+                                </div>
+                                {droneAutoOption ? (
+                                    <p class="v2-stage-note v2-text-ok">
+                                        {tr('Auto will choose: {option}', { option: droneAutoOption.label })}
+                                        {droneAutoScore !== null ? ` · ${tr('Score: {value}', { value: `${droneAutoScore >= 0 ? '+' : ''}${droneAutoScore}` })}` : ''}
+                                    </p>
+                                ) : null}
+                                <div class="v2-decision-options">
+                                    {droneEvent.options.map((option) => {
+                                        const auto = droneAutoOption?.id === option.id;
+                                        const score = droneDecisionMode === 'score'
+                                            ? droneEventScore(option, droneEvent.riskScore, { loot: droneDecisionLoot, risk: droneDecisionRisk })
+                                            : null;
+                                        return (
+                                            <button
+                                                type="button"
+                                                key={option.id}
+                                                class={`v2-decision-option${auto ? ' is-auto' : ''}`}
+                                                disabled={droneBusy}
+                                                onClick={() => {
+                                                    setDroneError(null);
+                                                    void onRespondDroneDecision(droneEvent.eventId, option.id, droneEvent.missionId || undefined).then((error) => {
+                                                        if (error) setDroneError(error);
+                                                    });
+                                                }}
+                                            >
+                                                <span class="v2-decision-option-label">
+                                                    {option.label}
+                                                    {auto ? <span class="v2-decision-auto-badge">{tr('Auto')}</span> : null}
+                                                </span>
+                                                <span class="v2-decision-option-stats">
+                                                    <span>{tr('Loot: {value}', { value: `${option.lootDelta >= 0 ? '+' : ''}${option.lootDelta}` })}</span>
+                                                    <span>{tr('Risk: {value}', { value: `${option.riskDelta >= 0 ? '+' : ''}${option.riskDelta}` })}</span>
+                                                    {score !== null ? <strong>{tr('Score: {value}', { value: `${score >= 0 ? '+' : ''}${score}` })}</strong> : null}
+                                                </span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                                {droneEvent.options.some((option) => option.requiredModuleId !== null) ? (
+                                    <p class="v2-stage-note v2-muted">{tr('Options requiring a missing module cannot be auto-selected.')}</p>
+                                ) : null}
+                            </article>
+                        </Fold>
+                    ) : null}
 
                     <Fold
                         title={tr('Auto expedition options')}
@@ -1069,7 +1203,7 @@ export function AutoExpeditionCard({
                                             {mission.completedAt ? (
                                                 <span>
                                                     {tr('Completed')}{' '}
-                                                    <strong>{new Date(mission.completedAt).toLocaleString()}</strong>
+                                                    <strong>{formatDateTime(mission.completedAt)}</strong>
                                                 </span>
                                             ) : null}
                                         </div>

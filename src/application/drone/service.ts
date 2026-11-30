@@ -36,6 +36,9 @@ export class DroneService {
             const cached = await this.cache?.get();
             return cached ? ok(cached) : err({ code: 'DRONE_INVALID', message: 'Drone payload failed schema validation' });
         }
+        // The options payload may already carry the pending decision. The
+        // socket push is still captured in lastDroneEvent; no synthetic
+        // get.event request is sent because the game treats it as unknown.
         if (state.drone) {
             try { await this.cache?.set(state); } catch { /* cache is best effort */ }
         }
@@ -44,7 +47,11 @@ export class DroneService {
 
     async latestEvent(): Promise<Result<DroneMissionEvent | null, { readonly code: string; readonly message: string }>> {
         const raw = await this.drone.getLatestEvent();
-        return raw.ok ? ok(mapDroneEvent(raw.value)) : raw;
+        const pushed = raw.ok ? mapDroneEvent(raw.value) : null;
+        if (pushed) return ok(pushed);
+        if (!raw.ok) return raw;
+        const view = await this.view();
+        return view.ok ? ok(view.value.event ?? null) : view;
     }
 
     async completedMission(): Promise<Result<DroneCompletedMission | null, { readonly code: string; readonly message: string }>> {

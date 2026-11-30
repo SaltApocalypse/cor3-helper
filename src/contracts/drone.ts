@@ -39,11 +39,18 @@ export const rawDroneOptionsSchema = z.object({
     locations: z.array(rawDroneLocationSchema).nullable().optional(),
     battery: rawDroneBatterySchema.nullable().optional(),
     activeMissionId: z.string().nullable().optional(),
+    /** Some builds attach the pending decision to the options payload. */
+    event: z.unknown().optional(),
+    events: z.array(z.unknown()).optional(),
+    decision: z.unknown().optional(),
     activeMission: z.object({
         id: z.string().nullable().optional(),
         name: z.string().nullable().optional(),
         status: z.string().nullable().optional(),
         drone: rawDroneSchema.nullable().optional(),
+        event: z.unknown().optional(),
+        events: z.array(z.unknown()).optional(),
+        decision: z.unknown().optional(),
     }).passthrough().nullable().optional(),
 }).passthrough();
 

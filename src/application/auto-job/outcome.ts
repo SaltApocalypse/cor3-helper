@@ -1,3 +1,4 @@
+import { isServerTargetMissingMessage } from '../../domains/jobs/errors.js';
 import { isExpiredJobFailureText } from './expiry.js';
 
 /**
@@ -71,6 +72,12 @@ export function classifyJobFailure(input: JobOutcomeInput, _now = Date.now()): J
     // scheduler. Only explicit remote completed evidence can release it.
     if (input.unconfirmed === true) {
         return { status: 'failed', reason: 'unknown' };
+    }
+    // An explicit "job/file/log/IP not found" from the server means the target
+    // was never created. Retrying cannot help and the job must not be reported
+    // as a completion-unknown barrier.
+    if (isServerTargetMissingMessage(message)) {
+        return { status: 'failed', reason: 'server-state' };
     }
     if (code === 'JOB_CANCELLED' || input.stage === 'cancelled') {
         return skippedOutcome('cancelled');

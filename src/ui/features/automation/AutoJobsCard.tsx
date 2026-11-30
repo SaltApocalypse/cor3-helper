@@ -7,6 +7,7 @@ import { InfoTip } from '../../components/InfoTip.js';
 import { RefreshButton } from '../../components/RefreshButton.js';
 import { JobMarketList, type JobMarketView } from '../../components/JobMarketList.js';
 import { formatAge, formatRemaining } from '../../format.js';
+import { formatTime } from '../../../kernel/time-format.js';
 import { countCompletionRecords } from '../../app/view-models/job-report.js';
 import { useT, type TranslateSource } from '../../i18n-context.js';
 
@@ -274,7 +275,7 @@ export function AutoJobsCard(props: AutoJobsCardProps) {
                         <>
                             <p class="v2-muted">
                                 {tr('Status:')} <strong>{autoFinishBusy || autoFinish.running ? tr('running') : tr('scheduled')}</strong>
-                                {autoFinish.last ? ` · ${tr('last {time}', { time: new Date(autoFinish.last.finishedAt).toLocaleTimeString() })}` : ''}
+                                {autoFinish.last ? ` · ${tr('last {time}', { time: formatTime(autoFinish.last.finishedAt) })}` : ''}
                             </p>
                             {autoFinish.progress ? (
                                 <p class="v2-muted">

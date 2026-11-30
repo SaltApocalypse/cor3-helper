@@ -216,6 +216,8 @@ export function createAutomationRuntime(core: CoreRuntime, game: GameRuntime): A
                 // requirement. Select the strongest attainable plan instead of
                 // keeping hardware that merely satisfies `requiredPower`.
                 requirement: 'unknown',
+                // Reuse the strongest DECRYPT plan across consecutive jobs.
+                maximize: true,
             });
             if (result.ok) {
                 logger.info('auto-job', 'Decrypt loadout ready', {

@@ -23,6 +23,7 @@ export interface DroneStatus {
     readonly autoDrone: AutoDroneStatus | null;
     readonly loadDrone: () => Promise<DroneState | null>;
     readonly autoRunDrone: () => Promise<void>;
+    readonly respondDroneEvent: (eventId: string, optionId: string, missionId?: string) => Promise<string | null>;
     readonly loadAutoDrone: () => Promise<void>;
     readonly toggleAutoDrone: () => Promise<string | null>;
 }
@@ -47,6 +48,15 @@ export function useDrone(portal: PopupPortal, deps: DroneDeps): DroneStatus {
         const response = await portal.droneAutoRun();
         setDroneBusy(false);
         if (response.ok) await loadDrone();
+    }, [portal, loadDrone]);
+
+    const respondDroneEvent = useCallback(async (eventId: string, optionId: string, missionId?: string): Promise<string | null> => {
+        setDroneBusy(true);
+        const response = await portal.resolveDroneEvent(eventId, optionId, missionId);
+        setDroneBusy(false);
+        if (!response.ok) return response.error.message;
+        await loadDrone();
+        return null;
     }, [portal, loadDrone]);
 
     const loadAutoDrone = useCallback(async () => {
@@ -78,5 +88,5 @@ export function useDrone(portal: PopupPortal, deps: DroneDeps): DroneStatus {
             : 60_000;
     }, { enabled: activePage === 'automation' && expeditionPanelOpen });
 
-    return { drone, droneBusy, autoDrone, loadDrone, autoRunDrone, loadAutoDrone, toggleAutoDrone };
+    return { drone, droneBusy, autoDrone, loadDrone, autoRunDrone, respondDroneEvent, loadAutoDrone, toggleAutoDrone };
 }

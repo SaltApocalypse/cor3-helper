@@ -1,9 +1,9 @@
 # cor3-helper 2.0 — Architecture Decision Record
 
-- **Status:** Accepted; implementation ongoing on `v2` (build `2.0.14-salta.339`)
+- **Status:** Accepted; implementation ongoing on `v2` (build `2.0.14-salta.343`)
 - **Date:** 2026-11-08
-- **Last status update:** 2026-11-27
-- **Current verification:** typecheck, lint, Vitest (131 files / 1103 tests) and build pass at this build (2026-11-27).
+- **Last status update:** 2026-12-01
+- **Current verification:** typecheck, lint, Vitest (134 files / 1132 tests) and build pass at this build (2026-12-01).
 - **Baseline:** `experimental` at `c7b69c7` (`v1.8.6-salta-exp.2`)
 - **Related audit:** [`cor3-helper-2.0-architecture-audit.md`](./cor3-helper-2.0-architecture-audit.md)
 - **Scope:** architecture, technology selection, security, repository strategy, UI, loadout data, release identity
@@ -257,6 +257,7 @@ Rules:
 
 - `best`: keeps the current hardware when it already satisfies the requirement; otherwise maximizes ability power and uses `MaxPowerPsuPolicy` for the new hardware. `weakest` minimizes ability power and uses `MinPowerPsuPolicy`.
 - `weakest`: keeps the lowest feasible ability power and uses `MinPowerPsuPolicy`.
+- `maximize` (dev.340): ranks the strongest plan first while `requirement` still decides feasibility. Auto HACK/DECRYPT pass it so consecutive jobs of the same kind reuse the strongest hardware; the Loadout page passes it when the power input is zero (0 = max power, v1 parity). The cache key includes `maximize`.
 - PSU ranking and optimizer post-processing both go through `PsuSelectionPolicy`; the capability cache key includes strategy, policy id and policy version.
 
 ### D-008 — Non-max accounts
@@ -650,7 +651,7 @@ Status: **2.0 rewrite implemented on `v2`; H9 is complete and H10 is partially a
 
 - Source was promoted from the transitional `v2/` workspace to the repository root `src/`.
 - v1 source was removed from the working tree; it remains in git history as the behavior reference.
-- Build output is `dist/`; current build is `2.0.14-salta.339`.
+- Build output is `dist/`; current build is `2.0.14-salta.343`.
 - Background split (H8): 54-line composition root, 103 bridge commands across 17 handler modules, and port-driven automation coordinators.
 - Side panel split: per-domain hooks, pure view models and page panels.
 - H1 release workflow fixed: typecheck/lint/test/build, zip `dist/`, generated release notes.

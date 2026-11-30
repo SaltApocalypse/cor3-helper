@@ -61,8 +61,16 @@ export function useLoadout(portal: PopupPortal, tt: TranslateSource): LoadoutSta
         setLoadoutBusy(true);
         setLoadoutFeedback({ scope: 'recommend', message: strategy === 'weakest' ? tt('Applying weakest viable loadout...') : tt('Applying recommended loadout...') });
         const response = await portal.applyLoadout(loadoutAbility, loadoutTarget, loadoutPower, strategy);
+        let powerLabel = '';
+        if (response.ok) {
+            powerLabel = response.value.requiredPower > 0
+                ? `${response.value.power}/${response.value.requiredPower}`
+                : strategy === 'best'
+                    ? `${response.value.power} (${tt('max')})`
+                    : String(response.value.power);
+        }
         setLoadoutFeedback(response.ok
-            ? { scope: 'recommend', message: `${strategy === 'weakest' ? tt('Weakest') : tt('Optimized')} · ${response.value.ability} ${response.value.target} · ${response.value.softwareName} · ${tt('Power')} ${response.value.power}/${response.value.requiredPower} · ${response.value.feasible ? tt('feasible') : tt('infeasible')}`, tone: response.value.feasible ? 'ok' : 'warn' }
+            ? { scope: 'recommend', message: `${strategy === 'weakest' ? tt('Weakest') : tt('Optimized')} · ${response.value.ability} ${response.value.target} · ${response.value.softwareName} · ${tt('Power')} ${powerLabel} · ${response.value.feasible ? tt('feasible') : tt('infeasible')}`, tone: response.value.feasible ? 'ok' : 'warn' }
             : { scope: 'recommend', message: response.error.message, tone: 'error' });
         setLoadoutBusy(false);
         if (response.ok) await loadLoadout();

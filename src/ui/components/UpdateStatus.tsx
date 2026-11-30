@@ -1,5 +1,6 @@
 import type { UpdateCheckErrorCode, UpdateCheckResult } from '../../contracts/update-check.js';
 import { t, type UiLanguage } from '../i18n.js';
+import { formatDateTime } from '../../kernel/time-format.js';
 
 export interface UpdateStatusProps {
     readonly language: UiLanguage;
@@ -24,10 +25,7 @@ function formatCheckedAt(language: UiLanguage, checkedAt: number | null | undefi
     if (checkedAt === null || checkedAt === undefined || !Number.isFinite(checkedAt) || checkedAt <= 0) {
         return t(language, 'settings.about.notChecked');
     }
-    return new Date(checkedAt).toLocaleString(language === 'zh' ? 'zh-CN' : 'en-US', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-    });
+    return formatDateTime(checkedAt);
 }
 
 function errorMessage(language: UiLanguage, code: UpdateCheckErrorCode | undefined): string {
@@ -55,6 +53,8 @@ export function UpdateStatus({ language, result, statusError, checking, onCheck 
     const checkedAt = result?.checkedAt ?? null;
     const lastSuccess = result?.lastSuccess ?? null;
     const releaseUrl = result?.releaseUrl ?? lastSuccess?.releaseUrl ?? null;
+    const releaseNotes = result?.releaseNotes ?? lastSuccess?.releaseNotes ?? null;
+    const notesVersion = latestVersion ?? lastSuccess?.latestVersion ?? null;
     const error = result?.error;
     const failed = result?.status === 'failed' || statusError !== null;
     const detail = error?.message ?? statusError ?? null;
@@ -134,12 +134,59 @@ export function UpdateStatus({ language, result, statusError, checking, onCheck 
                 ) : null}
             </div>
 
-            {releaseUrl ? (
+            {releaseUrl || releaseNotes ? (
                 <div class="v2-update-foot">
-                    <a class="v2-update-link" href={releaseUrl} target="_blank" rel="noreferrer">
-                        {t(language, 'settings.about.releasePage')}
-                    </a>
+                    {releaseNotes ? (
+                        <button
+                            type="button"
+                            class="v2-update-link v2-update-notes-link"
+                            onClick={(event) => {
+                                const dialog = (event.currentTarget as HTMLElement)
+                                    .closest('.v2-update-status')
+                                    ?.querySelector('dialog');
+                                if (dialog) {
+                                    if (typeof (dialog as HTMLDialogElement).showModal === 'function') {
+                                        (dialog as HTMLDialogElement).showModal();
+                                    } else {
+                                        dialog.setAttribute('open', '');
+                                    }
+                                }
+                            }}
+                        >
+                            {t(language, 'settings.about.releaseNotesView')}
+                        </button>
+                    ) : null}
+                    {releaseUrl ? (
+                        <a class="v2-update-link" href={releaseUrl} target="_blank" rel="noreferrer">
+                            {t(language, 'settings.about.releasePage')}
+                        </a>
+                    ) : null}
                 </div>
+            ) : null}
+
+            {releaseNotes ? (
+                <dialog
+                    class="v2-update-notes-dialog"
+                    aria-label={t(language, 'settings.about.releaseNotesTitle', { version: notesVersion ?? '--' })}
+                    onClick={(event) => {
+                        if (event.target === event.currentTarget) (event.currentTarget as HTMLDialogElement).close();
+                    }}
+                >
+                    <header class="v2-modal-header">
+                        <h2>{t(language, 'settings.about.releaseNotesTitle', { version: notesVersion ?? '--' })}</h2>
+                        <button
+                            type="button"
+                            class="v2-modal-close"
+                            aria-label={t(language, 'settings.about.close')}
+                            onClick={(event) => (event.currentTarget as HTMLElement).closest('dialog')?.close()}
+                        >
+                            ×
+                        </button>
+                    </header>
+                    <div class="v2-modal-body">
+                        <pre class="v2-update-notes">{releaseNotes}</pre>
+                    </div>
+                </dialog>
             ) : null}
 
             {detail ? (

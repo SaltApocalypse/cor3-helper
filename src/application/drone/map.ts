@@ -83,6 +83,21 @@ export function mapDroneState(optionsRaw: unknown, archivedRaw: unknown): DroneS
     const activeMissionId = parsed.data.activeMissionId ?? parsed.data.activeMission?.id ?? null;
     const activeDrone = drone ?? parsed.data.activeMission?.drone ?? null;
     const batterySource = parsed.data.battery ?? activeDrone?.battery;
+    const activeMission = parsed.data.activeMission;
+    const firstEvent = (value: unknown): unknown => Array.isArray(value) ? value[0] : value;
+    const pendingEvent = mapDroneEvent(
+        firstEvent(parsed.data.event)
+        ?? firstEvent(parsed.data.events)
+        ?? parsed.data.decision
+        ?? firstEvent(activeMission?.event)
+        ?? firstEvent(activeMission?.events)
+        ?? activeMission?.decision
+        // Some builds put eventId/options directly on the active mission.
+        ?? activeMission,
+    );
+    const event = pendingEvent && activeMissionId && pendingEvent.missionId.length === 0
+        ? { ...pendingEvent, missionId: activeMissionId }
+        : pendingEvent;
     return {
         drone: activeDrone ? {
             id: activeDrone.id ?? '',
@@ -99,6 +114,7 @@ export function mapDroneState(optionsRaw: unknown, archivedRaw: unknown): DroneS
         maxBattery: batterySource?.max ?? 0,
         batteryRestoreSeconds: batterySource?.restoreSeconds ?? null,
         activeMissionId,
+        event,
         missions,
         archived: (archived.success ? archived.data.items ?? [] : []).map((item) => ({
             id: item.id ?? '',
@@ -115,8 +131,17 @@ export function mapDroneState(optionsRaw: unknown, archivedRaw: unknown): DroneS
 
 import type { DroneMissionEvent } from '../../domains/drone/model.js';
 
+function normalizeDroneEvent(raw: unknown): unknown {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+    const entry = raw as { event?: unknown; data?: unknown; result?: unknown; options?: unknown };
+    if ((entry.event !== undefined && entry.event !== null) || entry.options !== undefined) return raw;
+    if (entry.data && typeof entry.data === 'object') return normalizeDroneEvent(entry.data);
+    if (entry.result && typeof entry.result === 'object') return normalizeDroneEvent(entry.result);
+    return raw;
+}
+
 export function mapDroneEvent(raw: unknown): DroneMissionEvent | null {
-    const parsed = rawDroneEventSchema.safeParse(raw);
+    const parsed = rawDroneEventSchema.safeParse(normalizeDroneEvent(raw));
     if (!parsed.success) return null;
     const event = parsed.data.event;
     const options = event?.options ?? parsed.data.options ?? [];
@@ -133,13 +158,18 @@ export function mapDroneEvent(raw: unknown): DroneMissionEvent | null {
     const derivedRisk = mappedOptions
         .map((option) => option.risk !== null ? option.risk - option.riskDelta : null)
         .find((value): value is number => value !== null);
+    const eventId = event?.eventId ?? parsed.data.eventId ?? '';
+    // An empty get.event reply is not a pending decision. Returning a blank
+    // event made the UI show an empty panel and the auto-drone think it had
+    // something to resolve.
+    if (eventId.length === 0 && mappedOptions.length === 0) return null;
     return {
         missionId: parsed.data.missionId
             ?? event?.missionId
             ?? parsed.data.mission?.missionId
             ?? parsed.data.mission?.id
             ?? '',
-        eventId: event?.eventId ?? parsed.data.eventId ?? '',
+        eventId,
         type: event?.type ?? parsed.data.type ?? 'EVENT',
         riskScore: parsed.data.riskScore ?? parsed.data.risk ?? event?.riskScore ?? event?.risk ?? derivedRisk ?? null,
         options: mappedOptions,

@@ -13,6 +13,7 @@ interface HackLoadoutPort {
         target: string;
         requiredPower: number;
         requirement?: 'none' | 'known' | 'unknown';
+        maximize?: boolean;
     }): Promise<Result<unknown, { code: string; message: string }>>;
 }
 
@@ -129,8 +130,10 @@ export class ChromeTabServerAccessAdapter implements ServerAccessPort {
             ability: 'HACK',
             target: context.serverTypeName,
             requiredPower,
-            // No defence rate means the target is unknown; ask for the
-            // strongest plan instead of treating 0 as "anything works".
+            // Auto jobs reuse the strongest HACK plan. A following job of the
+            // same kind then needs no hardware swap. Feasibility still uses the
+            // known defence rate; an unknown rate asks for the strongest plan.
+            maximize: true,
             ...(requiredPower > 0 ? {} : { requirement: 'unknown' as const }),
         });
         if (!equipped.ok) {

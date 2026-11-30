@@ -36,6 +36,7 @@ function successFromCache(result: UpdateCheckResult): UpdateCheckSuccess | null 
         currentVersion: result.currentVersion,
         latestVersion: result.latestVersion,
         releaseUrl: result.releaseUrl,
+        ...(result.releaseNotes ? { releaseNotes: result.releaseNotes } : {}),
         checkedAt: result.checkedAt,
         source: 'cache',
     };
@@ -146,6 +147,7 @@ export class UpdateCheckService {
             currentVersion: checked.value.currentVersion,
             latestVersion: checked.value.latestVersion,
             releaseUrl: checked.value.releaseUrl,
+            ...(checked.value.releaseNotes ? { releaseNotes: checked.value.releaseNotes } : {}),
             checkedAt: checked.value.checkedAt,
             lastSuccess: checked.value,
         };

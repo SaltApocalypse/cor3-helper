@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mapDroneState } from './map.js';
+import { mapDroneEvent, mapDroneState } from './map.js';
 
 describe('mapDroneState', () => {
     it('treats a null options payload as an unavailable drone', () => {
@@ -63,5 +63,51 @@ describe('mapDroneState', () => {
         ], {});
         expect(state?.missions).toHaveLength(1);
         expect(state?.missions[0]?.id).toBe('m1');
+    });
+});
+
+describe('mapDroneState pending event', () => {
+    it('maps a decision attached to the active mission in get.options', () => {
+        const state = mapDroneState({
+            drone: { id: 'd1', name: 'Drone', durability: 100, maxDurability: 100 },
+            battery: { current: 80, max: 100 },
+            activeMissionId: 'mission-1',
+            activeMission: {
+                id: 'mission-1',
+                event: {
+                    eventId: 'event-1',
+                    type: 'CHOICE',
+                    options: [{ id: 'option-1', label: 'Go', lootDelta: 1, riskDelta: -1 }],
+                },
+            },
+        }, {});
+        expect(state?.event).toMatchObject({ eventId: 'event-1', missionId: 'mission-1' });
+        expect(state?.event?.options[0]).toMatchObject({ id: 'option-1', label: 'Go' });
+    });
+});
+
+describe('mapDroneEvent', () => {
+    it('treats an empty get.event reply as no decision', () => {
+        expect(mapDroneEvent({})).toBeNull();
+        expect(mapDroneEvent(null)).toBeNull();
+    });
+
+    it('unwraps a data envelope around an event', () => {
+        const event = mapDroneEvent({
+            data: {
+                event: {
+                    eventId: 'event-1',
+                    missionId: 'mission-1',
+                    type: 'CHOICE',
+                    options: [{ id: 'option-1', label: 'Go', lootDelta: 1, riskDelta: -1 }],
+                },
+            },
+        });
+        expect(event).toMatchObject({
+            eventId: 'event-1',
+            missionId: 'mission-1',
+            type: 'CHOICE',
+        });
+        expect(event?.options[0]).toMatchObject({ id: 'option-1', label: 'Go' });
     });
 });

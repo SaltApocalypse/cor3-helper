@@ -702,3 +702,19 @@ ACTION_FAILED: Best available loadout is still below the required power (route)
 | 测试 | 预检无访问阻断/有访问放行/探测失败放行；路由访问恢复成功与失败；`sai-hack-not-available`；未知需求最大化；防御值缺失 | `job-preflight.test.ts`、`job-routing-refresh.test.ts`、`chrome-tab-server-access-adapter.test.ts`、`loadout.test.ts`、`service.test.ts` |
 
 检查：`typecheck` / `lint` / `build` / `vitest`（122 文件 / 1024 测试）全绿；构建号 315。
+
+### 13.8 第六批（2026-11-30，0 = 最大功率与自动任务 maximize，构建 340）
+
+| 类别 | 改动 | 文件 |
+|---|---|---|
+| 手动 Loadout | 功率输入为 0 时按最大功率规划（v1 parity）；正数仍表示“满足该需求，当前硬件够用则保留”；`Apply weakest` 仍走最小功率 | `contexts/background/handlers/loadout.ts`、`ui/pages/LoadoutPage.tsx`、`ui/app/hooks/useLoadout.ts` |
+| 自动 HACK / DECRYPT | `LoadoutRequest` 增加 `maximize`；HACK 和 DECRYPT 的自动换装都传 `maximize: true`，连续同类任务复用同一套最强硬件。HACK 的已知防御率仍参与 `feasible` 判断 | `domains/loadout/optimizer.ts`、`application/loadout/service.ts`、`infrastructure/browser/chrome-tab-server-access-adapter.ts`、`contexts/background/composition/automation.ts` |
+| 排序语义 | 新增独立 `maximize` 标志，而不是复用 `requirement: unknown`：`maximize + known` 先选可行方案，再在可行方案中选最高功率；无可选方案时仍报告真实最大值与 `shortfall`。`requirement` 继续只负责可行性语义 | `domains/loadout/optimizer.ts` |
+| 缓存 | `canSatisfy` / `ensure` 的计划缓存 key 纳入 `maximize`，避免同一需求下命中旧的最小/保留当前计划 | `application/loadout/service.ts` |
+| UI | 按钮改为“应用优化（0 = 最大功率）”，输入框下增加提示；结果为 0 需求时显示 `Power N (max)` | `ui/pages/LoadoutPage.tsx`、`ui/app/hooks/useLoadout.ts`、`ui/i18n-messages.ts` |
+| SEARCH | 价值搜索仍保持“当前够用则保留”，不随本次改动最大化，避免搜索任务频繁换装 | `contexts/background/composition/game.ts` |
+| 验证 | `1.log` 复现：Porter-triX lr8 在 I-Partner/Force Recon 上 14，在 UNO/Force Industry 上 20；A/Bver 410 对应 19/14。新增领域、服务、handler 测试 | `domains/loadout/loadout.test.ts`、`application/loadout/service.test.ts`、`contexts/background/handlers/loadout.test.ts` |
+
+说明：第十三批曾把 `maximize` 合并进 `requirement` 三态；本批把 `maximize` 作为**排序标志**重新引入，原因是自动 HACK 同时存在“已知防御率”和“复用最强计划”两个正交诉求。`requirement` 仍决定 `feasible`，`maximize` 只决定同层候选的排序。
+
+检查：`typecheck` / `lint` / `build` / `vitest`（132 文件 / 1112 测试）全绿；构建号 340。

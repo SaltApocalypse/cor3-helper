@@ -12,13 +12,24 @@ import type { UpdateCheckError, UpdateCheckSuccess } from '../../contracts/updat
 export const UPDATE_CHECK_URL = 'https://api.github.com/repos/SaltApocalypse/cor3-helper/releases/latest';
 /** A failed check must never leave the UI waiting indefinitely. */
 export const DEFAULT_UPDATE_CHECK_TIMEOUT_MS = 10_000;
+/** Keep the cached body bounded; the release page remains the full source. */
+export const MAX_RELEASE_NOTES_LENGTH = 20_000;
 
 const remoteReleaseSchema = z.object({
     tag_name: z.string().min(1),
     html_url: z.string().min(1),
+    body: z.string().nullable().optional(),
     draft: z.boolean().optional(),
     prerelease: z.boolean().optional(),
 }).passthrough();
+
+function releaseNotesOf(body: string | null | undefined): string | null {
+    const text = body?.trim() ?? '';
+    if (text.length === 0) return null;
+    return text.length > MAX_RELEASE_NOTES_LENGTH
+        ? `${text.slice(0, MAX_RELEASE_NOTES_LENGTH)}\n\n…`
+        : text;
+}
 
 interface ParsedVersion {
     readonly base: readonly number[];
@@ -189,11 +200,13 @@ export class UpdateChecker {
             });
         }
 
+        const releaseNotes = releaseNotesOf(parsed.data.body);
         return ok({
             status: compareVersions(latestVersion, currentVersion) > 0 ? 'available' : 'latest',
             currentVersion,
             latestVersion,
             releaseUrl,
+            ...(releaseNotes !== null ? { releaseNotes } : {}),
             checkedAt: this.now(),
             source: this.url,
         });

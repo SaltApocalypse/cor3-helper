@@ -1,4 +1,11 @@
 import { solveIceWall } from './ice-wall-solver.js';
+import {
+    ConfigHackSolver,
+    parseConfigHackLog,
+    type ConfigHackAttempt,
+    type ConfigHackGuess,
+    type ConfigHackLogState,
+} from './config-hack.js';
 
 export type MinigameKind = 'simple-decrypt' | 'config-hack' | 'ice-wall' | 'none';
 
@@ -78,21 +85,6 @@ async function solveSimpleDecrypt(session: MinigameSession, deadline: number): P
     return { kind: 'simple-decrypt', solved: false, message: session.abort ? 'aborted' : 'timed out' };
 }
 
-function dispatchKey(element: Element, key: string, keyCode: number, count = 1): void {
-    for (let index = 0; index < count; index++) {
-        for (const type of ['keydown', 'keypress', 'keyup']) {
-            element.dispatchEvent(new KeyboardEvent(type, {
-                key,
-                code: key,
-                keyCode,
-                charCode: type === 'keypress' ? keyCode : 0,
-                bubbles: true,
-                cancelable: true,
-            }));
-        }
-    }
-}
-
 function currentFieldValues(): string[] {
     const buttons = [...document.querySelectorAll('[data-sentry-component="ParameterCells"] button[type="button"]')]
         .filter((button) => button.getAttribute('data-sentry-element') !== 'SendButtonStyled');
@@ -104,207 +96,212 @@ function currentFieldValues(): string[] {
 
 function logLines(): string[] {
     const container = document.querySelector('[data-sentry-element="LogContentStyled"][data-sentry-source-file="config-hack-application.tsx"]');
-    return [...(container?.querySelectorAll('div') ?? [])]
+    if (!container) return [];
+    const all = [...container.querySelectorAll('div')];
+    // Only innermost entries: a wrapper div contains every attempt and would
+    // make the parser count the same preview/result more than once.
+    const source = all.some((entry) => !entry.querySelector('div'))
+        ? all.filter((entry) => !entry.querySelector('div'))
+        : all;
+    return source
         .map((entry) => (entry.textContent ?? '').trim())
         .filter((line) => line.length > 0);
 }
 
-function detectFields(lines: readonly string[]): string[][] {
-    const fields: string[][] = [];
-    for (const line of lines) {
-        const match = line.match(/→\s*(.+)/);
-        if (match?.[1]) fields.push(match[1].split('/').map((value) => value.trim()));
+function readConfigHackState(): ConfigHackLogState {
+    return parseConfigHackLog(logLines());
+}
+
+function configHackLogTail(maxLength = 240): string {
+    const lines = logLines();
+    const tail = lines.slice(-3).join(' | ');
+    return tail.length > maxLength ? tail.slice(-maxLength) : tail;
+}
+
+async function dispatchKey(element: Element, key: string, keyCode: number, count = 1): Promise<void> {
+    for (let index = 0; index < count; index++) {
+        for (const type of ['keydown', 'keypress', 'keyup']) {
+            element.dispatchEvent(new KeyboardEvent(type, {
+                key,
+                code: key,
+                keyCode,
+                charCode: type === 'keypress' ? keyCode : 0,
+                bubbles: true,
+                cancelable: true,
+            }));
+        }
+        // v1 spaced repeated key presses by one tick. Keeping that gap avoids
+        // React batching several arrow steps into a single field move.
+        if (count > 1) await sleep(1);
     }
-    return fields;
 }
 
-function buildCombo(indices: readonly number[], fields: readonly string[][]): string {
-    return indices.map((value, field) => fields[field]?.[value] ?? '').join(' ');
-}
-
-function escapeRegExp(value: string): string {
-    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-async function submitGuess(fields: readonly string[][], indices: readonly number[]): Promise<boolean> {
+async function submitGuess(fields: readonly (readonly string[])[], values: readonly string[]): Promise<boolean> {
     const container = configHackApp();
     if (!container) return false;
     (container as HTMLElement).focus();
     await sleep(1);
-    dispatchKey(container, 'ArrowLeft', 37, fields.length);
+    await dispatchKey(container, 'ArrowLeft', 37, fields.length);
     await sleep(1);
     for (let field = 0; field < fields.length; field++) {
         if (field > 0) {
-            dispatchKey(container, 'ArrowRight', 39);
+            await dispatchKey(container, 'ArrowRight', 39);
             await sleep(1);
         }
-        const values = currentFieldValues();
-        const current = values[field] ?? '';
+        const current = currentFieldValues()[field] ?? '';
         const options = fields[field] ?? [];
-        const target = indices[field] ?? 0;
+        const targetValue = values[field] ?? '';
+        const target = options.indexOf(targetValue);
+        if (target < 0) return false;
         const currentIndex = options.indexOf(current);
+        if (currentIndex < 0) return false;
         if (currentIndex === target) continue;
         const numOptions = options.length;
         const downSteps = ((currentIndex - target) % numOptions + numOptions) % numOptions;
         const upSteps = ((target - currentIndex) % numOptions + numOptions) % numOptions;
-        if (downSteps <= upSteps) dispatchKey(container, 'ArrowDown', 40, downSteps);
-        else dispatchKey(container, 'ArrowUp', 38, upSteps);
-        await sleep(10);
+        if (downSteps <= upSteps) await dispatchKey(container, 'ArrowDown', 40, downSteps);
+        else await dispatchKey(container, 'ArrowUp', 38, upSteps);
+        await sleep(20);
         const next = currentFieldValues()[field] ?? '';
-        if (next !== options[target]) return false;
+        if (next !== targetValue) return false;
+    }
+    const finalValues = currentFieldValues();
+    if (finalValues.length < fields.length || fields.some((field, index) => finalValues[index] !== values[index])) {
+        return false;
     }
     await sleep(1);
-    dispatchKey(container, 'Enter', 13);
+    await dispatchKey(container, 'Enter', 13);
     return true;
 }
 
 function configHackReady(): boolean {
-    const lines = logLines();
-    if (detectFields(lines).length > 0) return true;
-    return lines.some((line) => line.startsWith('Attempts:'));
+    const state = readConfigHackState();
+    return state.fields.length > 0 || state.attempts.length > 0 || state.limit !== null;
 }
 
-async function waitForResponse(combo: string, session: MinigameSession, deadline: number, timeout = 8000): Promise<number | null> {
-    const pattern = new RegExp(
-        `Input:\\s*${escapeRegExp(combo)}\\s*(?:\\r?\\n)+Result:\\s*(?:\\r?\\n)+Mismatched\\s*:?\\s*(\\d+)`,
-        'i',
-    );
+/**
+ * Waits for a response *newer* than `beforeCount`. The game echoes the guess
+ * as a prompt and as an `Input:` line; parsing the whole log again (instead of
+ * regex-matching the latest combo) keeps old attempts from satisfying the wait.
+ * A MutationObserver catches the log update immediately even when timers are
+ * throttled in a background tab; the timer is only a fallback.
+ */
+function waitForNewAttempt(
+    beforeCount: number,
+    session: MinigameSession,
+    deadline: number,
+    timeout = 10_000,
+): Promise<ConfigHackAttempt | null> {
     const started = Date.now();
-    while (Date.now() - started < timeout && Date.now() < deadline) {
-        if (session.abort || !configHackApp()) return null;
-        const match = logLines().join('\n').match(pattern);
-        if (match?.[1]) return Number(match[1]);
-        await sleep(100);
-    }
-    return null;
-}
-
-function allCombinations(numFields: number, optionsPerField: readonly number[]): number[][] {
-    let results: number[][] = [[]];
-    for (let field = 0; field < numFields; field++) {
-        const next: number[][] = [];
-        for (const result of results) {
-            for (let option = 0; option < (optionsPerField[field] ?? 0); option++) next.push([...result, option]);
-        }
-        results = next;
-    }
-    return results;
-}
-
-interface MastermindSolver {
-    readonly fieldsKey: string;
-    readonly guesses: readonly number[][];
-    readonly distance: Uint8Array;
-    readonly memo: Map<string, { guess: number; depth: number }>;
-    readonly size: number;
-    readonly numFields: number;
-}
-
-let cachedSolver: MastermindSolver | null = null;
-
-function getSolver(fields: readonly string[][]): MastermindSolver {
-    const key = fields.map((field) => field.join('|')).join('||');
-    if (cachedSolver?.fieldsKey === key) return cachedSolver;
-    const numFields = fields.length;
-    const guesses = allCombinations(numFields, fields.map((field) => field.length));
-    const size = guesses.length;
-    const distance = new Uint8Array(size * size);
-    for (let left = 0; left < size; left++) {
-        for (let right = left; right < size; right++) {
-            let value = 0;
-            for (let field = 0; field < numFields; field++) {
-                if (guesses[left]?.[field] !== guesses[right]?.[field]) value++;
+    return new Promise((resolve) => {
+        let finished = false;
+        let pollTimer: ReturnType<typeof setTimeout> | null = null;
+        let observer: MutationObserver | null = null;
+        const finish = (value: ConfigHackAttempt | null): void => {
+            if (finished) return;
+            finished = true;
+            if (pollTimer !== null) clearTimeout(pollTimer);
+            observer?.disconnect();
+            resolve(value);
+        };
+        const check = (): void => {
+            if (finished) return;
+            if (session.abort || !configHackApp()) {
+                finish(null);
+                return;
             }
-            distance[left * size + right] = value;
-            distance[right * size + left] = value;
-        }
-    }
-    cachedSolver = { fieldsKey: key, guesses, distance, memo: new Map(), size, numFields };
-    return cachedSolver;
-}
-
-function bestGuess(solver: MastermindSolver, possibilities: readonly number[], parentBest = Infinity): { guess: number; depth: number } {
-    if (possibilities.length === 1) return { guess: possibilities[0] ?? 0, depth: 1 };
-    const key = possibilities.join(',');
-    const cached = solver.memo.get(key);
-    if (cached) return cached;
-    let bestDepth = Infinity;
-    let bestGuessIndex = -1;
-    for (let guess = 0; guess < solver.size; guess++) {
-        const partitions: number[][] = Array.from({ length: solver.numFields + 1 }, () => []);
-        let possibleAnswer = false;
-        for (const possibility of possibilities) {
-            const distance = solver.distance[guess * solver.size + possibility] ?? 0;
-            if (distance === 0) possibleAnswer = true;
-            else partitions[distance]?.push(possibility);
-        }
-        let dominated = false;
-        for (let distance = 1; distance <= solver.numFields; distance++) {
-            if (partitions[distance]?.length === possibilities.length) {
-                dominated = true;
-                break;
+            const state = readConfigHackState();
+            if (state.attempts.length > beforeCount) {
+                finish(state.attempts[state.attempts.length - 1] ?? null);
+                return;
             }
-        }
-        if (dominated) continue;
-        let currentMax = possibleAnswer ? 1 : 0;
-        let aborted = false;
-        for (let distance = 1; distance <= solver.numFields; distance++) {
-            const partition = partitions[distance];
-            if (!partition?.length) continue;
-            const result = bestGuess(solver, partition, bestDepth);
-            currentMax = Math.max(currentMax, result.depth + 1);
-            if (currentMax > bestDepth || currentMax >= parentBest) {
-                aborted = true;
-                break;
+            if (Date.now() - started >= timeout || Date.now() >= deadline) {
+                finish(null);
+                return;
             }
+            if (pollTimer !== null) clearTimeout(pollTimer);
+            pollTimer = setTimeout(check, 100);
+        };
+        const container = document.querySelector('[data-sentry-element="LogContentStyled"][data-sentry-source-file="config-hack-application.tsx"]');
+        if (container && typeof MutationObserver !== 'undefined') {
+            observer = new MutationObserver(check);
+            observer.observe(container, { childList: true, subtree: true, characterData: true });
         }
-        if (aborted) continue;
-        if (currentMax < bestDepth) {
-            bestDepth = currentMax;
-            bestGuessIndex = guess;
-        } else if (currentMax === bestDepth) {
-            const newInSet = possibilities.includes(guess);
-            const currentInSet = possibilities.includes(bestGuessIndex);
-            if (newInSet && !currentInSet) bestGuessIndex = guess;
-        }
-    }
-    const result = { guess: bestGuessIndex, depth: bestDepth };
-    solver.memo.set(key, result);
-    return result;
+        check();
+    });
 }
 
 async function solveConfigHack(session: MinigameSession, deadline: number): Promise<MinigameResult> {
-    const fields = detectFields(logLines());
+    const initial = readConfigHackState();
+    const fields = initial.fields;
     if (fields.length === 0) return { kind: 'config-hack', solved: false, message: 'could not detect fields' };
     if (!configHackApp()) return { kind: 'config-hack', solved: false, message: 'hack container not found' };
-    const solver = getSolver(fields);
-    let possibilities = Array.from({ length: solver.size }, (_, index) => index);
-    let guessNumber = 0;
-    while (possibilities.length > 0) {
+    const solver = new ConfigHackSolver(fields);
+    const history: ConfigHackGuess[] = [];
+    for (const attempt of initial.attempts) {
+        const guess = solver.encode(attempt.values);
+        if (guess >= 0) history.push({ guess, mismatched: attempt.mismatched });
+    }
+    if (history.some((entry) => entry.mismatched === 0)) {
+        const closedAt = Date.now();
+        while (configHackApp() && Date.now() - closedAt < 10_000 && !session.abort) await sleep(100);
+        return { kind: 'config-hack', solved: true };
+    }
+    let limit = initial.limit ?? (initial.attemptsLeft !== null ? history.length + initial.attemptsLeft : 6);
+    let guessNumber = history.length;
+    while (true) {
         if (session.abort) return { kind: 'config-hack', solved: false, message: 'aborted' };
         if (Date.now() >= deadline) return { kind: 'config-hack', solved: false, message: 'timed out' };
-        const best = bestGuess(solver, possibilities);
-        const guess = solver.guesses[best.guess];
-        if (!guess) return { kind: 'config-hack', solved: false, message: 'solver produced no guess' };
-        const combo = buildCombo(guess, fields);
-        const submitted = await submitGuess(fields, guess);
-        if (!submitted) return { kind: 'config-hack', solved: false, message: 'failed to submit guess' };
-        const mismatch = await waitForResponse(combo, session, deadline);
+        const solution = solver.solve(history, Math.max(limit, history.length));
+        if (solution.left <= 0) {
+            return { kind: 'config-hack', solved: false, message: `attempt limit reached (${history.length}/${limit})` };
+        }
+        if (!solution.move) {
+            return {
+                kind: 'config-hack',
+                solved: false,
+                message: `no combination fits the log (attempts ${history.length}/${limit}; log: ${configHackLogTail()})`,
+            };
+        }
+        const values = solver.combos[solution.move.guess];
+        if (!values) return { kind: 'config-hack', solved: false, message: 'solver produced no guess' };
+        const beforeCount = readConfigHackState().attempts.length;
+        const submitted = await submitGuess(fields, values);
+        if (!submitted) {
+            return {
+                kind: 'config-hack',
+                solved: false,
+                message: `failed to submit guess ${guessNumber + 1} (${values.join(' ')})`,
+            };
+        }
+        const attempt = await waitForNewAttempt(beforeCount, session, deadline);
         guessNumber++;
-        if (mismatch === null) return { kind: 'config-hack', solved: false, message: `no response for guess ${guessNumber}` };
-        if (mismatch === 0) {
+        if (!attempt) {
+            return {
+                kind: 'config-hack',
+                solved: false,
+                message: `no response for guess ${guessNumber} (attempts ${history.length}/${limit}; log: ${configHackLogTail()})`,
+            };
+        }
+        if (attempt.mismatched === 0) {
             const closedAt = Date.now();
             while (configHackApp() && Date.now() - closedAt < 10_000 && !session.abort) await sleep(100);
             return { kind: 'config-hack', solved: true };
         }
-        possibilities = possibilities.filter((possibility) =>
-            (solver.distance[best.guess * solver.size + possibility] ?? 0) === mismatch,
-        );
-        if (possibilities.length === 0) return { kind: 'config-hack', solved: false, message: 'no possibilities left' };
+        const guess = solver.encode(attempt.values);
+        if (guess < 0) {
+            return {
+                kind: 'config-hack',
+                solved: false,
+                message: `unknown response values "${attempt.values.join(' ')}" (log: ${configHackLogTail()})`,
+            };
+        }
+        history.push({ guess, mismatched: attempt.mismatched });
+        const latest = readConfigHackState();
+        if (latest.limit !== null) limit = latest.limit;
+        if (latest.attemptsLeft !== null) limit = latest.attempts.length + latest.attemptsLeft;
     }
-    return { kind: 'config-hack', solved: false, message: 'solver exhausted possibilities' };
 }
-
 /**
  * Waits for a known minigame and solves it when supported. ICE Wall is detected
  * but reported as unsupported until its TS solver is implemented.

@@ -26,6 +26,7 @@ export interface ExpeditionsState {
     readonly loadAutoExpedition: () => Promise<void>;
     readonly respondDecision: (expeditionId: string, messageId: string, optionId: string) => Promise<string | null>;
     readonly toggleAutoExpedition: () => Promise<string | null>;
+    readonly dismissDisableNotice: () => Promise<void>;
     readonly cancelMercPreparation: () => Promise<void>;
     readonly updateAutomationSettings: (patch: SettingsPatch) => Promise<{ readonly ok: boolean; readonly error?: string }>;
 }
@@ -69,6 +70,12 @@ export function useExpeditions(portal: PopupPortal, deps: ExpeditionsDeps): Expe
         await Promise.all([loadAutoExpedition(), reloadSettings()]);
         return response.ok ? null : response.error.message;
     }, [portal, autoExpedition, autoExpeditionInterval, loadAutoExpedition, reloadSettings]);
+
+    const dismissDisableNotice = useCallback(async () => {
+        const response = await portal.dismissExpeditionDisableNotice();
+        if (!response.ok) reportDetail(response.error.message);
+        await loadAutoExpedition();
+    }, [portal, loadAutoExpedition, reportDetail]);
 
     const cancelMercPreparation = useCallback(async () => {
         const response = await portal.cancelExpeditionPreparation();
@@ -117,6 +124,7 @@ export function useExpeditions(portal: PopupPortal, deps: ExpeditionsDeps): Expe
         loadAutoExpedition,
         respondDecision,
         toggleAutoExpedition,
+        dismissDisableNotice,
         cancelMercPreparation,
         updateAutomationSettings,
     };

@@ -48,6 +48,8 @@ export interface DroneState {
     readonly activeMissionId: string | null;
     readonly missions: readonly DroneMission[];
     readonly archived: readonly DroneArchivedMission[];
+    /** Pending mission decision, when the game exposes one. */
+    readonly event?: DroneMissionEvent | null;
     /** Seconds until the battery is fully restored, when provided by the game. */
     readonly batteryRestoreSeconds?: number | null;
 }

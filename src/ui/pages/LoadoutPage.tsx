@@ -390,9 +390,10 @@ export function LoadoutPage({
                             </select>
                             <input type="number" min={0} value={power} onInput={(event) => onPowerChange(Number((event.currentTarget as HTMLInputElement).value))} />
                         </div>
+                        <p class="v2-muted">{tr('0 = max power; a positive requirement keeps the current hardware when it is sufficient.')}</p>
                         <div class="v2-actions">
                             <button type="button" disabled={busy || target.length === 0} onClick={() => void onApplyWeakest()}>{tr('Apply weakest (min power)')}</button>
-                            <button type="button" disabled={busy || target.length === 0} onClick={() => void onApply()}>{tr('Apply optimized (keep current if sufficient)')}</button>
+                            <button type="button" disabled={busy || target.length === 0} onClick={() => void onApply()}>{tr('Apply optimized (0 = max power)')}</button>
                         </div>
                     </div>
                 </div>

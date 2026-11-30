@@ -15,7 +15,13 @@ import { isMysteryEggPayout } from '../../../application/expeditions/mystery-egg
 import { AUTO_EXPEDITION_ALARM, AUTO_EXPEDITION_RETRY_ALARM } from './alarm-ids.js';
 import { readWithRetry } from './delay.js';
 import { launchExpedition } from './expedition-launch.js';
-import { EXPEDITION_OPENED_STATE_KEY, EXPEDITION_OPENED_TTL_MS, EXPEDITION_PAYOUT_STATE_KEY, MYSTERY_EGG_STATE_KEY } from './expedition-types.js';
+import {
+    AUTO_EXPEDITION_DISABLE_NOTICE_KEY,
+    EXPEDITION_OPENED_STATE_KEY,
+    EXPEDITION_OPENED_TTL_MS,
+    EXPEDITION_PAYOUT_STATE_KEY,
+    MYSTERY_EGG_STATE_KEY,
+} from './expedition-types.js';
 import type { AutoExpeditionDeps, ExpeditionDecisionState, ExpeditionRunState } from './expedition-types.js';
 
 const AUTO_EXPEDITION_CONNECTION_RETRY_MS = 30_000;
@@ -608,6 +614,12 @@ export class ExpeditionCycle {
         await this.deps.settings.update({ autoExpeditionEnabled: false });
         await this.deps.scheduler.clear(AUTO_EXPEDITION_ALARM);
         await this.deps.scheduler.clear(AUTO_EXPEDITION_RETRY_ALARM);
+        // Keep the reason visible in the UI until the user re-enables the
+        // automation or dismisses the notice.
+        await this.deps.state.set(AUTO_EXPEDITION_DISABLE_NOTICE_KEY, {
+            phase: 'blocked',
+            payload: { notice: { at: this.deps.clock.now(), reason } },
+        });
         this.deps.logger.warn('auto-expedition', `Auto Expedition disabled: ${reason}`);
     }
 }

@@ -3,6 +3,7 @@ import { useMemo, useState } from 'preact/hooks';
 import { settingsV1Schema } from '../../contracts/storage.js';
 import { useT } from '../../ui/i18n-context.js';
 import { LanguageProvider } from '../../ui/i18n-context.js';
+import { formatClock } from '../../kernel/time-format.js';
 
 interface ExportBundle {
     readonly exportedAt?: string;
@@ -83,7 +84,7 @@ function LogViewer() {
                 <ol class="devtools-log-list">
                     {logs.slice().reverse().map((entry, index) => (
                         <li key={`${entry.at}-${index}`} class={`devtools-log-${entry.level}`}>
-                            <span>{new Date(entry.at).toLocaleTimeString()}</span>
+                            <span>{formatClock(entry.at)}</span>
                             <strong>{entry.level}</strong>
                             <span>{entry.scope}</span>
                             <span>{entry.message}</span>
@@ -95,7 +96,7 @@ function LogViewer() {
                 <ol class="devtools-log-list">
                     {bridge.slice().reverse().map((entry, index) => (
                         <li key={`${entry.at}-${index}`} class={entry.ok ? 'devtools-bridge-ok' : 'devtools-bridge-error'}>
-                            <span>{new Date(entry.at).toLocaleTimeString()}</span>
+                            <span>{formatClock(entry.at)}</span>
                             <strong>{entry.ok ? 'ok' : 'err'}</strong>
                             <span>{entry.type}</span>
                             <span>{entry.source} → {entry.target} · {entry.durationMs}ms{entry.code ? ` · ${entry.code}` : ''}</span>
@@ -107,7 +108,7 @@ function LogViewer() {
                 <ol class="devtools-log-list">
                     {ws.slice().reverse().map((entry, index) => (
                         <li key={`${entry.at}-${index}`} class={entry.direction === 'in' ? 'devtools-ws-in' : 'devtools-ws-out'}>
-                            <span>{new Date(entry.at).toLocaleTimeString()}</span>
+                            <span>{formatClock(entry.at)}</span>
                             <strong>{entry.direction}</strong>
                             <span>{entry.event}/{entry.action}</span>
                             <span title={entry.text}>{entry.text.slice(0, 240)}</span>

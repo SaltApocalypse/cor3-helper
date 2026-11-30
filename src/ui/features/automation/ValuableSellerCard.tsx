@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { ValuableMaintenanceServer, ValuableProgress, ValuableReport, ValuableRunState, ValuableSellOptions } from '../../../application/popup/portal.js';
 import { formatRemaining } from '../../format.js';
+import { formatTime } from '../../../kernel/time-format.js';
 import { InfoTip } from '../../components/InfoTip.js';
 import { AutomationCard } from '../../components/AutomationCard.js';
 import { useT, type TranslateSource } from '../../i18n-context.js';
@@ -46,7 +47,7 @@ function phaseLabel(progress: ValuableProgress, tr: TranslateSource): string {
 
 function formatReportTime(value: number | null, tr: TranslateSource): string {
     if (value === null) return tr('never');
-    return new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return formatTime(value);
 }
 
 function defaultStatus(report: ValuableReport | null, operation: ValuableRunState['operation'] | null, tr: TranslateSource): string {

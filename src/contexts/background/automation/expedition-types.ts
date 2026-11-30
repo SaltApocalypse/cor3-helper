@@ -12,8 +12,15 @@ import type { JobRouting } from './job-routing.js';
 export const MYSTERY_EGG_STATE_KEY = 'auto-expedition-egg';
 export const EXPEDITION_PAYOUT_STATE_KEY = 'auto-expedition-payout';
 export const EXPEDITION_OPENED_STATE_KEY = 'auto-expedition-opened';
+export const AUTO_EXPEDITION_DISABLE_NOTICE_KEY = 'auto-expedition-disable-notice';
 /** How long a collected row is not probed again. */
 export const EXPEDITION_OPENED_TTL_MS = 6 * 60 * 60_000;
+
+/** Why Auto Expedition turned itself off, shown until the user re-enables or dismisses it. */
+export interface ExpeditionDisableNotice {
+    readonly at: number;
+    readonly reason: string;
+}
 
 export interface AutoExpeditionLast {
     readonly at: number;
