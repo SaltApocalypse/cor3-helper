@@ -35,7 +35,8 @@ export function registerMessaging(core: CoreRuntime, automation: AutomationRunti
             const decisions = (message as { decisions?: unknown }).decisions;
             if (Array.isArray(decisions) && decisions.length > 0) {
                 core.logger.debug('auto-expedition', 'Expedition decision event received', { decisions: decisions.length });
-                void automation.expedition.run();
+                // A pending decision is time-sensitive; bypass the pause gate.
+                void automation.expedition.run({ force: true });
             }
             return false;
         }

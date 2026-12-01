@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { partitionExpeditions } from './view.js';
+import { expeditionRefreshDelayMs, EXPEDITION_ACTIVE_REFRESH_MS, EXPEDITION_IDLE_REFRESH_MS, partitionExpeditions } from './view.js';
 import type { ActiveExpedition, ExpeditionOverview } from '../../domains/expeditions/model.js';
 
 function expedition(id: string, status: string, overrides: Partial<ActiveExpedition> = {}): ActiveExpedition {
@@ -50,5 +50,33 @@ describe('partitionExpeditions', () => {
             expedition('new', 'COMPLETED', { completedAt: '2026-11-27T10:00:00.000Z' }),
         ]));
         expect(result.history.map((entry) => entry.id)).toEqual(['new', 'old']);
+    });
+});
+
+describe('expeditionRefreshDelayMs', () => {
+    const base = {
+        activeCount: 0,
+        decisionCount: 0,
+        preparation: false,
+        running: false,
+        enabled: true,
+        paused: false,
+    } as const;
+
+    it('keeps active and decision views at 15 seconds', () => {
+        expect(expeditionRefreshDelayMs({ ...base, activeCount: 1 })).toBe(EXPEDITION_ACTIVE_REFRESH_MS);
+        expect(expeditionRefreshDelayMs({ ...base, decisionCount: 1 })).toBe(EXPEDITION_ACTIVE_REFRESH_MS);
+        expect(expeditionRefreshDelayMs({ ...base, preparation: true })).toBe(EXPEDITION_ACTIVE_REFRESH_MS);
+        expect(expeditionRefreshDelayMs({ ...base, running: true })).toBe(EXPEDITION_ACTIVE_REFRESH_MS);
+    });
+
+    it('slows idle scans to 60 seconds', () => {
+        expect(expeditionRefreshDelayMs(base)).toBe(EXPEDITION_IDLE_REFRESH_MS);
+    });
+
+    it('uses the next paused retry when it is sooner than the idle cadence', () => {
+        const now = 1_000_000;
+        expect(expeditionRefreshDelayMs({ ...base, paused: true, nextActionAt: now + 10_000, now })).toBe(10_000);
+        expect(expeditionRefreshDelayMs({ ...base, paused: true, nextActionAt: now + 20 * 60_000, now })).toBe(EXPEDITION_IDLE_REFRESH_MS);
     });
 });

@@ -1,5 +1,6 @@
 import type { SettingsV1 } from '../../../contracts/storage.js';
 import { expeditionMysteryEggSchema } from '../../../contracts/expedition.js';
+import type { ExpeditionPauseNotice } from '../../../application/expeditions/pause.js';
 import type { ActiveExpedition } from '../../../domains/expeditions/model.js';
 import type { AutomationState } from '../../../infrastructure/storage/automation-state-store.js';
 import type { Result } from '../../../kernel/result.js';
@@ -109,9 +110,32 @@ export class AutoExpeditionCoordinator {
         await this.deps.state.clear(AUTO_EXPEDITION_DISABLE_NOTICE_KEY);
     }
 
+    private pauseOf(stored: { readonly payload: Readonly<Record<string, unknown>> }): ExpeditionPauseNotice | null {
+        const pause = stored.payload.pause;
+        if (!pause || typeof pause !== 'object') return null;
+        const entry = pause as { at?: unknown; reason?: unknown; nextAt?: unknown; attempt?: unknown };
+        return typeof entry.at === 'number'
+            && typeof entry.reason === 'string'
+            && typeof entry.nextAt === 'number'
+            && typeof entry.attempt === 'number'
+            ? { at: entry.at, reason: entry.reason, nextAt: entry.nextAt, attempt: entry.attempt }
+            : null;
+    }
+
+    async dismissPauseNotice(): Promise<void> {
+        const stored = await this.deps.state.get('auto-expedition');
+        if (!stored.payload.pause) return;
+        await this.deps.state.set('auto-expedition', {
+            phase: stored.phase,
+            nextActionAt: stored.nextActionAt,
+            payload: { ...stored.payload, pause: null },
+        });
+    }
+
     async status() {
         const current = await this.deps.settings.get();
         const storedEgg = await this.deps.state.get(MYSTERY_EGG_STATE_KEY);
+        const storedCycle = await this.deps.state.get('auto-expedition');
         const parsedEgg = expeditionMysteryEggSchema.safeParse(storedEgg.payload.egg);
         const stored = parsedEgg.success ? parsedEgg.data : null;
         return {
@@ -124,6 +148,9 @@ export class AutoExpeditionCoordinator {
             decision: this.state.lastDecision,
             egg: stored,
             disableNotice: await this.readDisableNotice(),
+            phase: storedCycle.phase,
+            nextActionAt: storedCycle.nextActionAt,
+            pauseNotice: this.pauseOf(storedCycle),
         };
     }
 
@@ -144,9 +171,16 @@ export class AutoExpeditionCoordinator {
             ...(intervalMinutes !== undefined ? { autoExpeditionIntervalMinutes: intervalMinutes } : {}),
         });
         await this.deps.state.clear(AUTO_EXPEDITION_DISABLE_NOTICE_KEY);
+        await this.deps.state.set('auto-expedition', {
+            phase: 'idle',
+            runId: null,
+            nextActionAt: null,
+            lastError: null,
+            payload: { last: this.state.last },
+        });
         this.deps.scheduler.create(AUTO_EXPEDITION_ALARM, { periodInMinutes: next.autoExpeditionIntervalMinutes });
         // Apply the switch immediately; the 30 s preparation window follows.
-        void this.run();
+        void this.run({ force: true });
         return { ok: true, value: next };
     }
 
@@ -157,6 +191,13 @@ export class AutoExpeditionCoordinator {
         await this.deps.scheduler.clear(AUTO_EXPEDITION_RETRY_ALARM);
         // A manual toggle-off is not an error notice.
         await this.deps.state.clear(AUTO_EXPEDITION_DISABLE_NOTICE_KEY);
+        await this.deps.state.set('auto-expedition', {
+            phase: 'idle',
+            runId: null,
+            nextActionAt: null,
+            lastError: null,
+            payload: { last: this.state.last },
+        });
         return next;
     }
 
@@ -175,8 +216,8 @@ export class AutoExpeditionCoordinator {
         this.state.preparationCancelled = true;
     }
 
-    async run(): Promise<void> {
-        await this.cycle.run();
+    async run(options: { readonly force?: boolean } = {}): Promise<void> {
+        await this.cycle.run(options);
     }
 
     async respondDecision(expeditionId: string, messageId: string, optionId: string): Promise<Result<void, { readonly code: string; readonly message: string }>> {

@@ -71,3 +71,33 @@ export function buildDroneCardState(drone: DroneState | null, now: number): Dron
         phase: basePhase === 'ready' && needsCharge ? 'charging' : basePhase,
     };
 }
+
+/** UI refresh cadence: keep the active/decision view responsive, slow down idle scans. */
+export const EXPEDITION_ACTIVE_REFRESH_MS = 15_000;
+export const EXPEDITION_IDLE_REFRESH_MS = 60_000;
+
+export interface ExpeditionRefreshInput {
+    readonly activeCount: number;
+    readonly decisionCount: number;
+    readonly preparation: boolean;
+    readonly running: boolean;
+    readonly enabled: boolean;
+    readonly paused: boolean;
+    readonly nextActionAt?: number | null;
+    readonly now?: number;
+}
+
+export function expeditionRefreshDelayMs(input: ExpeditionRefreshInput): number {
+    if (input.preparation || input.running || input.activeCount > 0 || input.decisionCount > 0) {
+        return EXPEDITION_ACTIVE_REFRESH_MS;
+    }
+    if (!input.enabled) return EXPEDITION_IDLE_REFRESH_MS;
+    if (input.paused) {
+        const now = input.now ?? Date.now();
+        const until = typeof input.nextActionAt === 'number' && Number.isFinite(input.nextActionAt)
+            ? input.nextActionAt - now
+            : Number.POSITIVE_INFINITY;
+        return Math.min(EXPEDITION_IDLE_REFRESH_MS, Math.max(5_000, until));
+    }
+    return EXPEDITION_IDLE_REFRESH_MS;
+}

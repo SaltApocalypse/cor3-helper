@@ -28,6 +28,8 @@ export interface ExpeditionLaunchContext {
     readonly selected: SelectedMercenary;
     scheduleMaintenanceRetry(alarm: string): Promise<void>;
     disable(reason: string): Promise<void>;
+    /** Retry a network-only failure, then fall back to a long pause. */
+    transientFailure(reason: string, message: string): Promise<boolean>;
     /** Current home-market credits, or null when they cannot be read. */
     readCredits(marketId: string): Promise<number | null>;
 }
@@ -270,6 +272,7 @@ export async function launchExpedition(ctx: ExpeditionLaunchContext): Promise<vo
     if (!configured.ok) {
         state.last = { at: deps.clock.now(), decisions, launched: false, error: configured.error.message, paid, selectedMerc: selected.mercenary.name, marketKey: profileKey };
         deps.logger.warn('auto-expedition', 'Expedition configure failed', { mercenary: selected.mercenary.name, message: configured.error.message });
+        if (await ctx.transientFailure('network failure while configuring the expedition', configured.error.message)) return;
         await ctx.disable('expedition configure failed');
         return;
     }
@@ -336,7 +339,7 @@ export async function launchExpedition(ctx: ExpeditionLaunchContext): Promise<vo
             });
             deps.scheduler.create(AUTO_EXPEDITION_RETRY_ALARM, { when: deps.clock.now() + AUTO_EXPEDITION_SLOT_BUSY_RETRY_MS });
             deps.events.publish('expeditions.auto.done', state.last);
-        } else {
+        } else if (!(await ctx.transientFailure('network failure while launching the expedition', launched.error.message))) {
             await ctx.disable('expedition launch failed');
         }
         return;

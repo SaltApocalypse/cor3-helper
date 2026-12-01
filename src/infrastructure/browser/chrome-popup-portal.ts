@@ -146,6 +146,9 @@ const autoExpeditionStatusSchema = z.object({
     preparation: expeditionPreparationSchema.nullable(),
     decision: autoExpeditionDecisionSchema.nullable().optional(),
     disableNotice: z.object({ at: z.number(), reason: z.string() }).strict().nullable().optional(),
+    phase: z.enum(['idle', 'preparing', 'running', 'waiting', 'blocked', 'done']).optional(),
+    nextActionAt: z.number().nullable().optional(),
+    pauseNotice: z.object({ at: z.number(), reason: z.string(), nextAt: z.number(), attempt: z.number() }).strict().nullable().optional(),
     egg: expeditionMysteryEggSchema.nullable(),
     last: z.object({
         at: z.number(),
@@ -928,6 +931,10 @@ export class ChromePopupPortal implements PopupPortal {
 
     dismissExpeditionDisableNotice(): Promise<{ ok: true; value: void } | { ok: false; error: { code: string; message: string } }> {
         return this.client.request('expeditions.dismissDisableNotice', {}, z.undefined(), 10000);
+    }
+
+    dismissExpeditionPauseNotice(): Promise<{ ok: true; value: void } | { ok: false; error: { code: string; message: string } }> {
+        return this.client.request('expeditions.dismissPauseNotice', {}, z.undefined(), 10000);
     }
 
     autoDailyStatus(): Promise<{ ok: true; value: AutoDailyStatus } | { ok: false; error: { code: string; message: string } }> {

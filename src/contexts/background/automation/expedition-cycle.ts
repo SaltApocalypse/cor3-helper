@@ -12,6 +12,13 @@ import {
 } from '../../../domains/expeditions/model.js';
 import type { SettingsV1 } from '../../../contracts/storage.js';
 import { isMysteryEggPayout } from '../../../application/expeditions/mystery-egg.js';
+import {
+    EXPEDITION_NETWORK_RETRY_DELAYS_MS,
+    isTransientExpeditionFailure,
+    nextPauseAttempt,
+    pauseDelayMs,
+    type ExpeditionPauseNotice,
+} from '../../../application/expeditions/pause.js';
 import { AUTO_EXPEDITION_ALARM, AUTO_EXPEDITION_RETRY_ALARM } from './alarm-ids.js';
 import { readWithRetry } from './delay.js';
 import { launchExpedition } from './expedition-launch.js';
@@ -38,7 +45,7 @@ export class ExpeditionCycle {
         private readonly state: ExpeditionRunState,
     ) {}
 
-    async run(): Promise<void> {
+    async run(options: { readonly force?: boolean } = {}): Promise<void> {
         if (this.state.running) return;
         this.state.running = true;
         const owner = `auto-expedition:${crypto.randomUUID()}`;
@@ -52,6 +59,18 @@ export class ExpeditionCycle {
             const current = await this.deps.settings.get();
             if (!current.autoExpeditionEnabled || current.helperMode) return;
             const storedExpedition = await this.deps.state.get('auto-expedition');
+            const cycleNow = this.deps.clock.now();
+            if (!options.force
+                && storedExpedition.nextActionAt !== null
+                && storedExpedition.nextActionAt > cycleNow
+                && (storedExpedition.phase === 'waiting' || storedExpedition.phase === 'running')) {
+                this.deps.scheduler.create(AUTO_EXPEDITION_RETRY_ALARM, { when: storedExpedition.nextActionAt });
+                this.deps.logger.debug('auto-expedition', 'Auto Expedition waiting for the scheduled action', {
+                    phase: storedExpedition.phase,
+                    nextActionAt: storedExpedition.nextActionAt,
+                });
+                return;
+            }
             if (storedExpedition.phase === 'preparing' && storedExpedition.nextActionAt !== null) {
                 if (storedExpedition.nextActionAt > this.deps.clock.now()) {
                     this.deps.logger.info('auto-expedition', 'Resuming persisted preparation countdown', {
@@ -427,25 +446,44 @@ export class ExpeditionCycle {
                         insurance: candidate.insurance,
                     })),
                 });
+                const now = this.deps.clock.now();
+                const last = this.state.last!;
                 const restReadyAt = candidates
                     .map((candidate) => candidate.mercenary.restUntil)
                     .filter((value): value is string => typeof value === 'string')
                     .map((value) => Date.parse(value))
-                    .filter((value) => Number.isFinite(value) && value > this.deps.clock.now())
+                    .filter((value) => Number.isFinite(value) && value > now)
                     .sort((left, right) => left - right)[0];
-                if (restReadyAt === undefined) {
-                    await this.disable('no available mercenary');
+                if (restReadyAt !== undefined) {
+                    const retryAt = Math.max(now + 5_000, restReadyAt + 5_000);
+                    this.state.last = {
+                        ...last,
+                        at: now,
+                        error: 'Mercenary is resting',
+                        message: 'Auto Expedition paused: waiting for a resting mercenary',
+                    };
+                    await this.pause('waiting for a resting mercenary', retryAt, 0);
                     this.deps.events.publish('expeditions.auto.done', this.state.last);
                     return;
                 }
-                const retryAt = Math.max(this.deps.clock.now() + 5_000, restReadyAt + 5_000);
-                await this.deps.state.set('auto-expedition', {
-                    phase: 'waiting',
-                    nextActionAt: retryAt,
-                    lastError: this.state.last.error,
-                    payload: { last: this.state.last },
+                const hasAvailableCandidate = candidates.some((candidate) => {
+                    const status = candidate.mercenary.status.toUpperCase();
+                    return status === 'AVAILABLE' || status === 'UNKNOWN';
                 });
-                this.deps.scheduler.create(AUTO_EXPEDITION_RETRY_ALARM, { when: retryAt });
+                const reason = hasAvailableCandidate
+                    ? 'no mercenary within the price cap'
+                    : 'no available mercenary';
+                const previous = this.pauseOf(await this.deps.state.get('auto-expedition'));
+                const attempt = nextPauseAttempt(previous?.attempt ?? 0);
+                const nextAt = now + pauseDelayMs(attempt);
+                this.state.last = {
+                    ...last,
+                    at: now,
+                    error: reason,
+                    message: `Auto Expedition paused: ${reason}`,
+                };
+                await this.pause(reason, nextAt, attempt);
+                this.deps.events.publish('expeditions.auto.done', this.state.last);
                 return;
             }
 
@@ -460,6 +498,7 @@ export class ExpeditionCycle {
                 selected,
                 scheduleMaintenanceRetry: (alarm) => this.scheduleMaintenanceRetry(alarm),
                 disable: (reason) => this.disable(reason),
+                transientFailure: (reason, message) => this.transientFailure(reason, message),
                 readCredits: (marketId) => this.readHomeCredits(marketId),
             });
         } finally {
@@ -610,15 +649,97 @@ export class ExpeditionCycle {
         if (earliest !== null) this.deps.scheduler.create(alarmName, { when: earliest + 30_000 });
     }
 
+    private pauseOf(stored: { readonly payload: Readonly<Record<string, unknown>> }): ExpeditionPauseNotice | null {
+        const pause = stored.payload.pause;
+        if (!pause || typeof pause !== 'object') return null;
+        const entry = pause as { at?: unknown; reason?: unknown; nextAt?: unknown; attempt?: unknown };
+        return typeof entry.at === 'number'
+            && typeof entry.reason === 'string'
+            && typeof entry.nextAt === 'number'
+            && typeof entry.attempt === 'number'
+            ? { at: entry.at, reason: entry.reason, nextAt: entry.nextAt, attempt: entry.attempt }
+            : null;
+    }
+
+    private async pause(reason: string, nextAt: number, attempt: number): Promise<void> {
+        await this.deps.state.set('auto-expedition', {
+            phase: 'waiting',
+            nextActionAt: nextAt,
+            lastError: this.state.last?.error ?? null,
+            payload: {
+                last: this.state.last,
+                pause: { at: this.deps.clock.now(), reason, nextAt, attempt },
+            },
+        });
+        this.deps.scheduler.create(AUTO_EXPEDITION_RETRY_ALARM, { when: nextAt });
+        this.deps.logger.warn('auto-expedition', `Auto Expedition paused: ${reason}`, { nextAt, attempt });
+    }
+
+    /**
+     * Network failures get three short retries, then become a long pause.
+     * The switch stays on; only a business/config rejection disables Auto
+     * Expedition.
+     */
+    async transientFailure(reason: string, message: string): Promise<boolean> {
+        if (!isTransientExpeditionFailure(message)) return false;
+        const stored = await this.deps.state.get('auto-expedition');
+        const attempts = typeof stored.payload.networkAttempt === 'number' ? stored.payload.networkAttempt : 0;
+        const now = this.deps.clock.now();
+        const last = this.state.last ?? { at: now, decisions: 0, launched: false, error: null };
+        if (attempts < EXPEDITION_NETWORK_RETRY_DELAYS_MS.length) {
+            const delay = EXPEDITION_NETWORK_RETRY_DELAYS_MS[attempts]!;
+            const nextAt = now + delay;
+            this.state.last = {
+                ...last,
+                at: now,
+                error: message,
+                message: `Auto Expedition network retry ${attempts + 1}/${EXPEDITION_NETWORK_RETRY_DELAYS_MS.length}`,
+            };
+            await this.deps.state.set('auto-expedition', {
+                phase: 'waiting',
+                nextActionAt: nextAt,
+                lastError: message,
+                payload: { last: this.state.last, networkAttempt: attempts + 1 },
+            });
+            this.deps.scheduler.create(AUTO_EXPEDITION_RETRY_ALARM, { when: nextAt });
+            this.deps.logger.warn('auto-expedition', `Auto Expedition network retry ${attempts + 1}/${EXPEDITION_NETWORK_RETRY_DELAYS_MS.length}: ${reason}`, {
+                message,
+                nextAt,
+            });
+            this.deps.events.publish('expeditions.auto.done', this.state.last);
+            return true;
+        }
+        const previous = this.pauseOf(stored);
+        const attempt = nextPauseAttempt(previous?.attempt ?? 0);
+        const nextAt = now + pauseDelayMs(attempt);
+        this.state.last = {
+            ...last,
+            at: now,
+            error: message,
+            message: `Auto Expedition paused after network failure`,
+        };
+        await this.pause(reason, nextAt, attempt);
+        this.deps.events.publish('expeditions.auto.done', this.state.last);
+        return true;
+    }
+
     private async disable(reason: string): Promise<void> {
         await this.deps.settings.update({ autoExpeditionEnabled: false });
         await this.deps.scheduler.clear(AUTO_EXPEDITION_ALARM);
         await this.deps.scheduler.clear(AUTO_EXPEDITION_RETRY_ALARM);
         // Keep the reason visible in the UI until the user re-enables the
-        // automation or dismisses the notice.
+        // automation or dismisses the notice. The cycle itself is reset so an
+        // old pause/retry cannot resume after a later enable.
         await this.deps.state.set(AUTO_EXPEDITION_DISABLE_NOTICE_KEY, {
             phase: 'blocked',
             payload: { notice: { at: this.deps.clock.now(), reason } },
+        });
+        await this.deps.state.set('auto-expedition', {
+            phase: 'idle',
+            runId: null,
+            nextActionAt: null,
+            lastError: null,
+            payload: { last: this.state.last },
         });
         this.deps.logger.warn('auto-expedition', `Auto Expedition disabled: ${reason}`);
     }

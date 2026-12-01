@@ -16,6 +16,7 @@ import type { ExpeditionDecisionOption } from '../../domains/expeditions/model.j
 import type { ExpeditionMysteryEgg } from '../../contracts/expedition.js';
 
 import type { DroneState } from '../../domains/drone/model.js';
+import type { ExpeditionPauseNotice } from '../expeditions/pause.js';
 import type { LoadoutView } from '../loadout/view.js';
 import type { LoadoutDumpFile } from '../../contracts/loadout.js';
 
@@ -231,6 +232,11 @@ export interface AutoExpeditionStatus {
     readonly egg: ExpeditionMysteryEgg | null;
     /** Present after Auto Expedition turned itself off; cleared on enable/dismiss. */
     readonly disableNotice?: { readonly at: number; readonly reason: string } | null;
+    /** Persisted cycle phase and the next scheduled action. */
+    readonly phase?: 'idle' | 'preparing' | 'running' | 'waiting' | 'blocked' | 'done';
+    readonly nextActionAt?: number | null;
+    /** Present while Auto Expedition is paused for a temporary condition. */
+    readonly pauseNotice?: ExpeditionPauseNotice | null;
     readonly last: {
         readonly at: number;
         readonly decisions: number;
@@ -608,6 +614,7 @@ export interface PopupPortal {
     enableAutoExpedition(intervalMinutes: number): Promise<BridgeResult<unknown>>;
     disableAutoExpedition(): Promise<BridgeResult<unknown>>;
     dismissExpeditionDisableNotice(): Promise<BridgeResult<void>>;
+    dismissExpeditionPauseNotice(): Promise<BridgeResult<void>>;
     autoMailStatus(): Promise<BridgeResult<AutoMailStatus>>;
     enableAutoMail(intervalMinutes: number): Promise<BridgeResult<unknown>>;
     disableAutoMail(): Promise<BridgeResult<unknown>>;

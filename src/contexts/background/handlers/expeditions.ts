@@ -130,8 +130,12 @@ export function registerExpeditionHandlers(server: CoreRuntime['server'], deps: 
         await automation.expedition.dismissDisableNotice();
         return ok(undefined);
     });
+    server.register('expeditions.dismissPauseNotice', z.object({}).strict(), async () => {
+        await automation.expedition.dismissPauseNotice();
+        return ok(undefined);
+    });
     server.register('expeditions.autoRun', z.object({}).strict(), async () => {
-        await automation.expedition.run();
+        await automation.expedition.run({ force: true });
         return ok(automation.expedition.lastRun());
     });
     server.register('expeditions.autoCancel', z.object({}).strict(), async () => {

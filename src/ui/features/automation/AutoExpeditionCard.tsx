@@ -37,6 +37,7 @@ export interface AutoExpeditionCardProps {
     readonly updatePanelOpen: (key: string, open: boolean) => void;
     readonly onToggleMerc: () => Promise<string | null> | string | null;
     readonly onDismissMercNotice: () => Promise<void>;
+    readonly onDismissPauseNotice: () => Promise<void>;
     readonly onToggleDrone: () => Promise<string | null> | string | null;
     readonly onRunDrone: () => Promise<void>;
     readonly onCancelMercPreparation: () => Promise<void>;
@@ -144,6 +145,17 @@ function disableReasonLabel(reason: string, tr: TranslateSource): string {
         case 'mystery egg triggered': return tr('Mystery egg triggered');
         case 'reward payment failed with insufficient credits': return tr('Reward payment failed with insufficient credits');
         case 'no available mercenary': return tr('No available mercenary');
+        default: return reason;
+    }
+}
+
+function pauseReasonLabel(reason: string, tr: TranslateSource): string {
+    switch (reason) {
+        case 'waiting for a resting mercenary': return tr('Waiting for a resting mercenary');
+        case 'no available mercenary': return tr('No available mercenary');
+        case 'no mercenary within the price cap': return tr('No mercenary within the price cap');
+        case 'network failure while configuring the expedition': return tr('Network failure while configuring the expedition');
+        case 'network failure while launching the expedition': return tr('Network failure while launching the expedition');
         default: return reason;
     }
 }
@@ -278,6 +290,7 @@ export function AutoExpeditionCard({
     updatePanelOpen,
     onToggleMerc,
     onDismissMercNotice,
+    onDismissPauseNotice,
     onToggleDrone,
     onRunDrone,
     onCancelMercPreparation,
@@ -608,6 +621,25 @@ export function AutoExpeditionCard({
                                 onClick={() => void setMercSwitch()}
                             />
                         </div>
+                        {mercStatus?.pauseNotice ? (
+                            <div class="v2-expedition-pause-notice" role="status">
+                                <span>
+                                    {tr('Auto expedition paused: {reason}. Retrying at {time}.', {
+                                        reason: pauseReasonLabel(mercStatus.pauseNotice.reason, tr),
+                                        time: formatDateTime(mercStatus.pauseNotice.nextAt),
+                                    })}
+                                </span>
+                                <button
+                                    type="button"
+                                    class="v2-banner-close"
+                                    title={tr('Dismiss')}
+                                    aria-label={tr('Dismiss')}
+                                    onClick={() => void onDismissPauseNotice()}
+                                >
+                                    ×
+                                </button>
+                            </div>
+                        ) : null}
                         {mercStatus?.disableNotice ? (
                             <div class="v2-expedition-disable-notice" role="status">
                                 <span>
@@ -618,7 +650,7 @@ export function AutoExpeditionCard({
                                 </span>
                                 <button
                                     type="button"
-                                    class="v2-icon-button"
+                                    class="v2-banner-close"
                                     title={tr('Dismiss')}
                                     aria-label={tr('Dismiss')}
                                     onClick={() => void onDismissMercNotice()}

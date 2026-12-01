@@ -5,15 +5,15 @@
 - **Method:** static source review of popup, content scripts, MAIN-world hooks, background scheduler, bridge contracts, tests, build/release config, and architecture docs
 - **Status legend for v1 → v2:** `Implemented` = equivalent user capability exists; `Partial` = core exists but visible scope/behavior differs; `Missing` = no counterpart found; `Unknown` = cannot confirm without runtime QA
 - **Caveat:** this is not a runtime parity sign-off. The 2.0 release line is complete; local builds use `<version>-salta.<build>`. Historical sections retain their original development labels.
-- **Last verified:** 2026-12-01 against build `2.0.15-salta.344`
-- **Current verification:** `npm run typecheck`, `npm run lint`, `npm test` (134 files / 1132 tests) and `npm run build` all pass.
+- **Last verified:** 2026-12-01 against build `2.0.15-salta.345`
+- **Current verification:** `npm run typecheck`, `npm run lint`, `npm test` (135 files / 1138 tests) and `npm run build` all pass.
 
-## Current completion snapshot (build `2.0.15-salta.344`)
+## Current completion snapshot (build `2.0.15-salta.345`)
 
 | Metric | Value |
 |---|---|
-| TypeScript/TSX source files | 488 (including 134 test files) |
-| Files under `src/` | 497 (vendored JavaScript is limited to `src/libs/`) |
+| TypeScript/TSX source files | 490 (including 135 test files) |
+| Files under `src/` | 499 (vendored JavaScript is limited to `src/libs/`) |
 | v1 parity rows with a status | 147 |
 | Implemented / improved | 89 |
 | Partial | 37 |
@@ -606,8 +606,8 @@ Residual risk: these changes have unit coverage but still need a live-game smoke
 
 - `npm run typecheck` — pass
 - `npm run lint` — pass
-- `npm test` — 134 files / 1132 tests pass
-- `npm run build` — pass, `2.0.15-salta.344`
+- `npm test` — 135 files / 1138 tests pass
+- `npm run build` — pass, `2.0.15-salta.345`
 
 ---
 
@@ -1754,3 +1754,13 @@ Root causes and fixes recorded from real user logs (`B.log`, `C.log`, `A.log`) a
 - **UI:** all timestamps use 24-hour local time; the update check shows a `更新内容：点击查看` link backed by the GitHub release body and a scrollable dialog.
 - **Packaging:** draft release only; the tag is created when the release is published.
 - **Verification:** typecheck, lint, build and Vitest (134 files / 1132 tests) pass at build `2.0.15-salta.344`.
+
+---
+
+# Part 97 — Auto Expedition pause, backoff and adaptive refresh (2.0.15-salta.345)
+
+- **Pause instead of disable:** a temporary lack of mercenaries now keeps Auto Expedition enabled. The cycle stores a `pauseNotice` with the reason, next retry and attempt count; the UI shows a compact banner with an X close icon. Closing the banner only hides the hint; it does not resume the automation.
+- **Backoff:** waiting for a resting mercenary uses the earliest `restUntil + 5s`; price-cap / estimated-cost / no-candidate pauses retry after 5, 10 and 20 minutes (20-minute cap). Network-only configure/launch failures get three quick retries (30s/60s/2min), then the same long pause; business/config errors and the credit threshold still disable the automation.
+- **Scheduled-action gate:** the cycle honours a future `nextActionAt` for `waiting`/`running` states, so a periodic alarm no longer performs a full scan while a retry is already scheduled. Manual run and a pushed expedition decision bypass the gate.
+- **Adaptive UI polling:** `usePollingLoop` now uses `expeditionRefreshDelayMs()`: active expedition, pending decision, preparation or an in-flight run refresh at 15s; idle, paused or disabled refresh at 60s (or sooner when the next pause retry is close). The preparation status still polls every second.
+- **Verification:** typecheck, lint, build and Vitest (135 files / 1138 tests) pass at build `2.0.15-salta.345`.

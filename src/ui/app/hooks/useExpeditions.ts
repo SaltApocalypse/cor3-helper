@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'preact/hooks';
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { AutoExpeditionStatus, PopupPortal } from '../../../application/popup/portal.js';
 import type { SettingsPatch, SettingsV1 } from '../../../contracts/storage.js';
 import type { ExpeditionOverview } from '../../../domains/expeditions/model.js';
+import { expeditionRefreshDelayMs } from '../../../application/expeditions/view.js';
 import type { PopupPage } from '../AppShell.js';
-import { usePolling } from './usePolling.js';
+import { usePolling, usePollingLoop } from './usePolling.js';
 
 /**
  * Mercenary expeditions and Auto Expedition (H8 phase 7).
@@ -27,6 +28,7 @@ export interface ExpeditionsState {
     readonly respondDecision: (expeditionId: string, messageId: string, optionId: string) => Promise<string | null>;
     readonly toggleAutoExpedition: () => Promise<string | null>;
     readonly dismissDisableNotice: () => Promise<void>;
+    readonly dismissPauseNotice: () => Promise<void>;
     readonly cancelMercPreparation: () => Promise<void>;
     readonly updateAutomationSettings: (patch: SettingsPatch) => Promise<{ readonly ok: boolean; readonly error?: string }>;
 }
@@ -37,11 +39,14 @@ export function useExpeditions(portal: PopupPortal, deps: ExpeditionsDeps): Expe
     const [expeditionBusy, setExpeditionBusy] = useState(false);
     const [autoExpedition, setAutoExpedition] = useState<AutoExpeditionStatus | null>(null);
     const [autoExpeditionInterval, setAutoExpeditionInterval] = useState(30);
+    const latestOverview = useRef<ExpeditionOverview | null>(null);
+    const latestStatus = useRef<AutoExpeditionStatus | null>(null);
 
     const loadExpeditions = useCallback(async () => {
         setExpeditionBusy(true);
         const response = await portal.expeditionView();
         if (response.ok) {
+            latestOverview.current = response.value;
             setExpeditions(response.value);
         } else {
             reportDetail(response.error.message);
@@ -52,6 +57,7 @@ export function useExpeditions(portal: PopupPortal, deps: ExpeditionsDeps): Expe
     const loadAutoExpedition = useCallback(async () => {
         const response = await portal.autoExpeditionStatus();
         if (response.ok) {
+            latestStatus.current = response.value;
             setAutoExpedition(response.value);
             setAutoExpeditionInterval(response.value.intervalMinutes);
         }
@@ -73,6 +79,12 @@ export function useExpeditions(portal: PopupPortal, deps: ExpeditionsDeps): Expe
 
     const dismissDisableNotice = useCallback(async () => {
         const response = await portal.dismissExpeditionDisableNotice();
+        if (!response.ok) reportDetail(response.error.message);
+        await loadAutoExpedition();
+    }, [portal, loadAutoExpedition, reportDetail]);
+
+    const dismissPauseNotice = useCallback(async () => {
+        const response = await portal.dismissExpeditionPauseNotice();
         if (!response.ok) reportDetail(response.error.message);
         await loadAutoExpedition();
     }, [portal, loadAutoExpedition, reportDetail]);
@@ -106,12 +118,25 @@ export function useExpeditions(portal: PopupPortal, deps: ExpeditionsDeps): Expe
         return { ok: true };
     }, [portal, loadAutoExpedition, loadAutoDrone, reportDetail, setSettings]);
 
-    usePolling(() => Promise.all([loadExpeditions(), loadAutoExpedition(), loadAutoDrone()]).then(() => undefined), 15000, {
+    usePollingLoop(async () => {
+        await Promise.all([loadExpeditions(), loadAutoExpedition(), loadAutoDrone()]);
+        const overview = latestOverview.current;
+        const status = latestStatus.current;
+        return expeditionRefreshDelayMs({
+            activeCount: overview?.active.length ?? 0,
+            decisionCount: overview?.decisions.length ?? 0,
+            preparation: Boolean(status?.preparation),
+            running: status?.running ?? false,
+            enabled: status?.enabled ?? false,
+            paused: Boolean(status?.pauseNotice),
+            nextActionAt: status?.nextActionAt ?? null,
+        });
+    }, {
         enabled: activePage === 'automation' && expeditionPanelOpen,
     });
 
-    // While a mercenary preparation is in flight the card needs a fast poll.
-    usePolling(loadAutoExpedition, 1000, {
+    // While a mercenary preparation is in flight the card needs a fast status poll.
+    usePolling(() => { void loadAutoExpedition(); }, 1000, {
         enabled: activePage === 'automation' && Boolean(autoExpedition?.preparation),
         immediate: false,
     });
@@ -125,6 +150,7 @@ export function useExpeditions(portal: PopupPortal, deps: ExpeditionsDeps): Expe
         respondDecision,
         toggleAutoExpedition,
         dismissDisableNotice,
+        dismissPauseNotice,
         cancelMercPreparation,
         updateAutomationSettings,
     };
