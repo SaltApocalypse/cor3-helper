@@ -3,10 +3,12 @@ import { mapSpecialistState } from '../../../application/specialists/map.js';
 import { ok } from '../../../kernel/result.js';
 import type { CoreRuntime } from '../composition/core.js';
 import type { GameRuntime } from '../composition/game.js';
+import type { AutomationRuntime } from '../composition/automation.js';
 
 export interface SpecialistHandlerDeps {
     readonly core: CoreRuntime;
     readonly game: GameRuntime;
+    readonly automation: AutomationRuntime;
 }
 
 const specialistPurchaseSchema = z.object({
@@ -17,7 +19,7 @@ const specialistPurchaseSchema = z.object({
 }).strict();
 
 export function registerSpecialistHandlers(server: CoreRuntime['server'], deps: SpecialistHandlerDeps): void {
-    const { core, game } = deps;
+    const { core, game, automation } = deps;
     server.register('specialists.view', z.object({}).strict(), async () => {
         const availability = await core.stores.featureAvailability.get();
         const raw = await game.specialistAdapter.getState();
@@ -46,6 +48,20 @@ export function registerSpecialistHandlers(server: CoreRuntime['server'], deps: 
     });
     server.register('specialists.purchase', specialistPurchaseSchema, async (purchase) => {
         const result = await game.specialistAdapter.purchase(purchase);
+        if (result.ok) automation.stashRenew.notifyPurchase();
         return result.ok ? ok(undefined) : { ok: false, error: { code: result.error.code, message: result.error.message } };
+    });
+    server.register('specialists.autoRenewStatus', z.object({}).strict(), async () => {
+        return ok(await automation.stashRenew.status());
+    });
+    server.register('specialists.autoRenewEnable', z.object({}).strict(), async () => {
+        return ok(await automation.stashRenew.enable());
+    });
+    server.register('specialists.autoRenewDisable', z.object({}).strict(), async () => {
+        return ok(await automation.stashRenew.disable());
+    });
+    server.register('specialists.dismissAutoRenewNotice', z.object({}).strict(), async () => {
+        await automation.stashRenew.dismissNotice();
+        return ok(undefined);
     });
 }

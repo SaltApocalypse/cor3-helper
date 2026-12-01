@@ -118,6 +118,7 @@ export function GamePanel({ portal, inventory, loadout, mail, settings, now }: G
                         specialists={inventory.specialists}
                         specialistError={inventory.specialistError}
                         specialistBusy={inventory.specialistBusy}
+                        autoRenew={inventory.stashRenew}
                         now={now}
                         onPurchaseSpecialist={inventory.purchaseSpecialist}
                         onRefreshInventory={inventory.loadInventory}

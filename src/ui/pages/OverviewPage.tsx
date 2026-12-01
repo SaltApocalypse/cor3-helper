@@ -1,5 +1,8 @@
 import type { DailyOpsState } from '../../domains/daily-ops/model.js';
-import type { SpecialistState } from '../../domains/specialists/model.js';
+import type { SpecialistPurchase, SpecialistState } from '../../domains/specialists/model.js';
+import { currentExpansion, isRenewalDue, renewalPhase } from '../../domains/specialists/renewal.js';
+import type { StashRenewState } from '../app/hooks/useStashRenew.js';
+import { StashExpansionPanel } from '../features/inventory/StashExpansionPanel.js';
 import type {
     ActivityState,
     JobHistoryEntry,
@@ -34,6 +37,11 @@ export interface OverviewPageProps {
     readonly credits: number | null;
     readonly daily: DailyOpsState | null;
     readonly specialists: SpecialistState | null;
+    readonly autoRenew: StashRenewState;
+    readonly specialistBusy: boolean;
+    readonly helperMode: boolean;
+    readonly onPurchaseSpecialist: (purchase: SpecialistPurchase) => Promise<void>;
+    readonly onRefreshSpecialists: () => Promise<void>;
     readonly networkDiag: NetworkDiagnostics | null;
     readonly hasTimerData: boolean;
     readonly panelOpen: Readonly<Record<string, boolean>>;
@@ -58,6 +66,11 @@ export function OverviewPage({
     credits,
     daily,
     specialists,
+    autoRenew,
+    specialistBusy,
+    helperMode,
+    onPurchaseSpecialist,
+    onRefreshSpecialists,
     networkDiag,
     hasTimerData,
     panelOpen,
@@ -67,6 +80,11 @@ export function OverviewPage({
 }: OverviewPageProps) {
     const tr = useT();
     const extensionStatusExpanded = panelOpen['overview.extension-status.more'] ?? false;
+    const stashExpansion = currentExpansion(specialists?.expansions ?? [], now);
+    const stashPhase = renewalPhase(stashExpansion, now);
+    const stashDue = isRenewalDue(stashExpansion, now);
+    const stashNotice = autoRenew.status?.notice ?? null;
+    const showStashPanel = stashExpansion !== null || stashNotice !== null;
     const panels: SortablePanelItem[] = [
         {
             id: 'overview.extension-status',
@@ -130,6 +148,40 @@ export function OverviewPage({
             ),
         },
     ];
+
+    if (showStashPanel) {
+        panels.push({
+            id: 'overview.stash-expansion',
+            node: (
+                <GameSection
+                    title={tr('Warehouse expansion')}
+                    description={stashDue
+                        ? tr('Renewal window open — renew before the grace period ends.')
+                        : tr('Current warehouse expansion and automatic renewal.')}
+                    className={`v2-overview-card v2-overview-expansion${stashDue ? ' is-renewal-due' : ''}`}
+                    expanded={panelOpen['overview.stash-expansion'] ?? true}
+                    onOpenChange={(open) => onPanelOpenChange('overview.stash-expansion', open)}
+                    titleAccessory={stashDue
+                        ? <span class="v2-tag v2-tag-warn">{tr('Renew now')}</span>
+                        : stashPhase === 'expired'
+                            ? <span class="v2-tag v2-tag-error">{tr('Expired')}</span>
+                            : undefined}
+                >
+                    <StashExpansionPanel
+                        specialists={specialists}
+                        specialistError={null}
+                        busy={specialistBusy}
+                        now={now}
+                        autoRenew={autoRenew}
+                        helperMode={helperMode}
+                        compact
+                        onPurchase={onPurchaseSpecialist}
+                        onRefresh={onRefreshSpecialists}
+                    />
+                </GameSection>
+            ),
+        });
+    }
 
     if (autoJobsEnabled) {
         panels.push({
@@ -210,20 +262,6 @@ export function OverviewPage({
                         <InfoPanel title={tr('Next daily task')} meta={formatRemaining(daily.nextTaskTime, now)}>
                             <p class="v2-muted">
                                 {tr('Scheduled at {date}', { date: formatDateTime(daily.nextTaskTime) })}
-                            </p>
-                        </InfoPanel>
-                    ) : null}
-                    {specialists?.expansions[0]?.expiresAt ? (
-                        <InfoPanel
-                            title={tr('Stash expansion')}
-                            meta={formatRemaining(specialists.expansions[0].expiresAt, now)}
-                        >
-                            <p class="v2-muted">
-                                {tr('+{slots} slots · {status} · ends {date}', {
-                                    slots: specialists.expansions[0].bonusSlots,
-                                    status: specialists.expansions[0].status,
-                                    date: formatDateTime(specialists.expansions[0].expiresAt),
-                                })}
                             </p>
                         </InfoPanel>
                     ) : null}

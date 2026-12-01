@@ -32,6 +32,7 @@ const helperModeAutomationSchema = z.object({
     autoSimpleDecryptEnabled: z.boolean(),
     autoDroneEnabled: z.boolean(),
     autoExpeditionEnabled: z.boolean(),
+    autoStashRenewEnabled: z.boolean(),
     mailAutoClaimEnabled: z.boolean(),
     dailyHackEnabled: z.boolean(),
 }).strict();
@@ -76,6 +77,8 @@ export const settingsV1Schema = z.object({
     droneGoalId: z.string().nullable().default(null),
     droneAutoSendEnabled: z.boolean().default(true),
     autoExpeditionEnabled: z.boolean().default(false),
+    /** Automatically renew the current warehouse expansion during its grace period. */
+    autoStashRenewEnabled: z.boolean().default(false),
     autoExpeditionIntervalMinutes: z.number().int().min(5).max(1440).default(30),
     mercAutoSelectEnabled: z.boolean().default(false),
     mercSelectionMode: z.enum(MERC_SELECTION_MODES).default('market'),

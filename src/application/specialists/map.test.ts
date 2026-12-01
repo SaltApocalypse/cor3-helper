@@ -61,6 +61,26 @@ describe('mapSpecialistState', () => {
         });
     });
 
+    it('prefers a credits-only price over an item price', () => {
+        const state = mapSpecialistState({
+            specialists: [{
+                id: 'engineer-1',
+                specialistType: 'ENGINEER',
+                temporary: [{
+                    owned: true,
+                    expiresAt: '2026-01-02T00:00:00.000Z',
+                    bonusSlots: 20,
+                    level: 1,
+                    prices: [
+                        { id: 'renew-items', credits: 0, items: [{ id: 'part-1', quantity: 2 }] },
+                        { id: 'renew-credits', credits: 5000, items: [] },
+                    ],
+                }],
+            }],
+        });
+        expect(state?.expansions[0]).toMatchObject({ priceId: 'renew-credits', credits: 5000 });
+    });
+
     it('normalizes numeric expiry timestamps', () => {
         const state = mapSpecialistState({
             specialists: [{

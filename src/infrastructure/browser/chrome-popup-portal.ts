@@ -361,6 +361,17 @@ const specialistStateSchema = z.object({
     offers: z.array(specialistOfferSchema),
     available: z.boolean(),
 }).strict();
+const stashRenewStatusSchema = z.object({
+    enabled: z.boolean(),
+    available: z.boolean(),
+    notice: z.object({ at: z.number(), reason: z.string(), kind: z.enum(['failure', 'grace-ended']) }).strict().nullable(),
+    nextActionAt: z.number().nullable(),
+    last: z.object({
+        at: z.number(),
+        status: z.enum(['scheduled', 'renewed', 'failed', 'waiting', 'expired']),
+        message: z.string(),
+    }).strict().nullable(),
+}).strict();
 const inventoryItemSchema = z.object({
     id: z.string(), name: z.string(), tier: z.string(), quantity: z.number(), sellPrice: z.number(),
     canSell: z.boolean(), canCraft: z.boolean(), canUse: z.boolean(), tags: z.array(z.string()),
@@ -1081,6 +1092,22 @@ export class ChromePopupPortal implements PopupPortal {
 
     purchaseSpecialist(purchase: SpecialistPurchase): Promise<{ ok: true; value: void } | { ok: false; error: { code: string; message: string } }> {
         return this.client.request('specialists.purchase', purchase, z.undefined(), 30000) as Promise<{ ok: true; value: void } | { ok: false; error: { code: string; message: string } }>;
+    }
+
+    stashRenewStatus(): Promise<{ ok: true; value: import('../../application/specialists/renewal-status.js').StashRenewStatus } | { ok: false; error: { code: string; message: string } }> {
+        return this.client.request('specialists.autoRenewStatus', {}, stashRenewStatusSchema, 15000) as Promise<{ ok: true; value: import('../../application/specialists/renewal-status.js').StashRenewStatus } | { ok: false; error: { code: string; message: string } }>;
+    }
+
+    enableStashRenew(): Promise<{ ok: true; value: unknown } | { ok: false; error: { code: string; message: string } }> {
+        return this.client.request('specialists.autoRenewEnable', {}, z.unknown(), 20000);
+    }
+
+    disableStashRenew(): Promise<{ ok: true; value: unknown } | { ok: false; error: { code: string; message: string } }> {
+        return this.client.request('specialists.autoRenewDisable', {}, z.unknown(), 20000);
+    }
+
+    dismissStashRenewNotice(): Promise<{ ok: true; value: void } | { ok: false; error: { code: string; message: string } }> {
+        return this.client.request('specialists.dismissAutoRenewNotice', {}, z.undefined(), 10000);
     }
 
 

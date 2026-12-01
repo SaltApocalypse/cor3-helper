@@ -25,7 +25,13 @@ export function mapSpecialistState(raw: unknown): SpecialistState | null {
         for (const temporary of specialist.temporary ?? []) {
             if (!temporary) continue;
             const prices = (temporary.prices ?? []).filter((entry): entry is NonNullable<typeof entry> => entry !== null);
-            const price = prices.find((entry) => typeof entry.id === 'string' && entry.id.length > 0) ?? prices[0];
+            // Prefer a credits-only price (no item requirement), matching v1.
+            const creditsOnly = prices.find((entry) => typeof entry.id === 'string'
+                && entry.id.length > 0
+                && (!entry.items || entry.items.length === 0));
+            const price = creditsOnly
+                ?? prices.find((entry) => typeof entry.id === 'string' && entry.id.length > 0)
+                ?? prices[0];
             const kind = temporary.kind ?? 'TEMPORARY';
             const level = temporary.level ?? 0;
             const bonusSlots = temporary.bonusSlots ?? 0;

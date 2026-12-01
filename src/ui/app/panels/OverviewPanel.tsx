@@ -51,6 +51,11 @@ export function OverviewPanel({
             credits={gameStatus.credits}
             daily={daily.daily}
             specialists={inventory.specialists}
+            autoRenew={inventory.stashRenew}
+            specialistBusy={inventory.specialistBusy}
+            helperMode={settings.helperMode}
+            onPurchaseSpecialist={inventory.purchaseSpecialist}
+            onRefreshSpecialists={inventory.refreshSpecialists}
             networkDiag={network.networkDiag}
             panelOpen={settings.panelOpen}
             onPanelOpenChange={settings.updatePanelOpen}
@@ -58,7 +63,6 @@ export function OverviewPanel({
             onReorderPanels={settings.reorderPanels}
             hasTimerData={hasOverviewTimerData({
                 daily: daily.daily,
-                specialists: inventory.specialists,
                 networkDiag: network.networkDiag,
             })}
         />

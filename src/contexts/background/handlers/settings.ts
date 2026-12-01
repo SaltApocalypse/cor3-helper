@@ -39,6 +39,7 @@ async function applySettingsPatch(deps: SettingsHandlerDeps, patch: SettingsPatc
                 autoSimpleDecryptEnabled: current.autoSimpleDecryptEnabled,
                 autoDroneEnabled: current.autoDroneEnabled,
                 autoExpeditionEnabled: current.autoExpeditionEnabled,
+                autoStashRenewEnabled: current.autoStashRenewEnabled,
                 mailAutoClaimEnabled: current.mailAutoClaimEnabled,
                 dailyHackEnabled: current.dailyHackEnabled,
             },
@@ -52,6 +53,7 @@ async function applySettingsPatch(deps: SettingsHandlerDeps, patch: SettingsPatc
             autoDismissFailedJobsEnabled: false,
             autoDroneEnabled: false,
             autoExpeditionEnabled: false,
+            autoStashRenewEnabled: false,
             dailyHackEnabled: false,
             mailAutoClaimEnabled: false,
             autoDecryptEnabled: false,
@@ -112,6 +114,7 @@ async function applySettingsPatch(deps: SettingsHandlerDeps, patch: SettingsPatc
             autoFinish: next.autoFinishEnabled,
             autoDrone: next.autoDroneEnabled,
             autoExpedition: next.autoExpeditionEnabled,
+            autoStashRenew: next.autoStashRenewEnabled,
             autoMail: next.mailAutoClaimEnabled,
             autoDaily: next.dailyHackEnabled,
         });
@@ -122,6 +125,11 @@ async function applySettingsPatch(deps: SettingsHandlerDeps, patch: SettingsPatc
             automation.scheduler.clear(AUTO_EXPEDITION_ALARM),
             automation.scheduler.clear(AUTO_EXPEDITION_RETRY_ALARM),
         ]);
+    }
+    if (effective.autoStashRenewEnabled === false) {
+        await automation.stashRenew.reset();
+    } else if (effective.autoStashRenewEnabled === true && !next.helperMode) {
+        void automation.stashRenew.run();
     }
     if (effective.autoDroneEnabled === false) {
         await Promise.all([
@@ -161,6 +169,7 @@ export function registerSettingsHandlers(server: CoreRuntime['server'], deps: Se
                 autoFinishEnabled: false,
                 autoDroneEnabled: false,
                 autoExpeditionEnabled: false,
+                autoStashRenewEnabled: false,
                 dailyHackEnabled: false,
                 mailAutoClaimEnabled: false,
                 autoDecryptEnabled: false,

@@ -8,6 +8,7 @@ import type {
 import type { SpecialistPurchase, SpecialistState } from '../../../domains/specialists/model.js';
 import type { TranslateSource } from '../../i18n-context.js';
 import type { InventorySellTag, InventorySellTier } from '../../pages/InventoryPage.js';
+import { useStashRenew, type StashRenewState } from './useStashRenew.js';
 
 /**
  * Warehouse inventory, specialists and bulk selling (H8 phase 7).
@@ -26,12 +27,14 @@ export interface InventoryState {
     readonly specialists: SpecialistState | null;
     readonly specialistError: string | null;
     readonly specialistBusy: boolean;
+    readonly stashRenew: StashRenewState;
     readonly sellTier: InventorySellTier;
     readonly sellTag: InventorySellTag;
     readonly sellPreview: InventoryPreviewResult | null;
     readonly sellConfirm: boolean;
     readonly sellingItemId: string | null;
     readonly loadInventory: () => Promise<void>;
+    readonly refreshSpecialists: () => Promise<void>;
     readonly changeSellTier: (tier: InventorySellTier) => void;
     readonly changeSellTag: (tag: InventorySellTag) => void;
     readonly sellInventoryFilter: () => Promise<void>;
@@ -56,6 +59,27 @@ export function useInventory(portal: PopupPortal, tt: TranslateSource): Inventor
     const [sellTag, setSellTag] = useState<InventorySellTag>('none');
     const [sellPreview, setSellPreview] = useState<InventoryPreviewResult | null>(null);
     const [sortingTableItems, setSortingTableItems] = useState(0);
+    // The backend owns the renewal alarm; the panel only polls its status.
+    const stashRenew = useStashRenew(portal, true);
+
+    const refreshSpecialists = useCallback(async () => {
+        const response = await portal.specialistView();
+        if (response.ok) {
+            setSpecialists(response.value);
+            setSpecialistError(null);
+        } else {
+            setSpecialistError(response.error.message);
+        }
+    }, [portal]);
+
+    // A background renewal changes the term without the user pressing refresh.
+    const lastRenewedAt = stashRenew.status?.last?.status === 'renewed'
+        ? stashRenew.status.last.at
+        : null;
+    useEffect(() => {
+        if (lastRenewedAt === null) return;
+        void refreshSpecialists();
+    }, [lastRenewedAt, refreshSpecialists]);
 
     const loadInventory = useCallback(async () => {
         setInventoryBusy(true);
@@ -208,12 +232,14 @@ export function useInventory(portal: PopupPortal, tt: TranslateSource): Inventor
         specialists,
         specialistError,
         specialistBusy,
+        stashRenew,
         sellTier,
         sellTag,
         sellPreview,
         sellConfirm,
         sellingItemId,
         loadInventory,
+        refreshSpecialists,
         changeSellTier,
         changeSellTag,
         sellInventoryFilter,

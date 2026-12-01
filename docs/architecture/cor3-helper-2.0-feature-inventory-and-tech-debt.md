@@ -147,7 +147,7 @@ Reading the numbers:
 | Item INFO popup | `.inv-info-btn` | **Missing** | No item-detail modal |
 | Smart/Compact warehouse sort | `#invSort*`, `src/content/stash-sort.js` | **Implemented** | `application/inventory/sorter.ts`; two-click confirmation, progress and final summary |
 | Sorting-table handling | `stashSorting`, `stashSortProgress` | **Implemented** | Warn/disable + auto-mail pause |
-| Stash expansion timer/grace/extend | `#specialistTimerInfo`, `purchaseSpecialist` | **Implemented** | Inventory expansion panel shows active remaining time, expiry/grace and purchase/extend offers |
+| Stash expansion timer/grace/extend | `#specialistTimerInfo`, `purchaseSpecialist` | **Implemented** | Inventory/Overview expansion panels show remaining time, grace window, tier-gated purchase, manual renew and auto-renew |
 | Mailbox auto-collect control | No v1 popup control | **Implemented (v2-only UI)** | `InventoryPage.tsx` switch |
 | Last updated | `#inventoryLastUpdated` | **Missing** | No timestamp |
 
@@ -197,8 +197,8 @@ Reading the numbers:
 
 | Feature | v1 entry points | v2 status | v2 evidence / notes |
 |---|---|---|---|
-| Specialist / stash expansion timer (expiry/grace/loss/extend) | `#specialistTimerInfo`, `inventory.js` | **Implemented** | Inventory expansion panel shows active rental remaining time, expiry/grace and extend offers |
-| Purchase/extend specialist | `#stashExtendBtn` | **Implemented** | Inventory expansion panel shows active remaining time and purchase/extend offers |
+| Specialist / stash expansion timer (expiry/grace/loss/extend) | `#specialistTimerInfo`, `inventory.js` | **Implemented** | Inventory/Overview expansion panels show remaining time, grace window, tier-gated purchase, manual renew and auto-renew |
+| Purchase/extend specialist | `#stashExtendBtn` | **Implemented** | Inventory expansion panel shows active remaining time, tier-gated purchase and grace-only renew |
 | Pinned timers panel | `#pinnedTimersSection` | **Missing** | No pin state/component |
 | Auto-refresh next to pinned timer | `.pinned-auto-refresh` | **Partial** | Global scheduler; no per-market toggle |
 | Move in-game notifications left | `#moveNotificationsToggle` | **Implemented** | `moveNotificationsLeft` setting applied by `src/contexts/content/qol.ts` |
@@ -1763,4 +1763,17 @@ Root causes and fixes recorded from real user logs (`B.log`, `C.log`, `A.log`) a
 - **Backoff:** waiting for a resting mercenary uses the earliest `restUntil + 5s`; price-cap / estimated-cost / no-candidate pauses retry after 5, 10 and 20 minutes (20-minute cap). Network-only configure/launch failures get three quick retries (30s/60s/2min), then the same long pause; business/config errors and the credit threshold still disable the automation.
 - **Scheduled-action gate:** the cycle honours a future `nextActionAt` for `waiting`/`running` states, so a periodic alarm no longer performs a full scan while a retry is already scheduled. Manual run and a pushed expedition decision bypass the gate.
 - **Adaptive UI polling:** `usePollingLoop` now uses `expeditionRefreshDelayMs()`: active expedition, pending decision, preparation or an in-flight run refresh at 15s; idle, paused or disabled refresh at 60s (or sooner when the next pause retry is close). The preparation status still polls every second.
-- **Verification:** typecheck, lint, build and Vitest (135 files / 1138 tests) pass at build `2.0.15-salta.345`.
+- **Verification:** typecheck, lint, build and Vitest (135 files / 1138 tests) pass at local build `2.0.15-salta.345`.
+
+---
+
+# Part 98 — Warehouse expansion auto-renew and tier rules (unreleased)
+
+- **Renewal phases:** `domains/specialists/renewal.ts` derives `active` (`now < expiresAt`), `grace` (`expiresAt <= now < gracePeriodEndAt`) and `expired` from the owned expansion. Only `grace` is renewable; an expired expansion is treated as gone for purchase rules.
+- **Tier rules:** while an active/grace expansion exists, lower levels and the current level are disabled as purchases. The current level is renewed from its own card; higher levels remain buyable at their listed price. After expiry all levels are buyable again.
+- **Manual renew:** the active card shows `续费` only in grace. Both manual and automatic renewals use the credits-only price, falling back to the same-level offer when the game omits the price on the owned row. Actions keep the two-click confirmation.
+- **Auto-renew coordinator:** `StashRenewCoordinator` uses a one-shot alarm. It checks once at `expiresAt + 30s`; if the game has not exposed the grace period yet, it retries every minute up to three times, then backs off 5/10/20 minutes (20-minute cap). A successful renewal reschedules against the new expiry. With no active expansion it watches every 60 minutes.
+- **Failure behavior:** failures never turn the switch off by themselves. The coordinator stores a notice with the reason and next retry, clears it after a successful renewal, and the user can dismiss it with the shared X control. Disabling auto-renew clears the notice and alarm.
+- **Overview:** when an active/grace expansion (or a renewal notice) exists, the Overview shows a dedicated panel with level, capacity, remaining time, grace window, status, auto-renew switch, next check and manual renew. During grace the panel is highlighted and labelled `立即续费`.
+- **Settings:** `autoStashRenewEnabled` defaults to false and participates in Helper Mode snapshots, imports and `hasEnabledAutomation`.
+- **Verification:** typecheck, lint, build and Vitest (137 files / 1151 tests) pass at local build `2.0.15-salta.345`.

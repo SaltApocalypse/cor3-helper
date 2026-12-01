@@ -31,31 +31,21 @@ describe('isAutomationDebugLive', () => {
 });
 
 describe('hasOverviewTimerData', () => {
-    const empty = { expansions: [], offers: [], available: false };
-
     it('is false without timers', () => {
-        expect(hasOverviewTimerData({ daily: null, specialists: null, networkDiag: null })).toBe(false);
+        expect(hasOverviewTimerData({ daily: null, networkDiag: null })).toBe(false);
         expect(hasOverviewTimerData({
             daily: { hasClaimedToday: false, currentStreak: 0, difficulty: 'easy', nextTaskTime: null, streakBonus: null },
-            specialists: empty,
             networkDiag: null,
         })).toBe(false);
     });
 
-    it('detects a daily reset, a stash expiry or maintenance', () => {
+    it('detects a daily reset or maintenance', () => {
         expect(hasOverviewTimerData({
             daily: { hasClaimedToday: false, currentStreak: 0, difficulty: 'easy', nextTaskTime: '2026-01-01T00:00:00.000Z', streakBonus: null },
-            specialists: null,
             networkDiag: null,
         })).toBe(true);
         expect(hasOverviewTimerData({
             daily: null,
-            specialists: { ...empty, expansions: [{ id: 'e1', expiresAt: '2026-01-01T00:00:00.000Z' } as never] },
-            networkDiag: null,
-        })).toBe(true);
-        expect(hasOverviewTimerData({
-            daily: null,
-            specialists: null,
             networkDiag: { maintenance: [{ serverId: 's1' }] } as never,
         })).toBe(true);
     });

@@ -3,6 +3,8 @@ import type { AutoMailStatus, InventoryItemView, InventoryPreviewResult, Invento
 import type { SpecialistPurchase, SpecialistState } from '../../domains/specialists/model.js';
 import { formatRemaining } from '../format.js';
 import { InfoTip } from '../components/InfoTip.js';
+import { StashExpansionPanel } from '../features/inventory/StashExpansionPanel.js';
+import type { StashRenewState } from '../app/hooks/useStashRenew.js';
 import { useT, type TranslateSource } from '../i18n-context.js';
 
 const SELL_TIERS = [
@@ -51,6 +53,7 @@ export interface InventoryPageProps {
     readonly specialists: SpecialistState | null;
     readonly specialistError: string | null;
     readonly specialistBusy: boolean;
+    readonly autoRenew: StashRenewState;
     readonly now: number;
     readonly onPurchaseSpecialist: (purchase: SpecialistPurchase) => void | Promise<void>;
     readonly onRefreshInventory: () => void | Promise<void>;
@@ -128,6 +131,7 @@ export function InventoryPage({
     specialists,
     specialistError,
     specialistBusy,
+    autoRenew,
     now,
     onPurchaseSpecialist,
     onRefreshInventory,
@@ -138,7 +142,7 @@ export function InventoryPage({
     const tr = useT();
     const [visibleLimit, setVisibleLimit] = useState(200);
     const [sortConfirm, setSortConfirm] = useState<'smart' | 'compact' | null>(null);
-    const [confirmSpecialist, setConfirmSpecialist] = useState<string | null>(null);
+
     const autoMailEnabled = autoMail?.enabled ?? false;
     const autoMailLast = autoMail?.last ?? null;
     const totalValue = items.reduce((sum, item) => sum + (item.canSell ? item.sellPrice * item.quantity : 0), 0);
@@ -154,15 +158,6 @@ export function InventoryPage({
     const rental = inventory?.rental ?? null;
     const rentalStatus = (rental?.status ?? '').trim().toUpperCase();
     const rentalActive = Boolean(rental && (rental.expiresAt || rentalStatus === 'ACTIVE' || rentalStatus === 'IN_GRACE'));
-    const requestSpecialistPurchase = (purchase: SpecialistPurchase) => {
-        const key = `${purchase.kind}:${purchase.level}:${purchase.priceId}`;
-        if (confirmSpecialist !== key) {
-            setConfirmSpecialist(key);
-            return;
-        }
-        setConfirmSpecialist(null);
-        void onPurchaseSpecialist(purchase);
-    };
     const requestSort = (mode: 'smart' | 'compact') => {
         if (sortConfirm !== mode) {
             setSortConfirm(mode);
@@ -323,96 +318,16 @@ export function InventoryPage({
                             </p>
                         </div>
                     ) : null}
-                    {specialistError ? (
-                        <div class="v2-specialist-error">
-                            <p class="v2-text-warn">
-                                {tr('Warehouse expansion data could not be loaded: {error}', { error: specialistError })}
-                            </p>
-                            <button type="button" class="v2-link-button" disabled={busy} onClick={() => void onRefreshInventory()}>
-                                {tr('Retry')}
-                            </button>
-                        </div>
-                    ) : null}
-                    {!specialistError && (!specialists || !specialists.available) ? (
-                        rentalActive
-                            ? null
-                            : <p class="v2-muted">{specialists ? tr('Warehouse expansion service is not available.') : tr('Warehouse expansion data is not loaded.')}</p>
-                    ) : null}
-                    {specialists?.available ? (
-                        <>
-                            {specialists.expansions.length === 0 && specialists.offers.length === 0 ? (
-                                <p class="v2-muted">{tr('No warehouse expansion offers are available.')}</p>
-                            ) : null}
-                            {specialists.expansions.map((expansion) => {
-                                const priceId = expansion.priceId;
-                                const key = `${expansion.kind}:${expansion.level}:${priceId ?? ''}`;
-                                const confirming = priceId !== null && confirmSpecialist === key;
-                                return (
-                                    <div class="v2-expansion-card is-active" key={`active-${expansion.specialistId}-${expansion.kind}-${expansion.level}`}>
-                                        <div class="v2-expansion-main">
-                                            <strong>{tr('Level {level}', { level: expansion.level })}</strong>
-                                            <span class="v2-expansion-meta">
-                                                {tr('+{slots} warehouse slots', { slots: expansion.bonusSlots })}
-                                                {' · '}
-                                                {expansion.expiresAt
-                                                    ? tr('Remaining: {time}', { time: formatRemaining(expansion.expiresAt, now) })
-                                                    : tr('No expiry reported')}
-                                                {expansion.gracePeriodEndAt
-                                                    ? ` · ${tr('Grace ends in {time}', { time: formatRemaining(expansion.gracePeriodEndAt, now) })}`
-                                                    : ''}
-                                            </span>
-                                        </div>
-                                        <span class="v2-tag v2-tag-ok v2-expansion-status">{expansionStatusLabel(expansion.status, tr)}</span>
-                                        {priceId ? (
-                                            <button
-                                                type="button"
-                                                class={`v2-expansion-action${confirming ? ' is-confirming' : ''}`}
-                                                disabled={specialistBusy}
-                                                onClick={() => requestSpecialistPurchase({
-                                                    specialistType: expansion.specialistType,
-                                                    kind: expansion.kind,
-                                                    level: expansion.level,
-                                                    priceId,
-                                                })}
-                                            >
-                                                {confirming
-                                                    ? tr('Confirm extend · {credits} CR', { credits: expansion.credits !== null ? expansion.credits.toLocaleString() : '?' })
-                                                    : tr('Extend · {credits} CR', { credits: expansion.credits !== null ? expansion.credits.toLocaleString() : '?' })}
-                                            </button>
-                                        ) : null}
-                                    </div>
-                                );
-                            })}
-                            {specialists.offers.map((offer) => {
-                                const key = `${offer.kind}:${offer.level}:${offer.priceId}`;
-                                const confirming = confirmSpecialist === key;
-                                return (
-                                    <div class="v2-expansion-card" key={`offer-${offer.specialistId}-${offer.kind}-${offer.level}`}>
-                                        <div class="v2-expansion-main">
-                                            <strong>{tr('Level {level}', { level: offer.level })}</strong>
-                                            <span class="v2-expansion-meta">{tr('+{slots} warehouse slots', { slots: offer.bonusSlots })}</span>
-                                        </div>
-                                        <span class="v2-tag v2-expansion-status">{expansionStatusLabel(offer.status, tr)}</span>
-                                        <button
-                                            type="button"
-                                            class={`v2-expansion-action${confirming ? ' is-confirming' : ''}`}
-                                            disabled={specialistBusy}
-                                            onClick={() => requestSpecialistPurchase({
-                                                specialistType: offer.specialistType,
-                                                kind: offer.kind,
-                                                level: offer.level,
-                                                priceId: offer.priceId,
-                                            })}
-                                        >
-                                            {confirming
-                                                ? tr('Confirm purchase · {credits} CR', { credits: offer.credits !== null ? offer.credits.toLocaleString() : '?' })
-                                                : tr('Purchase · {credits} CR', { credits: offer.credits !== null ? offer.credits.toLocaleString() : '?' })}
-                                        </button>
-                                    </div>
-                                );
-                            })}
-                        </>
-                    ) : null}
+                    <StashExpansionPanel
+                        specialists={specialists}
+                        specialistError={specialistError}
+                        busy={specialistBusy}
+                        now={now}
+                        autoRenew={autoRenew}
+                        helperMode={helperMode}
+                        onPurchase={onPurchaseSpecialist}
+                        onRefresh={onRefreshInventory}
+                    />
                 </div>
             </details>
 

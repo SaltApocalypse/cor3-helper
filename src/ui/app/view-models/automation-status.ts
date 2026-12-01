@@ -1,6 +1,5 @@
 import type { NetworkDiagnostics } from '../../../application/popup/portal.js';
 import type { DailyOpsState } from '../../../domains/daily-ops/model.js';
-import type { SpecialistState } from '../../../domains/specialists/model.js';
 
 /**
  * Pure automation status helpers for the side panel (H8 phase 7).
@@ -32,10 +31,8 @@ export function isAutomationDebugLive(flags: AutomationRunFlags): boolean {
 /** True when the overview has at least one countdown to display. */
 export function hasOverviewTimerData(input: {
     readonly daily: DailyOpsState | null;
-    readonly specialists: SpecialistState | null;
     readonly networkDiag: NetworkDiagnostics | null;
 }): boolean {
     return Boolean(input.daily?.nextTaskTime)
-        || Boolean(input.specialists?.expansions[0]?.expiresAt)
         || Boolean(input.networkDiag?.maintenance.length);
 }
