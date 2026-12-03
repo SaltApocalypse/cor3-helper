@@ -5,10 +5,10 @@
 - **Method:** static source review of popup, content scripts, MAIN-world hooks, background scheduler, bridge contracts, tests, build/release config, and architecture docs
 - **Status legend for v1 → v2:** `Implemented` = equivalent user capability exists; `Partial` = core exists but visible scope/behavior differs; `Missing` = no counterpart found; `Unknown` = cannot confirm without runtime QA
 - **Caveat:** this is not a runtime parity sign-off. The 2.0 release line is complete; local builds use `<version>-salta.<build>`. Historical sections retain their original development labels.
-- **Last verified:** 2026-12-01 against build `2.0.15-salta.345`
+- **Last verified:** 2026-12-03 against build `2.0.16-salta.346`
 - **Current verification:** `npm run typecheck`, `npm run lint`, `npm test` (135 files / 1138 tests) and `npm run build` all pass.
 
-## Current completion snapshot (build `2.0.15-salta.345`)
+## Current completion snapshot (build `2.0.16-salta.346`)
 
 | Metric | Value |
 |---|---|
@@ -607,7 +607,7 @@ Residual risk: these changes have unit coverage but still need a live-game smoke
 - `npm run typecheck` — pass
 - `npm run lint` — pass
 - `npm test` — 135 files / 1138 tests pass
-- `npm run build` — pass, `2.0.15-salta.345`
+- `npm run build` — pass, `2.0.16-salta.346`
 
 ---
 
@@ -1788,3 +1788,12 @@ Root causes and fixes recorded from real user logs (`B.log`, `C.log`, `A.log`) a
 - **ICE Wall timing:** the main-world solver now gives ICE Wall two minutes (three rounds) while keeping 60 seconds for config-hack and simple-decrypt. Server access detects the minigame kind, waits for the window to close, and stops the route instead of navigating away when it remains open.
 - **No abandoned rooms:** Auto Finish waits for an unsolved minigame window to close before returning. If it stays open, the job gets a 20-minute `lockExpiresAt`, the queue stops instead of opening the next file, and the deferred retry pass is skipped. `waitForAdvance` now trusts the round counter (not a `TargetPreview` re-render) so a missed click cannot be reported as a completed round.
 - **Verification:** typecheck, lint, build and Vitest (138 files / 1160 tests) pass at local build `2.0.15-salta.345`.
+
+---
+
+# Part 100 — Release 2.0.16-salta
+
+- **Version:** `package.json` `2.0.16`; release artifact `2.0.16-salta`; local build identity `2.0.16-salta.346`.
+- **Includes:** Warehouse Expansion auto-renew and tier rules (Part 98); Auto Expedition decision latency and ICE Wall interruption fixes (Part 99).
+- **Release:** draft with empty notes; the tag is created when the release is published.
+- **Verification:** typecheck, lint, build and Vitest (138 files / 1160 tests) pass at build `2.0.16-salta.346`.
