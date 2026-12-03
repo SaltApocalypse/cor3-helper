@@ -5,10 +5,10 @@
 - **Method:** static source review of popup, content scripts, MAIN-world hooks, background scheduler, bridge contracts, tests, build/release config, and architecture docs
 - **Status legend for v1 → v2:** `Implemented` = equivalent user capability exists; `Partial` = core exists but visible scope/behavior differs; `Missing` = no counterpart found; `Unknown` = cannot confirm without runtime QA
 - **Caveat:** this is not a runtime parity sign-off. The 2.0 release line is complete; local builds use `<version>-salta.<build>`. Historical sections retain their original development labels.
-- **Last verified:** 2026-12-03 against build `2.0.16-salta.346`
+- **Last verified:** 2026-12-04 against build `2.0.17-salta.347`
 - **Current verification:** `npm run typecheck`, `npm run lint`, `npm test` (139 files / 1170 tests) and `npm run build` all pass.
 
-## Current completion snapshot (build `2.0.16-salta.346`)
+## Current completion snapshot (build `2.0.17-salta.347`)
 
 | Metric | Value |
 |---|---|
@@ -607,7 +607,7 @@ Residual risk: these changes have unit coverage but still need a live-game smoke
 - `npm run typecheck` — pass
 - `npm run lint` — pass
 - `npm test` — 139 files / 1170 tests pass
-- `npm run build` — pass, `2.0.16-salta.346`
+- `npm run build` — pass, `2.0.17-salta.347`
 
 ---
 
@@ -1809,3 +1809,12 @@ Root causes and fixes recorded from real user logs (`B.log`, `C.log`, `A.log`) a
 - **Diagnostics:** `expeditions.view` now includes `activeStatuses` and an active-entry detail line with status/outcome/endsAt/completedAt/containerOpenedAt.
 - **Minigame priority:** a market-task solver now preempts the background auto-solver tick (`auto` session aborted, then the task starts) instead of waiting 20 seconds and failing with `another minigame run is already active`.
 - **Verification:** typecheck, lint, build and Vitest (139 files / 1170 tests) pass at local build `2.0.16-salta.346`.
+
+---
+
+# Part 102 — Release 2.0.17-salta
+
+- **Version:** `package.json` `2.0.17`; release artifact `2.0.17-salta`; local build identity `2.0.17-salta.347`.
+- **Includes:** claim-after-decrypt routing/retry, expedition live/terminal status classification, archived promotion guard and minigame solver priority (Part 101).
+- **Release:** draft with empty notes; the tag is created when the release is published.
+- **Verification:** typecheck, lint, build and Vitest (139 files / 1170 tests) pass at build `2.0.17-salta.347`.
