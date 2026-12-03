@@ -17,8 +17,21 @@ export interface MinigameResult {
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-interface MinigameSession { abort: boolean; }
+export type MinigameSessionSource = 'auto' | 'bridge';
+
+interface MinigameSession {
+    abort: boolean;
+    readonly source: MinigameSessionSource;
+}
 let activeSession: MinigameSession | null = null;
+
+/** Market-task solves preempt the background auto-solver tick. */
+export function shouldPreemptMinigameSession(
+    next: MinigameSessionSource,
+    active: MinigameSessionSource,
+): boolean {
+    return next === 'bridge' && active === 'auto';
+}
 let lastStuckReportAt = 0;
 
 function reportMinigameStuck(kind: string, reason: string): void {
@@ -332,16 +345,25 @@ export async function waitForMinigameClose(timeoutMs = 30_000): Promise<boolean>
 export async function solveMinigame(
     timeoutMs = 180_000,
     allowed: ReadonlySet<MinigameKind> = new Set(['simple-decrypt', 'config-hack', 'ice-wall']),
+    source: MinigameSessionSource = 'bridge',
 ): Promise<MinigameResult> {
+    if (activeSession && shouldPreemptMinigameSession(source, activeSession.source)) {
+        // The background auto-solver tick can keep re-attaching every second,
+        // so a market task waiting for it to finish starves until its own
+        // timeout. Cancel the auto session and let the task solve take over.
+        activeSession.abort = true;
+        const until = Date.now() + 5_000;
+        while (activeSession && Date.now() < until) await sleep(50);
+    }
     if (activeSession) {
-        // A background auto-solver tick may already own the minigame. Give it a
-        // bounded chance to finish instead of failing the job instantly with a
-        // misleading "another minigame run is already active" timeout.
+        // Another market task may still own the minigame. Give it a bounded
+        // chance to finish instead of failing instantly with a misleading
+        // "another minigame run is already active" timeout.
         const waitUntil = Date.now() + Math.min(timeoutMs, 20_000);
         while (activeSession && Date.now() < waitUntil) await sleep(100);
     }
     if (activeSession) return { kind: 'none', solved: false, message: 'another minigame run is already active' };
-    const session: MinigameSession = { abort: false };
+    const session: MinigameSession = { abort: false, source };
     activeSession = session;
     try {
         const started = Date.now();

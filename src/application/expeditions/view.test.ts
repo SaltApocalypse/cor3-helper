@@ -44,6 +44,17 @@ describe('partitionExpeditions', () => {
         expect(result.history).toEqual([]);
     });
 
+    it('never shows finished or unknown rows as the active expedition', () => {
+        const result = partitionExpeditions(overview([
+            expedition('failed', 'FAILURE'),
+            expedition('dead', 'DEATH'),
+            expedition('unknown', 'UNKNOWN'),
+            expedition('live', 'IN_PROGRESS'),
+        ], []));
+        expect(result.active.map((entry) => entry.id)).toEqual(['live']);
+        expect(result.history.map((entry) => entry.id).sort()).toEqual(['dead', 'failed', 'unknown']);
+    });
+
     it('sorts history by completion time descending', () => {
         const result = partitionExpeditions(overview([], [
             expedition('old', 'COMPLETED', { completedAt: '2026-11-20T10:00:00.000Z' }),

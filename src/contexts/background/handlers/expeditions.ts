@@ -43,7 +43,20 @@ export function registerExpeditionHandlers(server: CoreRuntime['server'], deps: 
                 decisions: overview.decisions.length,
                 mercenaries: overview.mercenaries.length,
                 locations: overview.locations.length,
+                activeStatuses: overview.active.map((entry) => entry.status),
             });
+            if (overview.active.length > 0) {
+                core.logger.debug('expedition', 'Active expedition detail', {
+                    entries: overview.active.map((entry) => ({
+                        id: entry.id,
+                        status: entry.status,
+                        outcome: entry.outcome,
+                        endsAt: entry.endsAt,
+                        completedAt: entry.completedAt,
+                        containerOpenedAt: entry.containerOpenedAt,
+                    })),
+                });
+            }
             await core.stores.featureAvailability.set({ mercenaryExpedition: hasAnyData });
             await automation.expedition.clearMysteryEggIfExpeditionStarted(overview.active);
             if (overview.decisions.length > 0) {

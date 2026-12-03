@@ -656,6 +656,9 @@ export class JobExecutionService implements JobExecutionPort {
                 message: `Timed out waiting for desktop:decrypt.file; ${solverMessage}`,
                 retryable: true,
                 stage: 'minigame',
+                // The market refresh failed transiently. Retry after the route
+                // back to the market instead of waiting the default 10 minutes.
+                ...(result.ok && result.value.solved ? { retryAt: Date.now() + 60_000 } : {}),
             });
         }
         if (!result.ok) {
@@ -715,10 +718,28 @@ export class JobExecutionService implements JobExecutionPort {
         while (Date.now() < deadline) {
             const remaining = deadline - Date.now();
             if (remaining <= 0) break;
-            const refreshed = await this.refreshWithDeadline(current, remaining);
+            // The decrypt job may still be at its target server. get.jobs is a
+            // market-room request, so a refresh from there returns
+            // market-not-reachable. Route back before asking for the row.
+            if (!(await this.routeForCompletion(current))) {
+                const wait = Math.min(1_500, deadline - Date.now());
+                if (wait > 0) await this.sleep(wait);
+                continue;
+            }
+            const refreshed = await this.refreshWithDeadline(current, Math.max(1, deadline - Date.now()));
             if (refreshed === null) break;
-            if (!refreshed.ok) break;
-            if (refreshed.value.status !== 'fresh') break;
+            if (!refreshed.ok) {
+                // A transient market/socket failure must not consume the whole
+                // handoff window. Keep polling until the deadline.
+                const wait = Math.min(1_500, deadline - Date.now());
+                if (wait > 0) await this.sleep(wait);
+                continue;
+            }
+            if (refreshed.value.status !== 'fresh') {
+                const wait = Math.min(SOLVER_HANDOFF_INTERVAL_MS, deadline - Date.now());
+                if (wait > 0) await this.sleep(wait);
+                continue;
+            }
             const next = refreshed.value.job;
             const refreshedReset = comparableReset(refreshed.value.resetAt);
             // Both identities must be known and identical. Do not adopt the
@@ -731,6 +752,13 @@ export class JobExecutionService implements JobExecutionPort {
             if (wait > 0) await this.sleep(wait);
         }
         return null;
+    }
+
+    /** Route before any post-decrypt market refresh or completion attempt. */
+    private async routeForCompletion(job: JobOffer): Promise<boolean> {
+        if (!this.beforeComplete) return true;
+        const routed = await this.beforeComplete(job);
+        return routed.ok;
     }
 
     private async refreshWithDeadline(job: JobOffer, remainingMs: number): Promise<JobRefreshResult | null> {
@@ -786,6 +814,7 @@ export class JobExecutionService implements JobExecutionPort {
      */
     private async refreshForCompletion(job: JobOffer): Promise<JobOffer> {
         if (!this.afterTake) return job;
+        await this.routeForCompletion(job);
         const refreshed = await this.afterTake(job);
         return refreshed.ok && refreshed.value.status === 'fresh' ? refreshed.value.job : job;
     }

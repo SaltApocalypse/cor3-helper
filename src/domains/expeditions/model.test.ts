@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isExpeditionFailedOrExpired, isExpeditionReady, occupiesExpeditionSlot, type ActiveExpedition } from './model.js';
+import { isExpeditionFailedOrExpired, isExpeditionLive, isExpeditionReady, occupiesExpeditionSlot, type ActiveExpedition } from './model.js';
 
 function expedition(overrides: Partial<ActiveExpedition> = {}): ActiveExpedition {
     return {
@@ -40,5 +40,22 @@ describe('expedition slot occupancy', () => {
         expect(occupiesExpeditionSlot(expedition({ status: 'EXPIRED' }))).toBe(false);
         expect(isExpeditionFailedOrExpired(expedition({ status: 'FAILED' }))).toBe(true);
         expect(isExpeditionFailedOrExpired(expedition({ status: 'COMPLETED' }))).toBe(false);
+    });
+
+    it('treats FAILURE, DEATH, IDLE and UNKNOWN as finished, not live', () => {
+        for (const status of ['FAILURE', 'DEATH', 'LOST', 'ABANDONED', 'IDLE', 'UNKNOWN']) {
+            const entry = expedition({ status });
+            expect(isExpeditionFailedOrExpired(entry)).toBe(true);
+            expect(isExpeditionLive(entry)).toBe(false);
+            expect(occupiesExpeditionSlot(entry)).toBe(false);
+        }
+    });
+
+    it('recognises explicit live statuses only', () => {
+        expect(isExpeditionLive(expedition({ status: 'RUNNING' }))).toBe(true);
+        expect(isExpeditionLive(expedition({ status: 'RUNNING_EVENT' }))).toBe(true);
+        expect(isExpeditionLive(expedition({ status: 'IN_PROGRESS' }))).toBe(true);
+        expect(isExpeditionLive(expedition({ status: 'DECISION_PENDING' }))).toBe(true);
+        expect(isExpeditionLive(expedition({ status: 'COMPLETED' }))).toBe(false);
     });
 });

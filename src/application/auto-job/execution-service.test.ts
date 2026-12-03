@@ -564,6 +564,83 @@ describe('JobExecutionService', () => {
         expect(solverCalls).toBe(1);
     });
 
+    it('routes back to the market and retries a transient refresh before completing', async () => {
+        const fake = actions();
+        fake.port.decryptFile = async () => {
+            fake.calls.push('decrypt-file');
+            return { ok: false as const, error: { code: 'GAME_TIMEOUT', message: 'Timed out waiting for desktop:decrypt.file (action)' } };
+        };
+        const routed: string[] = [];
+        let refreshes = 0;
+        const service = new JobExecutionService(
+            fake.port,
+            async (current) => { routed.push(current.id); return { ok: true as const, value: undefined }; },
+            undefined,
+            {
+                solve: async () => ({ ok: true as const, value: { kind: 'ice-wall' as const, solved: true } }),
+                cancel: async () => ({ ok: true as const, value: undefined }),
+            },
+            undefined,
+            undefined,
+            async (current) => {
+                refreshes += 1;
+                if (refreshes === 1) {
+                    return { ok: false as const, error: { code: 'GAME_MARKET_FAILED', message: 'market-not-reachable' } };
+                }
+                return { ok: true as const, value: { status: 'fresh' as const, resetAt: '2026-11-20T11:00:00.000Z', job: { ...current, alreadyTaken: true, canComplete: true } } };
+            },
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            async () => undefined,
+            handoffRecorder(),
+            1_000,
+        );
+
+        const result = await service.executeDetailed(job('File Decryption'));
+
+        expect(result.ok).toBe(true);
+        expect(routed.length).toBeGreaterThanOrEqual(2);
+        expect(refreshes).toBeGreaterThanOrEqual(2);
+        expect(fake.calls).toEqual(['take', 'decrypt-file', 'complete']);
+    });
+
+    it('returns a one-minute retry when a solved decrypt cannot be confirmed in the handoff window', async () => {
+        const fake = actions();
+        fake.port.decryptFile = async () => {
+            fake.calls.push('decrypt-file');
+            return { ok: false as const, error: { code: 'GAME_TIMEOUT', message: 'Timed out waiting for desktop:decrypt.file (action)' } };
+        };
+        const service = new JobExecutionService(
+            fake.port,
+            async () => ({ ok: true as const, value: undefined }),
+            undefined,
+            {
+                solve: async () => ({ ok: true as const, value: { kind: 'ice-wall' as const, solved: true } }),
+                cancel: async () => ({ ok: true as const, value: undefined }),
+            },
+            undefined,
+            undefined,
+            async () => ({ ok: false as const, error: { code: 'GAME_MARKET_FAILED', message: 'market-not-reachable' } }),
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            async () => undefined,
+            handoffRecorder(),
+            20,
+        );
+
+        const result = await service.executeDetailed(job('File Decryption'));
+
+        expect(result.ok).toBe(false);
+        if (!result.ok) {
+            expect(result.error.code).toBe('ACTION_FAILED');
+            expect(result.error.retryAt).toBeGreaterThan(Date.now());
+        }
+    });
+
     it('waits for the background solver result through a claimable job row', async () => {
         const fake = actions();
         fake.port.decryptFile = async () => {

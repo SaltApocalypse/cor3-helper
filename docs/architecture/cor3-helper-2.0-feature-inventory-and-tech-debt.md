@@ -6,7 +6,7 @@
 - **Status legend for v1 → v2:** `Implemented` = equivalent user capability exists; `Partial` = core exists but visible scope/behavior differs; `Missing` = no counterpart found; `Unknown` = cannot confirm without runtime QA
 - **Caveat:** this is not a runtime parity sign-off. The 2.0 release line is complete; local builds use `<version>-salta.<build>`. Historical sections retain their original development labels.
 - **Last verified:** 2026-12-03 against build `2.0.16-salta.346`
-- **Current verification:** `npm run typecheck`, `npm run lint`, `npm test` (135 files / 1138 tests) and `npm run build` all pass.
+- **Current verification:** `npm run typecheck`, `npm run lint`, `npm test` (139 files / 1170 tests) and `npm run build` all pass.
 
 ## Current completion snapshot (build `2.0.16-salta.346`)
 
@@ -606,7 +606,7 @@ Residual risk: these changes have unit coverage but still need a live-game smoke
 
 - `npm run typecheck` — pass
 - `npm run lint` — pass
-- `npm test` — 135 files / 1138 tests pass
+- `npm test` — 139 files / 1170 tests pass
 - `npm run build` — pass, `2.0.16-salta.346`
 
 ---
@@ -1797,3 +1797,15 @@ Root causes and fixes recorded from real user logs (`B.log`, `C.log`, `A.log`) a
 - **Includes:** Warehouse Expansion auto-renew and tier rules (Part 98); Auto Expedition decision latency and ICE Wall interruption fixes (Part 99).
 - **Release:** draft with empty notes; the tag is created when the release is published.
 - **Verification:** typecheck, lint, build and Vitest (138 files / 1160 tests) pass at build `2.0.16-salta.346`.
+
+
+---
+
+# Part 101 — Post-release claim and expedition state fixes (2.0.16-salta.346)
+
+- **Claim after a slow decrypt:** `waitForClaimableJob` now routes back to the job's market before every `get.jobs` refresh. A transient `market-not-reachable`, timeout or socket error no longer aborts the 30-second handoff window on the first attempt; it keeps polling until the deadline. `Complete` transient retries and `refreshForCompletion` also route first. A solved minigame that still cannot be confirmed returns `retryAt` after 60 seconds instead of inheriting the 10-minute transient backoff.
+- **Expedition state classification:** `isExpeditionLive` is the explicit live-status check (`RUNNING*`, `IN_PROGRESS`, `DECISION_PENDING`). `FAILURE`, `DEATH`, `LOST`, `ABANDONED`, `IDLE` and `UNKNOWN` are treated as finished, not active. Archived rows are promoted only when they are explicitly live, have no `completedAt`, and have no past `endsAt`.
+- **UI and automation use the same rules:** `partitionExpeditions` never shows terminal/unknown rows as the active expedition, and the auto-expedition cycle no longer re-adds every non-ready archived row. This removes the phantom "当前远征" state that blocked new launches.
+- **Diagnostics:** `expeditions.view` now includes `activeStatuses` and an active-entry detail line with status/outcome/endsAt/completedAt/containerOpenedAt.
+- **Minigame priority:** a market-task solver now preempts the background auto-solver tick (`auto` session aborted, then the task starts) instead of waiting 20 seconds and failing with `another minigame run is already active`.
+- **Verification:** typecheck, lint, build and Vitest (139 files / 1170 tests) pass at local build `2.0.16-salta.346`.

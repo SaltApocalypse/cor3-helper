@@ -37,7 +37,7 @@ async function autoSolverTick(): Promise<void> {
     if (kind === null || !allowed.has(kind)) return;
     autoSolverRunning = true;
     try {
-        await solveMinigame(15_000, allowed);
+        await solveMinigame(15_000, allowed, 'auto');
     } catch (error) {
         logger.warn('minigame', 'Auto solver tick failed', { message: error instanceof Error ? error.message : String(error) });
     } finally {

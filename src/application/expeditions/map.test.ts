@@ -46,6 +46,29 @@ describe('expedition mapping', () => {
         expect(overview.archived).toHaveLength(0);
     });
 
+    it('does not promote unknown or terminal archived rows to active', () => {
+        for (const status of ['UNKNOWN', 'IDLE', 'FAILURE', 'DEATH', 'EXPIRED']) {
+            const overview = mapExpeditionOverview({}, { expeditions: [{ ...expedition, status }] }, {}, {});
+            expect(overview.active).toHaveLength(0);
+            expect(overview.archived).toHaveLength(1);
+        }
+    });
+
+    it('does not promote an archived in-progress row whose ETA has passed', () => {
+        const overview = mapExpeditionOverview({}, {
+            expeditions: [{ ...expedition, status: 'IN_PROGRESS', endsAt: '2026-01-01T00:00:00.000Z' }],
+        }, {}, {});
+        expect(overview.active).toHaveLength(0);
+        expect(overview.archived).toHaveLength(1);
+    });
+
+    it('promotes an archived in-progress row with a future ETA', () => {
+        const overview = mapExpeditionOverview({}, {
+            expeditions: [{ ...expedition, status: 'IN_PROGRESS', endsAt: new Date(Date.now() + 60 * 60_000).toISOString() }],
+        }, {}, {});
+        expect(overview.active).toHaveLength(1);
+    });
+
     it('keeps the active expedition when a message entry is malformed', () => {
         const overview = mapExpeditionOverview({ expeditions: [{ ...expedition, messages: [{ weird: true }] }] }, {}, {}, {});
         expect(overview.active).toHaveLength(1);
