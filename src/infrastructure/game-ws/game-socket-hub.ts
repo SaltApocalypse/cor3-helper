@@ -1151,9 +1151,30 @@ export class GameSocketHub {
         this.notifyHost('info', 'Server maintenance started', { serverId, reason });
     }
 
+    private readonly notifiedExpeditionDecisions = new Map<string, number>();
+
     private notifyExpeditionDecisions(decisions: readonly unknown[]): void {
+        const now = Date.now();
+        for (const [key, at] of this.notifiedExpeditionDecisions) {
+            if (now - at > 60_000) this.notifiedExpeditionDecisions.delete(key);
+        }
+        const fresh = decisions.filter((decision) => {
+            if (!decision || typeof decision !== 'object') return false;
+            const entry = decision as { id?: unknown; messageId?: unknown; expeditionId?: unknown };
+            const id = typeof entry.id === 'string'
+                ? entry.id
+                : typeof entry.messageId === 'string' ? entry.messageId : '';
+            const expeditionId = typeof entry.expeditionId === 'string' ? entry.expeditionId : '';
+            const key = `${expeditionId}:${id}`;
+            if (key === ':') return false;
+            const previous = this.notifiedExpeditionDecisions.get(key);
+            if (previous !== undefined && now - previous < 30_000) return false;
+            this.notifiedExpeditionDecisions.set(key, now);
+            return true;
+        });
+        if (fresh.length === 0) return;
         try {
-            window.postMessage({ version: 2, type: 'V2_EXPEDITION_DECISIONS', decisions }, '*');
+            window.postMessage({ version: 2, type: 'V2_EXPEDITION_DECISIONS', decisions: fresh }, '*');
         } catch {
             // The page may be tearing down.
         }
@@ -1651,7 +1672,10 @@ export class GameSocketHub {
             && payload.data !== undefined) {
             this.rememberExpeditionData(payload.data);
         }
-        if (eventName === 'expeditions' && payload.data !== undefined && (action === undefined || action === 'update')) {
+        if (eventName === 'expeditions' && payload.data !== undefined) {
+            // Decisions can arrive in a push or in a get.active snapshot.
+            // Notifying for both (with dedupe) means a missed push no longer
+            // waits for the next Auto Expedition interval.
             const decisions = collectDecisionObjects(payload.data);
             if (decisions.length > 0) this.notifyExpeditionDecisions(decisions);
         }

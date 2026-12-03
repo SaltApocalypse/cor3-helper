@@ -40,6 +40,8 @@ export const tabCommandSchemas = {
     V2_MINIGAME_LOCK: empty,
     V2_SOLVE_MINIGAME: z.object({ timeoutMs: z.number().int().positive().optional() }).strict(),
     V2_CANCEL_MINIGAME: empty,
+    V2_MINIGAME_STATE: empty,
+    V2_WAIT_MINIGAME_CLOSE: z.object({ timeoutMs: z.number().int().positive().max(180_000).optional() }).strict(),
     V2_SET_AUTO_SOLVERS: z.object({
         decrypt: z.boolean(),
         iceWall: z.boolean(),

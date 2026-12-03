@@ -105,6 +105,61 @@ describe('ChromeTabServerAccessAdapter', () => {
         expect(loadout.ensure).toHaveBeenCalledTimes(1);
     });
 
+    it('gives ICE Wall two minutes and stops if the room stays open', async () => {
+        const solve = vi.fn(async () => ok({ kind: 'ice-wall', solved: false, message: 'ICE Wall incomplete (1/3 rounds)' }));
+        const waitForClose = vi.fn(async () => ok(false));
+        const adapter = new ChromeTabServerAccessAdapter({
+            findCor3Tab: async () => 1,
+            send: async (_tab, message) => {
+                const type = (message as { type: string }).type;
+                if (type === 'V2_LOGIN_STATUS') return ok({ activeAccesses: [] });
+                if (type === 'V2_HACK_START') return ok({ autoHacked: false });
+                return ok(undefined);
+            },
+        }, async () => undefined, undefined, {
+            solve,
+            state: async () => ok({ kind: 'ice-wall', open: true }),
+            waitForClose,
+        });
+
+        const result = await adapter.ensureAccess(serverId, { serverTypeName: 'URM7-M' });
+
+        expect(solve).toHaveBeenCalledWith(120_000);
+        expect(waitForClose).toHaveBeenCalledTimes(1);
+        expect(result.ok).toBe(false);
+        if (!result.ok) {
+            expect(result.error.code).toBe('MINIGAME_LOCKED');
+            expect(result.error.stage).toBe('minigame');
+            expect(result.error.lockExpiresAt).toBeGreaterThan(Date.now());
+        }
+    });
+
+    it('uses the shorter budget for a non-ICE minigame and continues after it closes', async () => {
+        const solve = vi.fn(async () => ok({ kind: 'config-hack', solved: true }));
+        let hacked = false;
+        const adapter = new ChromeTabServerAccessAdapter({
+            findCor3Tab: async () => 1,
+            send: async (_tab, message) => {
+                const type = (message as { type: string }).type;
+                if (type === 'V2_LOGIN_STATUS') return hacked ? accessResponse() : ok({ activeAccesses: [] });
+                if (type === 'V2_HACK_START') {
+                    hacked = true;
+                    return ok({ autoHacked: false });
+                }
+                return ok(undefined);
+            },
+        }, async () => undefined, undefined, {
+            solve,
+            state: async () => ok({ kind: 'config-hack', open: true }),
+            waitForClose: async () => ok(true),
+        });
+
+        const result = await adapter.ensureAccess(serverId, { serverTypeName: 'URM7-M' });
+
+        expect(solve).toHaveBeenCalledWith(60_000);
+        expect(result.ok).toBe(true);
+    });
+
     it('inspects access and defence rate without hacking', async () => {
         const adapter = new ChromeTabServerAccessAdapter({
             findCor3Tab: async () => 1,

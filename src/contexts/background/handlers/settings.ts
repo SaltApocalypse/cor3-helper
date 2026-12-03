@@ -105,6 +105,7 @@ async function applySettingsPatch(deps: SettingsHandlerDeps, patch: SettingsPatc
     if (patch.helperMode === false) {
         // Restored settings need their alarms back. Auto Jobs is scheduled by
         // scheduleNextAutoJobsRefresh above.
+        await automation.expedition.releaseLeakedLease();
         if (next.autoDroneEnabled) automation.scheduler.create(AUTO_DRONE_ALARM, { periodInMinutes: next.autoDroneIntervalMinutes });
         if (next.autoExpeditionEnabled) automation.scheduler.create(AUTO_EXPEDITION_ALARM, { periodInMinutes: next.autoExpeditionIntervalMinutes });
         if (next.mailAutoClaimEnabled) automation.scheduler.create(AUTO_MAIL_ALARM, { periodInMinutes: 45 });

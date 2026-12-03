@@ -1777,3 +1777,14 @@ Root causes and fixes recorded from real user logs (`B.log`, `C.log`, `A.log`) a
 - **Overview:** when an active/grace expansion (or a renewal notice) exists, the Overview shows a dedicated panel with level, capacity, remaining time, grace window, status, auto-renew switch, next check and manual renew. During grace the panel is highlighted and labelled `立即续费`.
 - **Settings:** `autoStashRenewEnabled` defaults to false and participates in Helper Mode snapshots, imports and `hasEnabledAutomation`.
 - **Verification:** typecheck, lint, build and Vitest (137 files / 1151 tests) pass at local build `2.0.15-salta.345`.
+
+
+---
+
+# Part 99 — Expedition decision latency and ICE Wall interruption (unreleased)
+
+- **Expedition lease recovery:** Auto Expedition now releases the lease left by a previous service worker during startup and when re-enabling. If a cycle still finds the lease busy, it schedules a one-minute retry instead of silently waiting for the next 30-minute interval.
+- **Decision trigger:** a pending decision no longer waits for the interval alarm. `expeditions.view` (the existing side-panel poll) and socket payloads carrying decisions both call `AutoExpeditionCoordinator.onDecisionsSeen`, which forces one immediate cycle (deduplicated per decision) and honours the stored 30-second manual-response window. The socket hub forwards decisions from any expedition payload, including `get.active` snapshots.
+- **ICE Wall timing:** the main-world solver now gives ICE Wall two minutes (three rounds) while keeping 60 seconds for config-hack and simple-decrypt. Server access detects the minigame kind, waits for the window to close, and stops the route instead of navigating away when it remains open.
+- **No abandoned rooms:** Auto Finish waits for an unsolved minigame window to close before returning. If it stays open, the job gets a 20-minute `lockExpiresAt`, the queue stops instead of opening the next file, and the deferred retry pass is skipped. `waitForAdvance` now trusts the round counter (not a `TargetPreview` re-render) so a missed click cannot be reported as a completed round.
+- **Verification:** typecheck, lint, build and Vitest (138 files / 1160 tests) pass at local build `2.0.15-salta.345`.

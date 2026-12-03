@@ -7,7 +7,16 @@ export interface MinigameOutcome {
     readonly message?: string;
 }
 
+export interface MinigameState {
+    readonly kind: 'simple-decrypt' | 'config-hack' | 'ice-wall' | null;
+    readonly open: boolean;
+}
+
 export interface MinigamePort {
     solve(timeoutMs?: number): Promise<Result<MinigameOutcome, GameError>>;
     cancel(): Promise<Result<void, GameError>>;
+    /** Optional so older test doubles keep working. */
+    state?(): Promise<Result<MinigameState, GameError>>;
+    /** Resolves true once the game closes the minigame window. */
+    waitForClose?(timeoutMs?: number): Promise<Result<boolean, GameError>>;
 }

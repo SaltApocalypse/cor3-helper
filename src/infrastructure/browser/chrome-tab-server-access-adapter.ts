@@ -23,6 +23,8 @@ interface AccessData {
 
 interface MinigamePort {
     solve(timeoutMs?: number): Promise<Result<unknown, GameError>>;
+    state?(): Promise<Result<{ readonly kind: string | null; readonly open: boolean }, GameError>>;
+    waitForClose?(timeoutMs?: number): Promise<Result<boolean, GameError>>;
 }
 
 export interface ServerAccessProbe {
@@ -79,7 +81,24 @@ export class ChromeTabServerAccessAdapter implements ServerAccessPort {
                     return hack;
                 }
                 if (!hack.value.autoHacked) {
-                    await this.minigames?.solve(30000);
+                    // ICE Wall needs up to two minutes for three rounds. Giving
+                    // it 30 seconds and then routing to the next server leaves
+                    // the minigame open, which the game answers with a 20-minute
+                    // lock. Detect the kind first and always wait for the window
+                    // to close before moving on.
+                    const snapshot = await this.minigames?.state?.();
+                    const kind = snapshot?.ok ? snapshot.value.kind : null;
+                    const solveTimeout = kind === null || kind === 'ice-wall' ? 120_000 : 60_000;
+                    await this.minigames?.solve(solveTimeout);
+                    if (!(await this.waitForMinigameClose())) {
+                        return err({
+                            code: 'MINIGAME_LOCKED',
+                            message: 'The server hack minigame did not close; stopping before the next route',
+                            retryable: true,
+                            stage: 'minigame',
+                            lockExpiresAt: Date.now() + 20 * 60_000,
+                        });
+                    }
                 }
                 for (let attempt = 0; attempt < 5 && !access; attempt++) {
                     await this.sleep(attempt === 0 ? 1000 : 1500);
@@ -101,6 +120,14 @@ export class ChromeTabServerAccessAdapter implements ServerAccessPort {
         } catch (error) {
             return err({ code: 'ACCESS_COMMAND_FAILED', message: error instanceof Error ? error.message : String(error) });
         }
+    }
+
+    private async waitForMinigameClose(): Promise<boolean> {
+        if (!this.minigames?.waitForClose) return true;
+        const closed = await this.minigames.waitForClose(30_000).catch(() => null);
+        if (closed?.ok) return closed.value;
+        const snapshot = await this.minigames.state?.().catch(() => null);
+        return snapshot?.ok ? !snapshot.value.open : true;
     }
 
     private async recoverAccess(tabId: number, serverId: ServerId): Promise<boolean> {

@@ -207,11 +207,19 @@ async function waitForUniqueCandidate(
     return findIcePossiblePositions(finalMap.values(), pattern, invalid).length <= 5 ? finalMap : null;
 }
 
-async function waitForAdvance(previousSignature: string): Promise<boolean> {
+async function waitForAdvance(previousSignature: string, previousCompleted: number | null): Promise<boolean> {
     const started = Date.now();
-    while (Date.now() - started < 1500) {
+    // The counter can lag a correct click slightly; allow three seconds before
+    // treating the position as a false positive.
+    const waitMs = previousCompleted !== null ? 3000 : 1500;
+    while (Date.now() - started < waitMs) {
         if (!iceWallApp()) return true;
-        if (roundSignature() !== previousSignature) return true;
+        const counts = roundCounts();
+        // The counter is authoritative. TargetPreview can re-render while a
+        // missed click is still on the same round, so the innerHTML signature
+        // alone can report a false advance and strand the wall.
+        if (counts && previousCompleted !== null && counts.completed > previousCompleted) return true;
+        if (!counts && roundSignature() !== previousSignature) return true;
         await sleep(100);
     }
     return false;
@@ -243,8 +251,9 @@ async function runRound(pattern: IceTargetPattern, isAborted: () => boolean, dea
         if (!best) return false;
         const anchor = cellMap.get(`${best.col},${best.row},up`);
         const previous = roundSignature();
+        const previousCompleted = roundCounts()?.completed ?? null;
         if (anchor) clickAnchor(anchor);
-        if (await waitForAdvance(previous)) return true;
+        if (await waitForAdvance(previous, previousCompleted)) return true;
         invalid.add(`${best.col},${best.row}`);
         current = extractIceTargetPattern() ?? current;
         await sleep(200);
@@ -254,8 +263,9 @@ async function runRound(pattern: IceTargetPattern, isAborted: () => boolean, dea
 
 export async function solveIceWall(isAborted: () => boolean, deadline = Number.POSITIVE_INFINITY): Promise<MinigameResult> {
     if (!iceWallApp()) return { kind: 'ice-wall', solved: false, message: 'ICE Wall app not found' };
-    let roundsCompleted = 0;
-    let total = roundCounts()?.total ?? null;
+    const initialCounts = roundCounts();
+    let roundsCompleted = initialCounts?.completed ?? 0;
+    let total = initialCounts?.total ?? null;
     let stuckSince: number | null = null;
     let loadingSince: number | null = null;
     while (!isAborted() && iceWallApp() && roundsCompleted < 20 && Date.now() < deadline) {
@@ -280,7 +290,12 @@ export async function solveIceWall(isAborted: () => boolean, deadline = Number.P
         }
         const counts = roundCounts();
         if (counts && Number.isFinite(counts.total)) total = counts.total;
-        if (total !== null && roundsCompleted >= total) break;
+        // The counter is authoritative, including a room that was already
+        // partially completed when this solver attached.
+        if (counts && Number.isFinite(counts.total) && counts.completed >= counts.total) {
+            roundsCompleted = counts.completed;
+            break;
+        }
         const pattern = extractIceTargetPattern();
         if (!pattern) {
             await sleep(100);

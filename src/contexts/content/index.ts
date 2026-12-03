@@ -408,6 +408,18 @@ chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) =
         void game.request('game.cancelMinigame', {}, z.unknown(), 10000).then((result) => sendResponse(result));
         return true;
     }
+    if (type === 'V2_MINIGAME_STATE') {
+        void game.request('game.minigameState', {}, z.unknown(), 10000).then((result) => sendResponse(result));
+        return true;
+    }
+    if (type === 'V2_WAIT_MINIGAME_CLOSE') {
+        const timeoutMs = (message as { timeoutMs?: unknown }).timeoutMs;
+        const waitMs = typeof timeoutMs === 'number' ? timeoutMs : 30_000;
+        void game.request('game.waitMinigameClose', { timeoutMs: waitMs }, z.unknown(), waitMs + 5000).then((result) => {
+            sendResponse(result);
+        });
+        return true;
+    }
     if (type === 'V2_VALUABLE_ACTION') {
         const kind = (message as { kind?: unknown }).kind;
         const payload = (message as { payload?: unknown }).payload;

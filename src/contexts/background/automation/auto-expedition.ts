@@ -28,6 +28,7 @@ export class AutoExpeditionCoordinator {
         lastDecision: null,
     };
     private readonly cycle: ExpeditionCycle;
+    private lastDecisionNudge: { readonly key: string; readonly at: number } | null = null;
 
     constructor(private readonly deps: AutoExpeditionDeps) {
         this.cycle = new ExpeditionCycle(deps, this.state);
@@ -35,6 +36,55 @@ export class AutoExpeditionCoordinator {
 
     isRunning(): boolean {
         return this.state.running;
+    }
+
+    /**
+     * The background worker that owned the lease is gone after a browser or
+     * extension restart. Without this, the first cycle after an update waits
+     * out the full ten-minute lease and can miss a short-lived decision.
+     */
+    async releaseLeakedLease(): Promise<void> {
+        const stored = await this.deps.state.get('auto-expedition');
+        const owner = stored.leaseOwner;
+        if (typeof owner !== 'string' || owner.length === 0) return;
+        await this.deps.state.releaseLease('auto-expedition', owner);
+        this.deps.logger.info('auto-expedition', 'Released a stale expedition lease from a previous worker');
+    }
+
+    /**
+     * A decision is time-sensitive and can be visible for only a few minutes.
+     * The UI poll and the socket event both call this so the interval alarm is
+     * not the only way to notice it.
+     */
+    async onDecisionsSeen(decisions: readonly unknown[]): Promise<void> {
+        if (decisions.length === 0) return;
+        const current = await this.deps.settings.get();
+        if (!current.autoExpeditionEnabled || current.helperMode) return;
+        if (this.state.running) return;
+        const now = this.deps.clock.now();
+        const decision = (decisions[0] ?? {}) as { id?: unknown; messageId?: unknown; expeditionId?: unknown };
+        const decisionId = typeof decision.id === 'string'
+            ? decision.id
+            : typeof decision.messageId === 'string' ? decision.messageId : null;
+        const expeditionId = typeof decision.expeditionId === 'string' ? decision.expeditionId : null;
+        const existing = this.state.lastDecision;
+        if (decisionId !== null && existing !== null && existing.id === decisionId) {
+            if (existing.chosenOptionId !== null || existing.resolvedAt !== null) return;
+            if (existing.autoRespondAt !== null && existing.autoRespondAt > now) {
+                this.deps.scheduler.create(AUTO_EXPEDITION_RETRY_ALARM, { when: existing.autoRespondAt });
+                return;
+            }
+        }
+        const key = `${expeditionId ?? ''}:${decisionId ?? 'unknown'}`;
+        if (this.lastDecisionNudge?.key === key && now - this.lastDecisionNudge.at < 10_000) return;
+        this.lastDecisionNudge = { key, at: now };
+        this.deps.logger.info('auto-expedition', 'Expedition decision seen; running an immediate check', {
+            decisionId,
+            expeditionId,
+        });
+        // Force bypasses a pause/preparation gate; a decision still needs an
+        // answer even while a launch is being prepared.
+        void this.run({ force: true });
     }
 
     lastRun(): AutoExpeditionLast | null {
@@ -166,6 +216,7 @@ export class AutoExpeditionCoordinator {
     }
 
     async enable(intervalMinutes?: number): Promise<Result<SettingsV1, { readonly code: string; readonly message: string }>> {
+        await this.releaseLeakedLease();
         const next = await this.deps.settings.update({
             autoExpeditionEnabled: true,
             ...(intervalMinutes !== undefined ? { autoExpeditionIntervalMinutes: intervalMinutes } : {}),

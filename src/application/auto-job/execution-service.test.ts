@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { JobOffer } from '../../domains/jobs/model.js';
 import { JobExecutionService } from './execution-service.js';
 import type { JobActionPort } from './job-actions.js';
@@ -457,6 +457,25 @@ describe('JobExecutionService', () => {
         const result = await service.executeDetailed(job('File Decryption'));
         expect(result).toEqual({ ok: false, error: { code: 'MINIGAME_FAILED', message: 'timed out', retryable: true, stage: 'minigame' } });
         expect(fake.calls).toEqual(['take', 'decrypt-file']);
+    });
+
+    it('locks the job when an unsolved minigame window stays open', async () => {
+        const fake = actions();
+        const waitForClose = vi.fn(async () => ({ ok: true as const, value: false }));
+        const service = new JobExecutionService(fake.port, undefined, undefined, {
+            solve: async () => ({ ok: true as const, value: { kind: 'ice-wall' as const, solved: false, message: 'ICE Wall incomplete (1/3 rounds)' } }),
+            cancel: async () => ({ ok: true as const, value: undefined }),
+            waitForClose,
+        });
+        const result = await service.executeDetailed(job('File Decryption'));
+        expect(waitForClose).toHaveBeenCalledTimes(1);
+        expect(result.ok).toBe(false);
+        if (!result.ok) {
+            expect(result.error.code).toBe('MINIGAME_FAILED');
+            expect(result.error.stage).toBe('minigame');
+            expect(result.error.message).toContain('1/3');
+            expect(result.error.lockExpiresAt).toBeGreaterThan(Date.now());
+        }
     });
 
     it('treats an undetected minigame as retryable, not success', async () => {

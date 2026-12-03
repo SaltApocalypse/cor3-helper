@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { cancelMinigame, detectMinigameKind, solveMinigame, type MinigameKind } from './minigame-solver.js';
+import { cancelMinigame, detectMinigameKind, minigameSnapshot, solveMinigame, waitForMinigameClose, type MinigameKind } from './minigame-solver.js';
 import { cancelDailyHack, solveDailyHack } from './daily-solver.js';
 import { err, ok } from '../../kernel/result.js';
 import { BridgeServer } from '../../infrastructure/bridge/bridge-server.js';
@@ -221,6 +221,12 @@ server.register('game.solveMinigame', z.object({ timeoutMs: z.number().int().pos
 server.register('game.cancelMinigame', z.object({}).strict(), async () => {
     cancelMinigame();
     return ok(undefined);
+});
+server.register('game.minigameState', z.object({}).strict(), async () => {
+    return ok(minigameSnapshot());
+});
+server.register('game.waitMinigameClose', z.object({ timeoutMs: z.number().int().positive().max(180_000).optional() }).strict(), async ({ timeoutMs }) => {
+    return ok(await waitForMinigameClose(timeoutMs ?? 30_000));
 });
 server.register('game.getLoadout', z.object({}).strict(), async () => {
     const result = await hub.getLoadout();

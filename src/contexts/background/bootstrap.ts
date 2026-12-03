@@ -39,6 +39,9 @@ export async function startSchedulers(core: CoreRuntime, automation: AutomationR
     const current = await core.settings.get();
     void core.syncAutoSolvers(current);
     if (helperMode) return;
+    // The previous service worker cannot still be alive; release a lease it
+    // left behind so the first expedition cycle is not skipped for ten minutes.
+    await automation.expedition.releaseLeakedLease();
     void automation.autoJobs.scheduleNextRefresh();
     void automation.autoJobs.ensureInfo('startup');
     if (hasEnabledAutomation(current)) {

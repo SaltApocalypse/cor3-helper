@@ -41,6 +41,8 @@ export class AutoFinishCoordinator {
     private legacyCompletedJobs: Readonly<Record<string, string>> = {};
     private completedJobsByMarket: MarketCompletedJobsState = EMPTY_MARKET_COMPLETED_JOBS;
     private cancelRequested = false;
+    /** Stop the rest of this run once the game locks a minigame. */
+    private minigameHalt = false;
     private autoJobs: AutoJobsSink | null = null;
     private readonly humanDelay: (minMs?: number, maxMs?: number) => Promise<void>;
 
@@ -621,6 +623,7 @@ export class AutoFinishCoordinator {
         }
         this.running = true;
         this.cancelRequested = false;
+        this.minigameHalt = false;
         this.nextRetryAt = null;
         this.retryReason = null;
         const runId = `auto-finish-${this.now()}`;
@@ -741,7 +744,7 @@ export class AutoFinishCoordinator {
             const runQueue = (jobs: readonly JobOffer[]) => this.deps.queue.run(jobs, {
                 owner,
                 serverPriority: priority,
-                shouldStop: () => this.cancelRequested,
+                shouldStop: () => this.cancelRequested || this.minigameHalt,
                 betweenJobs: () => this.humanDelay(2000, 3500),
                 onProgress: (progress) => {
                     this.progress = progress;
@@ -773,6 +776,10 @@ export class AutoFinishCoordinator {
                                 resetByMarket.get(job.marketKey) ?? null,
                             );
                             void this.deps.locks.persist('running');
+                            // The lock is minigame-wide, not file-specific.
+                            // Stop the queue instead of opening another file and
+                            // abandoning the room a second time.
+                            if (jobError.stage === 'minigame') this.minigameHalt = true;
                         }
                         const outcome = classifyJobFailure({
                             code: jobError.code,
@@ -801,7 +808,7 @@ export class AutoFinishCoordinator {
                 runId,
                 done: result.done,
                 failed: result.failed,
-                cancelRequested: () => result.stopped || this.cancelRequested,
+                cancelRequested: () => result.stopped || this.cancelRequested || this.minigameHalt,
                 markets: this.deps.markets,
                 publishSnapshot: (update) => this.publishSnapshot(update),
                 runQueue,
@@ -928,6 +935,7 @@ export class AutoFinishCoordinator {
             this.progress = null;
             this.live = null;
             this.cancelRequested = false;
+            this.minigameHalt = false;
             this.running = false;
         }
     }

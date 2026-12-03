@@ -46,6 +46,11 @@ export function registerExpeditionHandlers(server: CoreRuntime['server'], deps: 
             });
             await core.stores.featureAvailability.set({ mercenaryExpedition: hasAnyData });
             await automation.expedition.clearMysteryEggIfExpeditionStarted(overview.active);
+            if (overview.decisions.length > 0) {
+                // The side panel polls this endpoint; use that read to wake Auto
+                // Expedition instead of waiting for the 30-minute interval.
+                void automation.expedition.onDecisionsSeen(overview.decisions);
+            }
             return ok(overview);
         }
         core.logger.warn('expedition', 'Expedition view failed', { code: result.error.code, message: result.error.message });

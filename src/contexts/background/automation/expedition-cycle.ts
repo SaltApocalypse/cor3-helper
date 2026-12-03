@@ -33,6 +33,8 @@ import type { AutoExpeditionDeps, ExpeditionDecisionState, ExpeditionRunState } 
 
 const AUTO_EXPEDITION_CONNECTION_RETRY_MS = 30_000;
 const AUTO_EXPEDITION_ACTIVE_RETRY_MS = 60_000;
+/** A stalled worker can hold the lease for ten minutes; retry sooner than the period. */
+const AUTO_EXPEDITION_LEASE_RETRY_MS = 60_000;
 
 export function expeditionConnectionError(message: string | null | undefined): boolean {
     return !!message && /Could not establish connection|Receiving end does not exist|NO_COR3_TAB|No game WebSocket|GAME_NO_SOCKET|AUTH_REQUIRED|AUTH_EXPIRED/i.test(message);
@@ -52,7 +54,19 @@ export class ExpeditionCycle {
         const lease = await this.deps.state.acquireLease('auto-expedition', owner, 10 * 60_000);
         if (!lease) {
             this.state.running = false;
-            this.deps.logger.info('auto-expedition', 'Auto Expedition skipped: lease held by another worker');
+            const now = this.deps.clock.now();
+            const stored = await this.deps.state.get('auto-expedition');
+            const leaseUntil = stored.leaseExpiresAt !== null && stored.leaseExpiresAt > now
+                ? stored.leaseExpiresAt + 1_000
+                : null;
+            const retryAt = leaseUntil === null
+                ? now + AUTO_EXPEDITION_LEASE_RETRY_MS
+                : Math.min(leaseUntil, now + AUTO_EXPEDITION_LEASE_RETRY_MS);
+            this.deps.scheduler.create(AUTO_EXPEDITION_RETRY_ALARM, { when: retryAt });
+            this.deps.logger.info('auto-expedition', 'Auto Expedition skipped: lease held by another worker; retrying shortly', {
+                retryAt,
+                leaseUntil: stored.leaseExpiresAt,
+            });
             return;
         }
         try {

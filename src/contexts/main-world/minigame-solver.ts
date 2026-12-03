@@ -313,6 +313,22 @@ export function detectMinigameKind(): MinigameKind | null {
     return null;
 }
 
+/** Snapshot used by the background before/after a solver attempt. */
+export function minigameSnapshot(): { readonly kind: MinigameKind | null; readonly open: boolean } {
+    const kind = detectMinigameKind();
+    return { kind, open: kind !== null };
+}
+
+/** Wait for the game to close the minigame window (round finished or game aborted). */
+export async function waitForMinigameClose(timeoutMs = 30_000): Promise<boolean> {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+        if (detectMinigameKind() === null) return true;
+        await sleep(150);
+    }
+    return detectMinigameKind() === null;
+}
+
 export async function solveMinigame(
     timeoutMs = 180_000,
     allowed: ReadonlySet<MinigameKind> = new Set(['simple-decrypt', 'config-hack', 'ice-wall']),
@@ -348,13 +364,20 @@ export async function solveMinigame(
                 // than treating it as a failed or locked minigame.
                 return { kind: detected, solved: false, message: `solver disabled for ${detected}` };
             }
-            if (simpleDecryptApp() && allowed.has('simple-decrypt')) return await solveSimpleDecrypt(session, started + timeoutMs);
+            if (simpleDecryptApp() && allowed.has('simple-decrypt')) {
+                return await solveSimpleDecrypt(session, started + Math.min(timeoutMs, 60_000));
+            }
             if (configHackApp() && allowed.has('config-hack')) {
-                if (configHackReady()) return await solveConfigHack(session, started + timeoutMs);
+                if (configHackReady()) return await solveConfigHack(session, started + Math.min(timeoutMs, 60_000));
                 await sleep(250);
                 continue;
             }
-            if (iceWallApp() && allowed.has('ice-wall')) return await solveIceWall(() => session.abort, started + timeoutMs);
+            if (iceWallApp() && allowed.has('ice-wall')) {
+                // v1 allowed ICE Wall two minutes. The server locks the room if
+                // the solver leaves a multi-round wall open, so a 30-90 second
+                // caller deadline is not a safe cap for this minigame.
+                return await solveIceWall(() => session.abort, started + Math.max(timeoutMs, 120_000));
+            }
             await sleep(250);
         }
         return { kind: 'none', solved: false, message: 'no minigame detected' };

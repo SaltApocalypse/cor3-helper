@@ -18,11 +18,13 @@ import { sleep as defaultSleep } from '../../kernel/sleep.js';
 const SOLVER_HANDOFF_DEADLINE_MS = 30_000;
 const SOLVER_HANDOFF_INTERVAL_MS = 3_000;
 /**
- * Keep one solver attempt below the game's ~2 minute minigame window. The
- * bridge has a 190 s timeout, but letting the solver run that long causes the
- * server to lock the minigame before the helper can abort cleanly.
+ * Caller budget for a solver attempt. The main-world solver extends ICE Wall
+ * to two minutes because that minigame needs three rounds; other kinds keep a
+ * 60 second budget. The bridge itself still times out at 190 s.
  */
 const MINIGAME_SOLVE_TIMEOUT_MS = 90_000;
+/** Game-side penalty after leaving an ICE Wall room open. */
+const MINIGAME_ABANDON_LOCK_MS = 20 * 60_000;
 const UNCONFIRMED_COMPLETE_CODES = new Set(['GAME_TIMEOUT', 'GAME_NO_SOCKET', 'JOB_COMMAND_FAILED', 'JOB_ACTION_FAILED', 'GAME_DISCONNECTED', 'GAME_SOCKET_CLOSED']);
 // Only locally-generated pre-send failures are provably safe to retry.
 const EXPLICIT_COMPLETE_CODES = new Set(['NO_COR3_TAB', 'INVALID_JOB']);
@@ -615,6 +617,23 @@ export class JobExecutionService implements JobExecutionPort {
                 message: result.ok ? result.value.message ?? null : result.error.message,
             },
         );
+        if (!result.ok || !result.value.solved) {
+            // A failed round must not be followed by another job while the
+            // minigame window is still open. Navigating away is treated by the
+            // game as abandoning the room and locks it for 20 minutes.
+            const closed = await this.waitForMinigameClose();
+            if (!closed) {
+                return err({
+                    code: 'MINIGAME_FAILED',
+                    message: result.ok
+                        ? result.value.message ?? 'Minigame was not solved'
+                        : result.error.message,
+                    retryable: true,
+                    stage: 'minigame',
+                    lockExpiresAt: Date.now() + MINIGAME_ABANDON_LOCK_MS,
+                });
+            }
+        }
         if (openTimedOut) {
             // The decrypt.file reply can time out before a slow minigame room
             // loads. The in-flight solver (or the background solver tick after
@@ -679,6 +698,12 @@ export class JobExecutionService implements JobExecutionPort {
      * is deliberately not a solver event: only the game row can prove that the
      * reward is ready, and no second Take is issued.
      */
+    private async waitForMinigameClose(): Promise<boolean> {
+        if (!this.minigames?.waitForClose) return true;
+        const closed = await this.minigames.waitForClose(30_000).catch(() => null);
+        return closed?.ok ? closed.value : true;
+    }
+
     private async waitForClaimableJob(job: JobOffer, expectedResetAt: string | null): Promise<JobOffer | null> {
         if (!this.afterTake) return null;
         const expectedReset = comparableReset(expectedResetAt);
