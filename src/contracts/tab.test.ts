@@ -35,6 +35,11 @@ describe('tab protocol envelope', () => {
         expect(parseContentNotice('V2_WS_NOTICE', { level: 'info', message: 'hi' })).toEqual({ level: 'info', message: 'hi' });
         expect(parseContentNotice('V2_WS_NOTICE', { level: 'info' })).toBeNull();
         expect(parseContentNotice('V2_GAME_READY', { readiness: {} })).toEqual({ readiness: {} });
+        expect(parseContentNotice('V2_MINIGAME_TRACE', { message: 'Terminal Hack submit', data: { guess: 1 } }))
+            .toEqual({ message: 'Terminal Hack submit', data: { guess: 1 } });
+        expect(parseContentNotice('V2_MINIGAME_TRACE', { message: '' })).toBeNull();
+        expect(parseContentNotice('V2_MINIGAME_STUCK', { kind: 'ice-wall', reason: 'stuck' }))
+            .toEqual({ kind: 'ice-wall', reason: 'stuck' });
     });
 
     it('wraps and unwraps responses with the request id', () => {

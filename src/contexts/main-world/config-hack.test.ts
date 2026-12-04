@@ -67,6 +67,28 @@ describe('parseConfigHackLog', () => {
         expect(state.attemptsLeft).toBe(4);
     });
 
+    it('treats Attempts: N as remaining and derives the total from parsed attempts', () => {
+        const state = parseConfigHackLog([
+            '→ v1.0 / v1.1 / v2.0',
+            '→ GET / PUT / POST',
+            '→ LTE / Fiber / Sat',
+            '→ RSA / AES / DES',
+            '> v1.0 GET LTE RSA',
+            'Mismatched 2',
+            'Attempts: 4',
+        ]);
+        expect(state.attemptsLeft).toBe(4);
+        expect(state.limit).toBe(5);
+    });
+
+    it('keeps the explicit total when the game prints remaining / total', () => {
+        const state = parseConfigHackLog([
+            'Attempts: 2 / 6',
+        ]);
+        expect(state.attemptsLeft).toBe(2);
+        expect(state.limit).toBe(6);
+    });
+
     it('records Matched as zero mismatches', () => {
         const state = parseConfigHackLog([
             '> v1.1 PUT Fiber RSA',
@@ -104,6 +126,16 @@ describe('ConfigHackSolver', () => {
             }
             expect(solved, `answer ${answer.join(' ')}`).toBe(true);
         }
+    });
+
+    it('returns a fast fallback when the search budget is exhausted', () => {
+        const largeFields = Array.from({ length: 5 }, () => ['a', 'b', 'c', 'd', 'e']);
+        const largeSolver = new ConfigHackSolver(largeFields);
+        const started = Date.now();
+        const solution = largeSolver.solve([], 5, Date.now());
+        expect(solution.timedOut).toBe(true);
+        expect(solution.move).not.toBeNull();
+        expect(Date.now() - started).toBeLessThan(1_000);
     });
 
     it('uses the game attempts-left value to cap the plan', () => {

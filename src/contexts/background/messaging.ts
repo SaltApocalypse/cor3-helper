@@ -40,6 +40,14 @@ export function registerMessaging(core: CoreRuntime, automation: AutomationRunti
             }
             return false;
         }
+        if (type === 'V2_MINIGAME_TRACE') {
+            const text = (message as { message?: unknown }).message;
+            const data = (message as { data?: unknown }).data;
+            if (typeof text === 'string' && text.length > 0) {
+                core.logger.info('minigame', text, data);
+            }
+            return false;
+        }
         if (type === 'V2_MINIGAME_STUCK') {
             const kind = (message as { kind?: unknown }).kind;
             const reason = (message as { reason?: unknown }).reason;

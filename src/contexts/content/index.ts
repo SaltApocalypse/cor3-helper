@@ -66,6 +66,17 @@ window.addEventListener('message', (event) => {
             // The content script may outlive an extension reload.
         }
     }
+    if (data?.type === 'V2_MINIGAME_TRACE' && typeof data.message === 'string') {
+        try {
+            sendToBackground({
+                type: 'V2_MINIGAME_TRACE',
+                message: data.message,
+                ...(data.data !== undefined ? { data: data.data } : {}),
+            });
+        } catch {
+            // The content script may outlive an extension reload.
+        }
+    }
     if (data?.type === 'V2_EXPEDITION_DECISIONS' && Array.isArray(data.decisions)) {
         try {
             sendToBackground({ type: 'V2_EXPEDITION_DECISIONS', decisions: data.decisions });

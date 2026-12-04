@@ -6,7 +6,7 @@
 - **Status legend for v1 → v2:** `Implemented` = equivalent user capability exists; `Partial` = core exists but visible scope/behavior differs; `Missing` = no counterpart found; `Unknown` = cannot confirm without runtime QA
 - **Caveat:** this is not a runtime parity sign-off. The 2.0 release line is complete; local builds use `<version>-salta.<build>`. Historical sections retain their original development labels.
 - **Last verified:** 2026-12-04 against build `2.0.17-salta.347`
-- **Current verification:** `npm run typecheck`, `npm run lint`, `npm test` (139 files / 1170 tests) and `npm run build` all pass.
+- **Current verification:** `npm run typecheck`, `npm run lint`, `npm test` (139 files / 1173 tests) and `npm run build` all pass.
 
 ## Current completion snapshot (build `2.0.17-salta.347`)
 
@@ -606,7 +606,7 @@ Residual risk: these changes have unit coverage but still need a live-game smoke
 
 - `npm run typecheck` — pass
 - `npm run lint` — pass
-- `npm test` — 139 files / 1170 tests pass
+- `npm test` — 139 files / 1173 tests pass
 - `npm run build` — pass, `2.0.17-salta.347`
 
 ---
@@ -1818,3 +1818,14 @@ Root causes and fixes recorded from real user logs (`B.log`, `C.log`, `A.log`) a
 - **Includes:** claim-after-decrypt routing/retry, expedition live/terminal status classification, archived promotion guard and minigame solver priority (Part 101).
 - **Release:** draft with empty notes; the tag is created when the release is published.
 - **Verification:** typecheck, lint, build and Vitest (139 files / 1170 tests) pass at build `2.0.17-salta.347`.
+
+
+---
+
+# Part 103 — Terminal Hack timing diagnostics and bounded search (2.0.17-salta.347)
+
+- **Attempts semantics:** `Attempts: N` is treated as the remaining count, not the total. The total is derived as `parsed attempts + remaining`; explicit `N / total` lines still use the printed total. The older Input/Result format keeps its printed total.
+- **Bounded solver:** `ConfigHackSolver.solve` accepts a per-move deadline and checks it inside the recursive search. When the budget is exhausted it returns the first viable candidate instead of blocking the main world past the minigame deadline. `solveConfigHack` reserves 12 seconds for submit/response and caps each search at 4 seconds.
+- **Interaction diagnostics:** the main world posts `V2_MINIGAME_TRACE` lines through the content script into the extension log. Terminal Hack records the detected field sizes/combination count/build time, each submitted combination with solve/submit timings, and each response (or response timeout) with the parsed attempts and log tail. The timeout message also carries solve/submit/wait timings inline.
+- **Stuck notice repair:** `V2_MINIGAME_STUCK` and the new `V2_MINIGAME_TRACE` are now accepted by the content-notice schema, so the existing page-reload recovery for stuck minigame rooms is reachable again.
+- **Verification:** typecheck, lint, build and Vitest (139 files / 1173 tests) pass at local build `2.0.17-salta.347`.

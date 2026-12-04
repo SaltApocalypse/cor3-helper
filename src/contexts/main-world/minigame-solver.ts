@@ -17,6 +17,20 @@ export interface MinigameResult {
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Send a diagnostic line through the content script into the extension log. */
+function traceMinigame(message: string, data?: Record<string, unknown>): void {
+    try {
+        window.postMessage({
+            version: 2,
+            type: 'V2_MINIGAME_TRACE',
+            message,
+            ...(data ? { data } : {}),
+        }, '*');
+    } catch {
+        // The page may be tearing down.
+    }
+}
+
 export type MinigameSessionSource = 'auto' | 'bridge';
 
 interface MinigameSession {
@@ -249,7 +263,18 @@ async function solveConfigHack(session: MinigameSession, deadline: number): Prom
     const fields = initial.fields;
     if (fields.length === 0) return { kind: 'config-hack', solved: false, message: 'could not detect fields' };
     if (!configHackApp()) return { kind: 'config-hack', solved: false, message: 'hack container not found' };
+    const buildStarted = Date.now();
     const solver = new ConfigHackSolver(fields);
+    const buildMs = Date.now() - buildStarted;
+    traceMinigame('Terminal Hack detected', {
+        fields: fields.length,
+        options: fields.map((field) => field.length),
+        combos: solver.size,
+        buildMs,
+        limit: initial.limit,
+        attemptsLeft: initial.attemptsLeft,
+        attemptsParsed: initial.attempts.length,
+    });
     const history: ConfigHackGuess[] = [];
     for (const attempt of initial.attempts) {
         const guess = solver.encode(attempt.values);
@@ -265,7 +290,20 @@ async function solveConfigHack(session: MinigameSession, deadline: number): Prom
     while (true) {
         if (session.abort) return { kind: 'config-hack', solved: false, message: 'aborted' };
         if (Date.now() >= deadline) return { kind: 'config-hack', solved: false, message: 'timed out' };
-        const solution = solver.solve(history, Math.max(limit, history.length));
+        const solveStarted = Date.now();
+        const budget = Math.max(250, Math.min(4_000, deadline - Date.now() - 12_000));
+        const solution = solver.solve(history, Math.max(limit, history.length), Date.now() + budget);
+        const solveMs = Date.now() - solveStarted;
+        if (solution.timedOut) {
+            traceMinigame('Terminal Hack solver budget exhausted', {
+                guess: guessNumber + 1,
+                solveMs,
+                budgetMs: budget,
+                candidates: solution.candidates.length,
+                history: history.length,
+                limit,
+            });
+        }
         if (solution.left <= 0) {
             return { kind: 'config-hack', solved: false, message: `attempt limit reached (${history.length}/${limit})` };
         }
@@ -279,21 +317,47 @@ async function solveConfigHack(session: MinigameSession, deadline: number): Prom
         const values = solver.combos[solution.move.guess];
         if (!values) return { kind: 'config-hack', solved: false, message: 'solver produced no guess' };
         const beforeCount = readConfigHackState().attempts.length;
+        traceMinigame('Terminal Hack submit', {
+            guess: guessNumber + 1,
+            values: values.join(' '),
+            history: history.length,
+            limit,
+            solveMs,
+            budgetExceeded: solution.timedOut === true,
+        });
+        const submitStarted = Date.now();
         const submitted = await submitGuess(fields, values);
+        const submitMs = Date.now() - submitStarted;
+        traceMinigame('Terminal Hack submit finished', {
+            guess: guessNumber + 1,
+            submitted,
+            submitMs,
+        });
         if (!submitted) {
             return {
                 kind: 'config-hack',
                 solved: false,
-                message: `failed to submit guess ${guessNumber + 1} (${values.join(' ')})`,
+                message: `failed to submit guess ${guessNumber + 1} (${values.join(' ')}; solve ${solveMs}ms, submit ${submitMs}ms)`,
             };
         }
+        const waitStarted = Date.now();
         const attempt = await waitForNewAttempt(beforeCount, session, deadline);
+        const waitedMs = Date.now() - waitStarted;
+        traceMinigame(attempt ? 'Terminal Hack response' : 'Terminal Hack response timeout', {
+            guess: guessNumber + 1,
+            waitedMs,
+            attemptsBefore: beforeCount,
+            attemptsParsed: readConfigHackState().attempts.length,
+            ...(attempt
+                ? { values: attempt.values.join(' '), mismatched: attempt.mismatched }
+                : { submittedValues: values.join(' '), tail: configHackLogTail() }),
+        });
         guessNumber++;
         if (!attempt) {
             return {
                 kind: 'config-hack',
                 solved: false,
-                message: `no response for guess ${guessNumber} (attempts ${history.length}/${limit}; log: ${configHackLogTail()})`,
+                message: `no response for guess ${guessNumber} (attempts ${history.length}/${limit}; solve ${solveMs}ms, submit ${submitMs}ms, wait ${waitedMs}ms, before ${beforeCount}, parsed ${readConfigHackState().attempts.length}${solution.timedOut ? ', solver budget exceeded' : ''}; log: ${configHackLogTail()})`,
             };
         }
         if (attempt.mismatched === 0) {

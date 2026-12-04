@@ -115,6 +115,14 @@ export const contentNoticeSchemas = {
         source: z.enum(['jobs', 'options', 'lots']).optional(),
     }).strict(),
     V2_EXPEDITION_DECISIONS: z.object({ decisions: z.array(z.unknown()) }).strict(),
+    V2_MINIGAME_STUCK: z.object({
+        kind: z.string().optional(),
+        reason: z.string().optional(),
+    }).strict(),
+    V2_MINIGAME_TRACE: z.object({
+        message: z.string().min(1),
+        data: z.unknown().optional(),
+    }).strict(),
     V2_WS_NOTICE: z.object({
         level: z.string(),
         message: z.string(),

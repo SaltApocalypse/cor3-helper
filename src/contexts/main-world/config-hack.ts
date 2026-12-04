@@ -45,8 +45,10 @@ const ATTEMPTS_LINE = /^Attempts:\s*(\d+)(?:\s*\/\s*(\d+))?/i;
 export function parseConfigHackLog(lines: readonly string[]): ConfigHackLogState {
     const fields: string[][] = [];
     const attempts: ConfigHackAttempt[] = [];
-    let limit: number | null = null;
+    let explicitLimit: number | null = null;
     let attemptsLeft: number | null = null;
+    let sawPrompt = false;
+    let sawRemainingLine = false;
     let pending: PendingGuess | null = null;
     let echo: string | null = null;
 
@@ -54,7 +56,6 @@ export function parseConfigHackLog(lines: readonly string[]): ConfigHackLogState
         attempts.push({ values, mismatched });
         echo = fromPrompt ? values.join(' ') : null;
         pending = null;
-        attemptsLeft = null;
     };
 
     for (const raw of lines) {
@@ -92,6 +93,7 @@ export function parseConfigHackLog(lines: readonly string[]): ConfigHackLogState
         if (prompt?.[1]) {
             const values = prompt[1].trim().split(/\s+/).filter(Boolean);
             if (values.length > 0) {
+                sawPrompt = true;
                 pending = { values, fromPrompt: true };
                 echo = null;
             }
@@ -112,6 +114,7 @@ export function parseConfigHackLog(lines: readonly string[]): ConfigHackLogState
         const left = line.match(ATTEMPTS_LEFT_LINE);
         if (left?.[1]) {
             attemptsLeft = Number(left[1]);
+            sawRemainingLine = true;
             continue;
         }
 
@@ -123,11 +126,24 @@ export function parseConfigHackLog(lines: readonly string[]): ConfigHackLogState
         }
 
         const total = line.match(ATTEMPTS_LINE);
-        if (total && limit === null) {
-            limit = Number(total[2] ?? total[1]);
+        if (total?.[1]) {
+            // The game prints the *remaining* attempts here. The optional second
+            // number is the total cap (e.g. "Attempts: 2 / 6"). The total is
+            // derived after all lines are parsed so a header that appears before
+            // the attempt entries still accounts for their parsed count.
+            attemptsLeft = Number(total[1]);
+            if (total[2]) explicitLimit = Number(total[2]);
         }
     }
 
+    const limit = explicitLimit ?? (attemptsLeft === null
+        ? null
+        // The newer prompt format prints remaining attempts. The older
+        // Input/Result format prints the total without a prompt or an
+        // "attempts left" line.
+        : sawPrompt || sawRemainingLine
+            ? attempts.length + attemptsLeft
+            : attemptsLeft);
     return { fields, attempts, limit, attemptsLeft };
 }
 
@@ -145,6 +161,8 @@ export interface ConfigHackSolution {
     readonly candidates: readonly number[];
     readonly left: number;
     readonly move: ConfigHackMove | null;
+    /** True when the search hit its time budget and returned a fallback move. */
+    readonly timedOut?: boolean;
 }
 
 /**
@@ -157,6 +175,8 @@ export class ConfigHackSolver {
     private readonly distance: Uint8Array;
     private readonly memo = new Map<string, number>();
     private readonly indexByKey = new Map<string, number>();
+    private deadline = Number.POSITIVE_INFINITY;
+    private timedOut = false;
 
     constructor(fields: readonly (readonly string[])[]) {
         this.sizes = fields.map((field) => field.length);
@@ -193,7 +213,9 @@ export class ConfigHackSolver {
         return this.indexByKey.get(values.join('\u0000')) ?? -1;
     }
 
-    solve(history: readonly ConfigHackGuess[], limit: number): ConfigHackSolution {
+    solve(history: readonly ConfigHackGuess[], limit: number, deadline = Number.POSITIVE_INFINITY): ConfigHackSolution {
+        this.deadline = deadline;
+        this.timedOut = false;
         let candidates = Array.from({ length: this.size }, (_, index) => index);
         for (const entry of history) {
             if (entry.guess < 0) continue;
@@ -203,7 +225,17 @@ export class ConfigHackSolver {
         }
         const left = Math.max(0, limit - history.length);
         const move = this.bestMove(candidates, left);
-        return { candidates, left, move };
+        return { candidates, left, move, ...(this.timedOut ? { timedOut: true } : {}) };
+    }
+
+    /** Stop the exhaustive search once the per-move budget is exhausted. */
+    private expired(): boolean {
+        if (this.timedOut) return true;
+        if (Date.now() >= this.deadline) {
+            this.timedOut = true;
+            return true;
+        }
+        return false;
     }
 
     private split(candidates: readonly number[], guess: number): number[][] {
@@ -216,6 +248,7 @@ export class ConfigHackSolver {
     }
 
     private score(candidates: readonly number[], guess: number, tries: number): number {
+        if (this.expired()) return 0;
         const groups = this.split(candidates, guess);
         let wins = groups[0]?.length ?? 0;
         for (let distance = 1; distance <= this.sizes.length; distance++) {
@@ -228,13 +261,16 @@ export class ConfigHackSolver {
     private solvable(candidates: readonly number[], tries: number): number {
         if (tries <= 0 || candidates.length === 0) return 0;
         if (tries === 1 || candidates.length === 1) return 1;
+        if (this.expired()) return 0;
         const key = `${tries}:${candidates.join(',')}`;
         const cached = this.memo.get(key);
         if (cached !== undefined) return cached;
         let best = 0;
         for (let guess = 0; guess < this.size && best < candidates.length; guess++) {
+            if (this.expired()) return 0;
             best = Math.max(best, this.score(candidates, guess, tries));
         }
+        if (this.timedOut) return 0;
         this.memo.set(key, best);
         return best;
     }
@@ -244,19 +280,22 @@ export class ConfigHackSolver {
         if (triesLeft === 1 || candidates.length === 1) {
             return { guess: candidates[0] ?? 0, wins: 1 };
         }
+        const fallback: ConfigHackMove = { guess: candidates[0] ?? 0, wins: 0 };
+        if (this.expired()) return fallback;
         let tries = triesLeft;
         for (let candidate = 1; candidate < triesLeft; candidate++) {
             if (this.solvable(candidates, candidate) === candidates.length) {
                 tries = candidate;
                 break;
             }
+            if (this.expired()) return fallback;
         }
         const possible = new Set(candidates);
-        let best: ConfigHackMove | null = null;
+        let best: ConfigHackMove = fallback;
         for (let guess = 0; guess < this.size; guess++) {
+            if (this.expired()) break;
             const wins = this.score(candidates, guess, tries);
-            if (!best
-                || wins > best.wins
+            if (wins > best.wins
                 || (wins === best.wins && possible.has(guess) && !possible.has(best.guess))) {
                 best = { guess, wins };
             }
