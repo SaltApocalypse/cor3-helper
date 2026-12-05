@@ -1,6 +1,7 @@
 import type { SettingsV1 } from '../../../contracts/storage.js';
 import { expeditionMysteryEggSchema } from '../../../contracts/expedition.js';
 import type { ExpeditionPauseNotice } from '../../../application/expeditions/pause.js';
+import { mercDecisionAutoActive } from '../../../application/expeditions/decision-settings.js';
 import type { ActiveExpedition } from '../../../domains/expeditions/model.js';
 import type { AutomationState } from '../../../infrastructure/storage/automation-state-store.js';
 import type { Result } from '../../../kernel/result.js';
@@ -59,7 +60,7 @@ export class AutoExpeditionCoordinator {
     async onDecisionsSeen(decisions: readonly unknown[]): Promise<void> {
         if (decisions.length === 0) return;
         const current = await this.deps.settings.get();
-        if (!current.autoExpeditionEnabled || current.helperMode) return;
+        if (current.helperMode || !mercDecisionAutoActive(current)) return;
         if (this.state.running) return;
         const now = this.deps.clock.now();
         const decision = (decisions[0] ?? {}) as { id?: unknown; messageId?: unknown; expeditionId?: unknown };
@@ -249,6 +250,10 @@ export class AutoExpeditionCoordinator {
             lastError: null,
             payload: { last: this.state.last },
         });
+        const current = await this.deps.settings.get();
+        if (!current.helperMode && mercDecisionAutoActive(current)) {
+            this.deps.scheduler.create(AUTO_EXPEDITION_RETRY_ALARM, { when: this.deps.clock.now() + 30_000 });
+        }
         return next;
     }
 

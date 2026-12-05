@@ -2,10 +2,10 @@
     "name": "cor3-helper",
     "version": "2.0.17",
     "private": true,
-    "description": "COR3 Helper 2.0 \u2014 Chrome extension for cor3.gg",
+    "description": "COR3 Helper 2.0 — Chrome extension for cor3.gg",
     "cor3Fork": {
         "releaseLabel": "salta",
-        "build": 347
+        "build": 349
     },
     "engines": {
         "node": ">=24"

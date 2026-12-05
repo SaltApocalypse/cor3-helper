@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { cancelMinigame, detectMinigameKind, minigameSnapshot, solveMinigame, waitForMinigameClose, type MinigameKind } from './minigame-solver.js';
+import { cancelMinigame, detectMinigameKind, minigameSnapshot, solveMinigame, waitForMinigameClose, type MinigameKind, type MinigameResult } from './minigame-solver.js';
 import { cancelDailyHack, solveDailyHack } from './daily-solver.js';
 import { err, ok } from '../../kernel/result.js';
 import { BridgeServer } from '../../infrastructure/bridge/bridge-server.js';
@@ -19,7 +19,35 @@ interface AutoSolverSettings {
 
 let autoSolverSettings: AutoSolverSettings = { decrypt: false, iceWall: false, simpleDecrypt: false };
 let autoSolverTimer: number | null = null;
-let autoSolverRunning = false;
+
+/**
+ * A bare boolean used to latch forever when a tick parked on an await that
+ * never resolved. Tracking the start time lets the next interval reset it.
+ */
+let autoSolverState: { running: boolean; startedAt: number } = { running: false, startedAt: 0 };
+const AUTO_SOLVER_STALL_MS = 120_000;
+
+/**
+ * Business failures mean the solver no longer understands the minigame, so
+ * retrying every second just burns attempts. Environment failures (timeouts,
+ * aborts, closed windows) are not counted.
+ */
+const CONFIG_HACK_FAILURE_LIMIT = 3;
+const CONFIG_HACK_COOLDOWN_MS = 10 * 60_000;
+let configHackFailures = 0;
+let configHackCooldownUntil = 0;
+
+const CONFIG_HACK_BUSINESS_FAILURES = [
+    'no combination fits',
+    'unusable field model',
+    'unknown response values',
+    'failed to submit guess',
+];
+
+function isConfigHackBusinessFailure(message: string | undefined): boolean {
+    if (!message) return false;
+    return CONFIG_HACK_BUSINESS_FAILURES.some((prefix) => message.startsWith(prefix));
+}
 
 function autoSolverKinds(): Set<MinigameKind> {
     const allowed = new Set<MinigameKind>();
@@ -29,24 +57,57 @@ function autoSolverKinds(): Set<MinigameKind> {
     return allowed;
 }
 
-async function autoSolverTick(): Promise<void> {
-    if (autoSolverRunning) return;
+/** Configured kinds minus anything currently cooling down. */
+function autoSolverAllowed(): Set<MinigameKind> {
     const allowed = autoSolverKinds();
+    if (allowed.has('config-hack') && Date.now() < configHackCooldownUntil) allowed.delete('config-hack');
+    return allowed;
+}
+
+function recordAutoSolverOutcome(result: MinigameResult): void {
+    if (result.kind !== 'config-hack') return;
+    if (result.solved) {
+        configHackFailures = 0;
+        return;
+    }
+    if (!isConfigHackBusinessFailure(result.message)) return;
+    configHackFailures += 1;
+    if (configHackFailures < CONFIG_HACK_FAILURE_LIMIT) return;
+    configHackFailures = 0;
+    configHackCooldownUntil = Date.now() + CONFIG_HACK_COOLDOWN_MS;
+    logger.warn('minigame', 'Terminal Hack auto-solve paused after repeated failures', {
+        reason: result.message ?? null,
+        cooldownMs: CONFIG_HACK_COOLDOWN_MS,
+    });
+}
+
+async function autoSolverTick(): Promise<void> {
+    if (autoSolverState.running) {
+        if (Date.now() - autoSolverState.startedAt < AUTO_SOLVER_STALL_MS) return;
+        logger.warn('minigame', 'Auto solver tick stalled; resetting', {
+            runningForMs: Date.now() - autoSolverState.startedAt,
+        });
+    }
+    const allowed = autoSolverAllowed();
     if (allowed.size === 0) return;
     const kind = detectMinigameKind();
     if (kind === null || !allowed.has(kind)) return;
-    autoSolverRunning = true;
+    autoSolverState = { running: true, startedAt: Date.now() };
     try {
-        await solveMinigame(15_000, allowed, 'auto');
+        recordAutoSolverOutcome(await solveMinigame(15_000, allowed, 'auto'));
     } catch (error) {
         logger.warn('minigame', 'Auto solver tick failed', { message: error instanceof Error ? error.message : String(error) });
     } finally {
-        autoSolverRunning = false;
+        autoSolverState = { running: false, startedAt: 0 };
     }
 }
 
 function setAutoSolverSettings(next: AutoSolverSettings): void {
     autoSolverSettings = next;
+    // A settings change is an explicit user action; drop any cooldown so the
+    // next tick tries again.
+    configHackFailures = 0;
+    configHackCooldownUntil = 0;
     if (autoSolverKinds().size === 0) {
         if (autoSolverTimer !== null) {
             window.clearInterval(autoSolverTimer);
@@ -212,14 +273,17 @@ server.register('game.valuableAction', z.object({
     const result = await hub.valuableAction(kind, payload);
     return result.ok ? ok(result.value) : err(result.error);
 });
-server.register('game.solveMinigame', z.object({ timeoutMs: z.number().int().positive().optional() }).strict(), async ({ timeoutMs }) => {
+server.register('game.solveMinigame', z.object({
+    timeoutMs: z.number().int().positive().optional(),
+    requestId: z.string().min(1).optional(),
+}).strict(), async ({ timeoutMs, requestId }) => {
     // Market-task automation may always call the solver. The user's auto-solver
     // switches only control the background tick that reacts to minigames opened
     // outside a market task.
-    return ok(await solveMinigame(timeoutMs));
+    return ok(await solveMinigame(timeoutMs, undefined, 'bridge', requestId));
 });
-server.register('game.cancelMinigame', z.object({}).strict(), async () => {
-    cancelMinigame();
+server.register('game.cancelMinigame', z.object({ requestId: z.string().min(1).optional() }).strict(), async ({ requestId }) => {
+    cancelMinigame(requestId);
     return ok(undefined);
 });
 server.register('game.minigameState', z.object({}).strict(), async () => {

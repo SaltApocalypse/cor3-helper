@@ -5,10 +5,10 @@
 - **Method:** static source review of popup, content scripts, MAIN-world hooks, background scheduler, bridge contracts, tests, build/release config, and architecture docs
 - **Status legend for v1 → v2:** `Implemented` = equivalent user capability exists; `Partial` = core exists but visible scope/behavior differs; `Missing` = no counterpart found; `Unknown` = cannot confirm without runtime QA
 - **Caveat:** this is not a runtime parity sign-off. The 2.0 release line is complete; local builds use `<version>-salta.<build>`. Historical sections retain their original development labels.
-- **Last verified:** 2026-12-04 against build `2.0.17-salta.347`
-- **Current verification:** `npm run typecheck`, `npm run lint`, `npm test` (139 files / 1173 tests) and `npm run build` all pass.
+- **Last verified:** 2026-12-06 against build `2.0.17-salta.349`
+- **Current verification:** `npm run typecheck`, `npm run lint`, `npm test` (140 files / 1194 tests) and `npm run build` all pass.
 
-## Current completion snapshot (build `2.0.17-salta.347`)
+## Current completion snapshot (build `2.0.17-salta.349`)
 
 | Metric | Value |
 |---|---|
@@ -606,8 +606,8 @@ Residual risk: these changes have unit coverage but still need a live-game smoke
 
 - `npm run typecheck` — pass
 - `npm run lint` — pass
-- `npm test` — 139 files / 1173 tests pass
-- `npm run build` — pass, `2.0.17-salta.347`
+- `npm test` — 140 files / 1194 tests pass
+- `npm run build` — pass, `2.0.17-salta.349`
 
 ---
 
@@ -1829,3 +1829,34 @@ Root causes and fixes recorded from real user logs (`B.log`, `C.log`, `A.log`) a
 - **Interaction diagnostics:** the main world posts `V2_MINIGAME_TRACE` lines through the content script into the extension log. Terminal Hack records the detected field sizes/combination count/build time, each submitted combination with solve/submit timings, and each response (or response timeout) with the parsed attempts and log tail. The timeout message also carries solve/submit/wait timings inline.
 - **Stuck notice repair:** `V2_MINIGAME_STUCK` and the new `V2_MINIGAME_TRACE` are now accepted by the content-notice schema, so the existing page-reload recovery for stuck minigame rooms is reachable again.
 - **Verification:** typecheck, lint, build and Vitest (139 files / 1173 tests) pass at local build `2.0.17-salta.347`.
+
+
+---
+
+# Part 104 — Terminal Hack planner rewrite and submit-path throttling fix (unreleased)
+
+- **Corrected diagnosis:** the previous investigation attributed the 100-second Terminal Hack failures to combination explosion and a `size²` distance matrix exhausting memory. That does not hold: the game has four fields with three options each, so the model has 81 combinations and the distance matrix is 6,561 bytes. The failure was an exponential planner plus timer-throttled keystrokes plus a session lock that could not heal.
+- **Greedy planner:** `ConfigHackSolver` no longer runs a minimax with a per-move deadline. Because the only feedback is the mismatch count, a guess partitions the candidates by Hamming distance, and choosing the guess with the smallest worst-case group solves all 81 answers within five attempts — four is provably impossible, so greedy is worst-case optimal here. A move now costs `81 × candidates` distance lookups and completes well under a millisecond, which removes the need for the 4-second search budget, the memo table and the timeout fallback path.
+- **Tie-breaks matter:** ties prefer a guess that is still a candidate, then the smallest sum of squared group sizes, then the lowest index. Dropping the squared-sum tie-break raises the worst case to six attempts; restricting guesses to the remaining candidates leaves three answers unsolved. Both are covered by regression tests.
+- **Bounded exact search:** when the player has already spent attempts by hand (`left <= 4`), greedy coverage is worse than optimal play (11/81 versus 19/81 at three attempts left). A node-capped exact search runs only for `left <= 4` with at most 128 candidates, and falls back to greedy when the 20,000-node budget runs out.
+- **Model guards:** `TERMINAL_HACK_MODEL` mirrors the fixed 4 × 3 field set and is used only when the log lines do not render; the DOM log stays authoritative. `MAX_CONFIG_HACK_COMBOS` (4096) rejects a corrupt or changed model before allocating a distance matrix, out-of-range mismatch values are ignored instead of emptying the candidate set, and a field line rendered twice in a row is dropped rather than inflating the field count.
+- **Submit path throttling:** `submitGuess` no longer spaces keystrokes with 1 ms and 20 ms `setTimeout` delays. Chrome clamps timers in background tabs to about one second, so a single submit could take 20-40 seconds. The submit path now yields with a `MessageChannel` task (not a timer, so not clamped) and waits for the field value to actually change instead of sleeping. Field values are read in one pass and validated against the expected count and the field's option list, so a changed markup fails loudly instead of submitting a wrong combination.
+- **Response attribution:** a new attempt only counts when its echoed values match the submitted guess, so a manual guess or a stale echo cannot corrupt the candidate set.
+- **Win/lose race:** `waitForNewAttempt` used to return "no response" as soon as the window disappeared, which reported a win as a failure when the game removed the UI before the log could be re-read. A closed window now resolves as `closed`, and a win is claimed when the last observed attempt was ours and matched.
+- **Cumulative budget:** `solveConfigHack` runs on one deadline for the whole round instead of restarting a per-attempt search budget, and checks it before every submit. Success returns immediately after a two-second close wait, replacing the ten-second wait that held the session lock.
+- **Session fencing:** `MinigameSession` carries an id, `startedAt`, `hardDeadline` and a `revoked` flag. Every DOM operation re-checks liveness, so a revoked run cannot keep driving the page while a new one starts. A run that outlives its hard deadline is revoked and its slot cleared.
+- **Request-scoped cancel:** `game.solveMinigame` accepts a `requestId` and `game.cancelMinigame` only aborts the matching run, so a bridge timeout cannot kill the run that replaced it. Cancelling on `{ok: true, solved: false}` remains wrong and is still not done.
+- **Auto-solver watchdog and cooldown:** the auto tick records `startedAt` instead of a bare boolean, so a tick parked on an await that never resolves is reset after two minutes. Three consecutive *business* failures (model mismatch, no fitting combination, unreadable response, failed submit) pause Terminal Hack auto-solve for ten minutes; timeouts and closed windows do not count, and changing the settings clears the cooldown.
+- **Open items:** `submitGuess` still assumes `fields.length` presses of ArrowLeft land on the first field; on a wrapping focus ring this fails verification and reports a failed submit rather than submitting a wrong combination. `dispatchKey` still emits keydown, keypress and keyup for parity with the previous behaviour; if the game ever handles two of them, a single press would step twice. Both need a manual pass against the live game.
+- **Verification:** typecheck, lint and build pass at local build `2.0.17-salta.347`. Vitest reports 139 files / 1189 tests with one failure, `ui/update-check-architecture.test.ts`, which is a pre-existing Windows-only bug (`path.endsWith('/useSettings.ts')` never matches a backslash-joined path) unrelated to this change and green on the Linux CI runner.
+
+
+---
+
+# Part 105 — Independent in-mission decision switch
+
+- **Setting:** `mercDecisionAutoEnabled` (default true) is a master gate independent of `autoExpeditionEnabled`. Auto decision still requires an effective rule: score mode, or a simple policy other than `off`.
+- **Decision-only cycle:** when Auto Expedition is off and the switch is on, `ExpeditionCycle.runDecisionsOnly` polls the expedition overview, follows the existing 30-second manual window, responds with the configured mode/policy, and reschedules itself every 60 seconds. It never pays, launches or claims expeditions.
+- **Scheduling:** enabling the switch (or changing mode/policy to an active rule) starts the decision check; disabling it while Auto Expedition is off clears the decision retry alarm. Turning Auto Expedition off with the decision switch on schedules a decision retry instead of stopping decisions. Bootstrap and Helper Mode restore follow the same rules.
+- **UI:** the Auto Expedition → In-mission decisions fold gains an `Auto-respond to in-mission decisions` switch that stays usable when Auto Expedition is off, plus a second InfoTip explaining the independent switch. Auto countdowns and Auto badges are hidden when the switch is off.
+- **Verification:** typecheck, lint, build and Vitest (140 files / 1194 tests) pass at local build `2.0.17-salta.349`.

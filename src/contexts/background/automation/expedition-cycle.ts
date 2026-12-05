@@ -10,6 +10,7 @@ import {
 } from '../../../domains/expeditions/model.js';
 import type { SettingsV1 } from '../../../contracts/storage.js';
 import { isMysteryEggPayout } from '../../../application/expeditions/mystery-egg.js';
+import { mercDecisionAutoActive } from '../../../application/expeditions/decision-settings.js';
 import {
     EXPEDITION_NETWORK_RETRY_DELAYS_MS,
     isTransientExpeditionFailure,
@@ -47,6 +48,11 @@ export class ExpeditionCycle {
 
     async run(options: { readonly force?: boolean } = {}): Promise<void> {
         if (this.state.running) return;
+        const initial = await this.deps.settings.get();
+        if (!initial.autoExpeditionEnabled) {
+            await this.runDecisionsOnly();
+            return;
+        }
         this.state.running = true;
         const owner = `auto-expedition:${crypto.randomUUID()}`;
         const lease = await this.deps.state.acquireLease('auto-expedition', owner, 10 * 60_000);
@@ -522,6 +528,75 @@ export class ExpeditionCycle {
         }
     }
 
+    /**
+     * Decision-only cycle used when Auto Expedition is off but the independent
+     * in-mission decision switch is on. It never launches, pays or claims.
+     */
+    async runDecisionsOnly(): Promise<void> {
+        if (this.state.running) return;
+        const initial = await this.deps.settings.get();
+        if (initial.helperMode || initial.autoExpeditionEnabled || !mercDecisionAutoActive(initial)) return;
+        this.state.running = true;
+        const owner = `auto-expedition:${crypto.randomUUID()}`;
+        const lease = await this.deps.state.acquireLease('auto-expedition', owner, 10 * 60_000);
+        if (!lease) {
+            this.state.running = false;
+            const now = this.deps.clock.now();
+            this.deps.scheduler.create(AUTO_EXPEDITION_RETRY_ALARM, { when: now + AUTO_EXPEDITION_LEASE_RETRY_MS });
+            this.deps.logger.info('auto-expedition', 'Decision check skipped: lease held by another worker; retrying shortly');
+            return;
+        }
+        try {
+            const current = await this.deps.settings.get();
+            if (current.helperMode || current.autoExpeditionEnabled || !mercDecisionAutoActive(current)) return;
+            const home = jobMarketByKey('home');
+            if (!home) return;
+            const overview = await readWithRetry(
+                () => this.deps.service.overview(home.marketId, { includeMercenaries: false, includeConfig: false }),
+                3,
+            );
+            if (!overview.ok) {
+                const now = this.deps.clock.now();
+                this.deps.scheduler.create(AUTO_EXPEDITION_RETRY_ALARM, { when: now + AUTO_EXPEDITION_CONNECTION_RETRY_MS });
+                this.deps.logger.warn('auto-expedition', 'Decision check could not read expeditions', {
+                    code: overview.error.code,
+                    message: overview.error.message,
+                });
+                return;
+            }
+            this.state.lastViewAt = this.deps.clock.now();
+            const handling = await this.handleDecisionState(home.marketId, overview.value.decisions, current);
+            if (handling.waiting) return;
+            if (overview.value.decisions.length === 0) this.state.lastDecision = null;
+            this.state.last = {
+                at: this.deps.clock.now(),
+                decisions: overview.value.decisions.length,
+                launched: false,
+                error: null,
+                message: handling.responded > 0
+                    ? 'Auto-responded to in-mission decision'
+                    : 'No pending in-mission decisions',
+            };
+            const latest = await this.deps.settings.get();
+            if (latest.helperMode || latest.autoExpeditionEnabled || !mercDecisionAutoActive(latest)) return;
+            const nextAt = this.deps.clock.now() + AUTO_EXPEDITION_ACTIVE_RETRY_MS;
+            await this.deps.state.set('auto-expedition', {
+                phase: 'idle',
+                runId: null,
+                nextActionAt: nextAt,
+                lastError: null,
+                payload: {
+                    last: this.state.last,
+                    ...(this.state.lastDecision ? { decision: this.state.lastDecision } : {}),
+                },
+            });
+            this.deps.scheduler.create(AUTO_EXPEDITION_RETRY_ALARM, { when: nextAt });
+        } finally {
+            this.state.running = false;
+            await this.deps.state.releaseLease('auto-expedition', owner);
+        }
+    }
+
     private async handleDecisionState(
         _marketId: string,
         decisions: readonly ExpeditionDecision[],
@@ -534,7 +609,7 @@ export class ExpeditionCycle {
         const sameDecision = existing?.id === decision.id && existing.expeditionId === decision.expeditionId;
         const firstSeenAt = sameDecision ? existing!.firstSeenAt : now;
         const deadlineMs = decision.deadline ? Date.parse(decision.deadline) : Number.NaN;
-        const autoEnabled = current.mercDecisionMode === 'score' || current.mercDecisionPolicy !== 'off';
+        const autoEnabled = mercDecisionAutoActive(current);
         const autoRespondAt = autoEnabled
             ? Math.max(now, Number.isFinite(deadlineMs) ? Math.min(deadlineMs - 30_000, firstSeenAt + 30_000) : firstSeenAt + 30_000)
             : null;
@@ -754,5 +829,9 @@ export class ExpeditionCycle {
             payload: { last: this.state.last },
         });
         this.deps.logger.warn('auto-expedition', `Auto Expedition disabled: ${reason}`);
+        const current = await this.deps.settings.get();
+        if (!current.helperMode && mercDecisionAutoActive(current)) {
+            this.deps.scheduler.create(AUTO_EXPEDITION_RETRY_ALARM, { when: this.deps.clock.now() + AUTO_EXPEDITION_ACTIVE_RETRY_MS });
+        }
     }
 }

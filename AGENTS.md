@@ -16,7 +16,16 @@ npm test                # Vitest
 npm run lint            # oxlint src
 npm run build           # build extension -> dist/
 npm run build:min       # minified build -> dist/
+npm run bump:build      # increment cor3Fork.build in package.json
 ```
+
+## Build number
+
+Every change to extension source must increment `cor3Fork.build` in `package.json` with `npm run bump:build`, then rebuild so `dist/manifest.json` carries the new `version_name` (`<version>-<releaseLabel>.<build>`).
+
+- The counter is how local builds are told apart; without it two different builds load as the same extension version and a stale `dist/` is indistinguishable from a fresh one.
+- Docs-only changes do not need a bump. Anything under `src/` does.
+- Release tags use the tag version without the local counter.
 
 ## Hard rules
 
@@ -30,6 +39,7 @@ npm run build:min       # minified build -> dist/
 8. Do not use a global event bus or service locator.
 9. Do not edit architecture decisions silently; add an ADR/open item instead.
 10. Do not recreate the v1 static path table in new code.
+11. Every change under `src/` bumps `cor3Fork.build` before the final build.
 
 ## Architecture
 
@@ -54,5 +64,6 @@ Background context composition and per-domain modules:
 - tests pass
 - lint passes
 - build passes
+- `cor3Fork.build` bumped for any `src/` change, and `dist/manifest.json` rebuilt from it
 - behavior parity is checked for any replaced feature
 - docs/ADR updated for cross-cutting changes
