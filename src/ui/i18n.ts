@@ -39,6 +39,7 @@ const EN = {
     'nav.game': 'Game',
     'nav.settings': 'Settings',
     'nav.developer': 'Developer',
+    'nav.faq': 'FAQ',
 
     'settings.title': 'Settings',
     'settings.basic.title': 'Basic settings',
@@ -223,6 +224,7 @@ const ZH: Dictionary = {
     'nav.game': '游戏',
     'nav.settings': '设置',
     'nav.developer': '开发者',
+    'nav.faq': '常见问题',
 
     'settings.title': '设置',
     'settings.basic.title': '基本设置',

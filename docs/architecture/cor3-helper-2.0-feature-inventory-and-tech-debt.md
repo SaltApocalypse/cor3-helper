@@ -5,10 +5,10 @@
 - **Method:** static source review of popup, content scripts, MAIN-world hooks, background scheduler, bridge contracts, tests, build/release config, and architecture docs
 - **Status legend for v1 → v2:** `Implemented` = equivalent user capability exists; `Partial` = core exists but visible scope/behavior differs; `Missing` = no counterpart found; `Unknown` = cannot confirm without runtime QA
 - **Caveat:** this is not a runtime parity sign-off. The 2.0 release line is complete; local builds use `<version>-salta.<build>`. Historical sections retain their original development labels.
-- **Last verified:** 2026-12-06 against build `2.0.17-salta.352`
-- **Current verification:** `npm run typecheck`, `npm run lint`, `npm test` (141 files / 1200 tests) and `npm run build` all pass.
+- **Last verified:** 2026-12-06 against build `2.0.17-salta.353`
+- **Current verification:** `npm run typecheck`, `npm run lint`, `npm test` (142 files / 1202 tests) and `npm run build` all pass.
 
-## Current completion snapshot (build `2.0.17-salta.352`)
+## Current completion snapshot (build `2.0.17-salta.353`)
 
 | Metric | Value |
 |---|---|
@@ -606,8 +606,8 @@ Residual risk: these changes have unit coverage but still need a live-game smoke
 
 - `npm run typecheck` — pass
 - `npm run lint` — pass
-- `npm test` — 141 files / 1200 tests pass
-- `npm run build` — pass, `2.0.17-salta.352`
+- `npm test` — 142 files / 1202 tests pass
+- `npm run build` — pass, `2.0.17-salta.353`
 
 ---
 
@@ -1881,3 +1881,14 @@ Root causes and fixes recorded from real user logs (`B.log`, `C.log`, `A.log`) a
 - **Drone archive shapes:** archived drone rewards are now read from `loot`, `containerData`, `container`, `rewards` or an `items` wrapper, matching the mercenary archive mapping. Rarity lookup accepts `tier`, `rarity`, `tierName`, `tierId`, object-shaped tiers and nested `itemConfig`/`details` objects.
 - **Rendering:** `LootList` uses the shared `v2-tier` chip and localized tier label for both expedition types.
 - **Verification:** typecheck, lint, build and Vitest (141 files / 1200 tests) pass at local build `2.0.17-salta.352`.
+
+
+---
+
+# Part 108 — FAQ page
+
+- **Navigation:** a final `FAQ` / `常见问题` page is appended after the existing tabs. It stays available in Helper Mode.
+- **Content:** the three questions from `QA.md` are stored in `src/ui/faq-content.ts` with matching English and Chinese text, so the page follows the selected UI language while the Chinese wording stays identical to QA.md.
+- **Layout:** the search field is at the top, followed by one non-sortable card per question. Search is case-insensitive and matches both question and answer text in either language.
+- **Rendering:** answers support the `**bold**` emphasis used by QA.md and preserve paragraph whitespace.
+- **Verification:** typecheck, lint, build and Vitest (142 files / 1202 tests) pass at local build `2.0.17-salta.353`.

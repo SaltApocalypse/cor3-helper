@@ -23,6 +23,7 @@ import { useValuable } from './hooks/useValuable.js';
 import { AutomationPanel } from './panels/AutomationPanel.js';
 import { DeveloperPanel } from './panels/DeveloperPanel.js';
 import { GamePanel } from './panels/GamePanel.js';
+import { FaqPage } from '../pages/FaqPage.js';
 import { OverviewPanel } from './panels/OverviewPanel.js';
 import { ProgressPanel } from './panels/ProgressPanel.js';
 import { SettingsPanel } from './panels/SettingsPanel.js';
@@ -201,7 +202,7 @@ export function SidePanelApp({ portal, windowMode = false }: SidePanelAppProps) 
     }, [settings.helperMode, activePage]);
 
     // Clock used by the countdowns on the overview, game and automation pages.
-    usePolling(() => setNow(Date.now()), 1000, { enabled: activePage !== 'settings' && activePage !== 'developer' });
+    usePolling(() => setNow(Date.now()), 1000, { enabled: activePage !== 'settings' && activePage !== 'developer' && activePage !== 'faq' });
 
     return (
         <LanguageProvider language={settings.language}>
@@ -264,6 +265,8 @@ export function SidePanelApp({ portal, windowMode = false }: SidePanelAppProps) 
                         now={now}
                     />
                 ) : null}
+
+                {activePage === 'faq' ? <FaqPage /> : null}
 
                 {activePage === 'automation' ? (
                     <AutomationPanel

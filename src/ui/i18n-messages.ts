@@ -7,6 +7,13 @@
  */
 export const ZH_MESSAGES: Readonly<Record<string, string>> = {
     // Shared controls
+    'Frequently asked questions': '常见问题',
+    'Answers to common questions about Helper Mode, refreshing and automation.': '关于辅助模式、刷新和自动化的常见疑问。',
+    'Search questions': '搜索问题',
+    'Search questions...': '搜索问题...',
+    'No matching questions.': '没有匹配的问题。',
+    'No questions match "{query}".': '没有匹配“{query}”的问题。',
+
     'Close': '关闭',
     'More information': '更多信息',
     'Information': '信息',

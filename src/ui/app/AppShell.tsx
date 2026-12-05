@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { BrandHeader } from '../components/BrandHeader.js';
 import { t, type UiLanguage } from '../i18n.js';
 
-export type PopupPage = 'overview' | 'progress' | 'automation' | 'game' | 'settings' | 'developer';
+export type PopupPage = 'overview' | 'progress' | 'automation' | 'game' | 'settings' | 'developer' | 'faq';
 export interface AppShellProps {
     readonly language: UiLanguage;
     readonly authenticated: boolean;
@@ -35,6 +35,7 @@ export function AppShell({
         ['game', t(language, 'nav.game')],
         ['settings', t(language, 'nav.settings')],
         ...(developerMode ? [['developer', t(language, 'nav.developer')] as const] : []),
+        ['faq', t(language, 'nav.faq')],
     ];
     return (
         <main class={`v2-shell${windowMode ? ' v2-window-shell' : ''}`}>
