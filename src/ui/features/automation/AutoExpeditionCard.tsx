@@ -188,6 +188,7 @@ function LootList({ loot, idPrefix }: {
     readonly loot: readonly { readonly name: string; readonly quantity: number; readonly tier: string | null; readonly imageUrl: string | null }[];
     readonly idPrefix: string;
 }) {
+    const tr = useT();
     if (loot.length === 0) return null;
     return (
         <div class="v2-expedition-history-loot">
@@ -196,7 +197,7 @@ function LootList({ loot, idPrefix }: {
                     {item.imageUrl ? <img src={item.imageUrl} alt="" loading="lazy" /> : null}
                     <span>{item.name}</span>
                     {item.quantity > 1 ? <strong>×{item.quantity}</strong> : null}
-                    {item.tier ? <span class={tierTagClass(item.tier)}>{item.tier}</span> : null}
+                    {item.tier ? <span class={`v2-tier ${tierTagClass(item.tier)}`}>{tr(item.tier)}</span> : null}
                 </span>
             ))}
         </div>
@@ -412,7 +413,10 @@ export function AutoExpeditionCard({
         : null;
     const droneEvent = drone?.event ?? null;
     const dronePolicy = (settings?.droneDecisionPolicy ?? 'off') as DroneDecisionPolicy;
-    const droneAutoOption = droneEvent
+    const droneDecisionAutoSwitch = settings?.droneDecisionAutoEnabled ?? true;
+    const droneAutoDecisionEnabled = droneDecisionAutoSwitch
+        && (droneDecisionMode === 'score' || dronePolicy !== 'off');
+    const droneAutoOption = droneAutoDecisionEnabled && droneEvent
         ? (droneDecisionMode === 'score'
             ? chooseScoredDroneEventOption(droneEvent, { loot: droneDecisionLoot, risk: droneDecisionRisk })
             : chooseDroneEventOption(droneEvent, dronePolicy))
@@ -1149,6 +1153,22 @@ export function AutoExpeditionCard({
                         open={droneDecisionOpen}
                         onToggle={() => updatePanelOpen('auto-expedition.drone.decision', !droneDecisionOpen)}
                     >
+                        <div class="v2-expedition-setting-row v2-expedition-row-flush">
+                            <div class="v2-expedition-inline">
+                                <strong>{tr('Auto-respond to in-mission decisions')}</strong>
+                                <InfoTip
+                                    title={tr('Independent drone in-mission decisions')}
+                                    label={tr('About the independent drone decision switch')}
+                                    text={tr('The switch controls automatic responses to drone mission events. It works even when Auto Drone is disabled and still uses the selected decision mode and policy; set the policy to Off to keep manual control.')}
+                                />
+                            </div>
+                            <Switch
+                                checked={droneDecisionAutoSwitch}
+                                disabled={settings?.helperMode === true}
+                                label={tr('Auto-respond to in-mission decisions')}
+                                onClick={() => void updateSettings({ droneDecisionAutoEnabled: !droneDecisionAutoSwitch })}
+                            />
+                        </div>
                         <label class="v2-field">
                             <span>{tr('Decision mode')}</span>
                             <select

@@ -3,6 +3,7 @@ import type { AutomationRuntime } from './composition/automation.js';
 import { alarmRoutes } from './alarms.js';
 import { AUTO_DRONE_ALARM, AUTO_EXPEDITION_ALARM, AUTO_JOBS_LEGACY_ALARM, AUTO_MAIL_ALARM, AUTO_REFRESH_ALARM, AUTO_STASH_RENEW_ALARM } from './automation/alarm-ids.js';
 import { mercDecisionAutoActive } from '../../application/expeditions/decision-settings.js';
+import { droneDecisionAutoActive } from '../../application/drone/decision-settings.js';
 import { hasEnabledAutomation } from './automation/enabled.js';
 
 export async function restorePersistedState(core: CoreRuntime, automation: AutomationRuntime): Promise<void> {
@@ -67,6 +68,9 @@ export async function startSchedulers(core: CoreRuntime, automation: AutomationR
     }
     if (!current.autoExpeditionEnabled && mercDecisionAutoActive(current)) {
         void automation.expedition.run({ force: true });
+    }
+    if (!current.autoDroneEnabled && droneDecisionAutoActive(current)) {
+        void automation.drone.run();
     }
     if (current.autoDroneEnabled) {
         const last = automation.drone.lastRun();

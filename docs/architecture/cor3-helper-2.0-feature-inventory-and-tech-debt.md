@@ -5,10 +5,10 @@
 - **Method:** static source review of popup, content scripts, MAIN-world hooks, background scheduler, bridge contracts, tests, build/release config, and architecture docs
 - **Status legend for v1 → v2:** `Implemented` = equivalent user capability exists; `Partial` = core exists but visible scope/behavior differs; `Missing` = no counterpart found; `Unknown` = cannot confirm without runtime QA
 - **Caveat:** this is not a runtime parity sign-off. The 2.0 release line is complete; local builds use `<version>-salta.<build>`. Historical sections retain their original development labels.
-- **Last verified:** 2026-12-06 against build `2.0.17-salta.350`
-- **Current verification:** `npm run typecheck`, `npm run lint`, `npm test` (140 files / 1194 tests) and `npm run build` all pass.
+- **Last verified:** 2026-12-06 against build `2.0.17-salta.351`
+- **Current verification:** `npm run typecheck`, `npm run lint`, `npm test` (141 files / 1199 tests) and `npm run build` all pass.
 
-## Current completion snapshot (build `2.0.17-salta.350`)
+## Current completion snapshot (build `2.0.17-salta.351`)
 
 | Metric | Value |
 |---|---|
@@ -606,8 +606,8 @@ Residual risk: these changes have unit coverage but still need a live-game smoke
 
 - `npm run typecheck` — pass
 - `npm run lint` — pass
-- `npm test` — 140 files / 1194 tests pass
-- `npm run build` — pass, `2.0.17-salta.350`
+- `npm test` — 141 files / 1199 tests pass
+- `npm run build` — pass, `2.0.17-salta.351`
 
 ---
 
@@ -1860,3 +1860,14 @@ Root causes and fixes recorded from real user logs (`B.log`, `C.log`, `A.log`) a
 - **Scheduling:** enabling the switch (or changing mode/policy to an active rule) starts the decision check; disabling it while Auto Expedition is off clears the decision retry alarm. Turning Auto Expedition off with the decision switch on schedules a decision retry instead of stopping decisions. Bootstrap and Helper Mode restore follow the same rules.
 - **UI:** the Auto Expedition → In-mission decisions fold gains an `Auto-respond to in-mission decisions` switch that stays usable when Auto Expedition is off, with the InfoTip explaining the independent switch placed next to the option title. Auto countdowns and Auto badges are hidden when the switch is off.
 - **Verification:** typecheck, lint, build and Vitest (140 files / 1194 tests) pass at local build `2.0.17-salta.350`.
+
+
+---
+
+# Part 106 — Independent drone decisions and history rarity tags
+
+- **Drone decision switch:** `droneDecisionAutoEnabled` (default true) mirrors the mercenary switch. When Auto Drone is off but the switch and an effective mode/policy are active, `AutoDroneCoordinator.runDecisionsOnly` resolves pending drone events and reschedules every 60 seconds without repairing or launching missions.
+- **Scheduling:** the switch starts or stops the decision-only retry chain, survives Auto Drone being disabled, is restored with Helper Mode, and is started from bootstrap when Auto Drone is off. Normal Auto Drone runs also respect the switch and leave events for manual choice when it is off.
+- **UI:** the Drone tab's In-mission decisions fold gains an `Auto-respond to in-mission decisions` switch with the independent-switch InfoTip beside the option title. Auto-choice badges are hidden when the switch is off.
+- **History rarity:** drone archived loot now normalizes `tier`, `rarity`, `tierName`, `tierId` and object-shaped tier values, and `LootList` renders the shared `v2-tier` chip plus localized tier name. Both mercenary and drone history now match the Game → Inventory rarity style.
+- **Verification:** typecheck, lint, build and Vitest (141 files / 1199 tests) pass at local build `2.0.17-salta.351`.

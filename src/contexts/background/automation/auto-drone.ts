@@ -5,6 +5,7 @@ import type { DroneAutoService } from '../../../application/drone/auto.js';
 import { DRONE_EXPEDITION_PROFILE } from '../../../domains/expeditions/profiles.js';
 import type { AutomationLogger, SchedulerPort, SettingsPort } from '../../../application/automation/ports.js';
 import { AUTO_DRONE_ALARM, AUTO_DRONE_RETRY_ALARM } from './alarm-ids.js';
+import { droneDecisionAutoActive } from '../../../application/drone/decision-settings.js';
 
 export interface AutoDroneLast {
     readonly at: number;
@@ -101,11 +102,95 @@ export class AutoDroneCoordinator {
         const next = await this.deps.settings.update({ autoDroneEnabled: false });
         await this.deps.scheduler.clear(AUTO_DRONE_ALARM);
         await this.deps.scheduler.clear(AUTO_DRONE_RETRY_ALARM);
+        await this.scheduleDecisionRetryIfActive();
         return next;
+    }
+
+    private async scheduleDecisionRetryIfActive(): Promise<void> {
+        const current = await this.deps.settings.get();
+        if (!current.helperMode && !current.autoDroneEnabled && droneDecisionAutoActive(current)) {
+            this.deps.scheduler.create(AUTO_DRONE_RETRY_ALARM, { when: this.deps.clock.now() + AUTO_DRONE_ACTIVE_RETRY_MS });
+        }
+    }
+
+    /**
+     * Event-only cycle used when Auto Drone is off but the independent drone
+     * decision switch is on. It never repairs or launches missions.
+     */
+    async runDecisionsOnly(): Promise<void> {
+        if (this.running) return;
+        const initial = await this.deps.settings.get();
+        if (initial.helperMode || initial.autoDroneEnabled || !droneDecisionAutoActive(initial)) return;
+        this.running = true;
+        const owner = `auto-drone:${crypto.randomUUID()}`;
+        const lease = await this.deps.state.acquireLease('auto-drone', owner, 10 * 60_000);
+        if (!lease) {
+            this.running = false;
+            this.deps.scheduler.create(AUTO_DRONE_RETRY_ALARM, { when: this.deps.clock.now() + AUTO_DRONE_ACTIVE_RETRY_MS });
+            this.deps.logger.info('auto-drone', 'Drone decision check skipped: lease held by another worker; retrying shortly');
+            return;
+        }
+        try {
+            const current = await this.deps.settings.get();
+            if (current.helperMode || current.autoDroneEnabled || !droneDecisionAutoActive(current)) return;
+            const storedState = await this.deps.state.get('auto-drone');
+            const storedEvents = Array.isArray(storedState.payload.processedEventIds)
+                ? storedState.payload.processedEventIds.filter((id): id is string => typeof id === 'string')
+                : [];
+            const result = await this.deps.droneAuto.runOnce({
+                repairEnabled: false,
+                repairThreshold: current.droneRepairThreshold,
+                repairOnCharge: false,
+                decisionPolicy: current.droneDecisionPolicy,
+                decisionAutoEnabled: true,
+                decisionMode: current.droneDecisionMode,
+                decisionWeights: { loot: current.droneDecisionScoreLoot, risk: current.droneDecisionScoreRisk },
+                locationId: current.droneLocationId,
+                goalId: current.droneGoalId,
+                targetLocationConfigId: DRONE_EXPEDITION_PROFILE.locationConfigId,
+                targetMissionConfigId: DRONE_EXPEDITION_PROFILE.missionConfigId,
+                autoSendEnabled: false,
+                processedEventIds: new Set(storedEvents),
+            }, { decisionsOnly: true });
+            const transient = !result.ok && isTransientDroneFailure(result.error.code, result.error.message);
+            this.last = result.ok
+                ? { at: this.deps.clock.now(), status: result.value.status, message: result.value.message }
+                : { at: this.deps.clock.now(), status: transient ? 'waiting' : 'error', message: result.error.message };
+            this.deps.logger[result.ok || transient ? 'info' : 'warn'](
+                'auto-drone',
+                `Drone decision check finished: ${this.last.status} — ${this.last.message}`,
+                { status: this.last.status, message: this.last.message },
+            );
+            const processedEvents = result.ok && result.value.eventId
+                ? [...new Set([...storedEvents, result.value.eventId])].slice(-100)
+                : storedEvents;
+            await this.deps.state.set('auto-drone', {
+                phase: 'idle',
+                nextActionAt: this.deps.clock.now() + AUTO_DRONE_ACTIVE_RETRY_MS,
+                lastError: result.ok || transient ? null : result.error.message,
+                payload: {
+                    processedEventIds: processedEvents,
+                    last: this.last,
+                    activeMissionId: null,
+                },
+            });
+            const latest = await this.deps.settings.get();
+            if (!latest.helperMode && !latest.autoDroneEnabled && droneDecisionAutoActive(latest)) {
+                this.deps.scheduler.create(AUTO_DRONE_RETRY_ALARM, { when: this.deps.clock.now() + AUTO_DRONE_ACTIVE_RETRY_MS });
+            }
+        } finally {
+            this.running = false;
+            await this.deps.state.releaseLease('auto-drone', owner);
+        }
     }
 
     async run(): Promise<void> {
         if (this.running) return;
+        const initial = await this.deps.settings.get();
+        if (!initial.autoDroneEnabled) {
+            await this.runDecisionsOnly();
+            return;
+        }
         this.running = true;
         const owner = `auto-drone:${crypto.randomUUID()}`;
         const lease = await this.deps.state.acquireLease('auto-drone', owner, 10 * 60_000);
@@ -133,6 +218,7 @@ export class AutoDroneCoordinator {
                 repairThreshold: current.droneRepairThreshold,
                 repairOnCharge: current.droneRepairOnCharge,
                 decisionPolicy: current.droneDecisionPolicy,
+                decisionAutoEnabled: current.droneDecisionAutoEnabled,
                 decisionMode: current.droneDecisionMode,
                 decisionWeights: { loot: current.droneDecisionScoreLoot, risk: current.droneDecisionScoreRisk },
                 locationId: current.droneLocationId,
@@ -179,6 +265,7 @@ export class AutoDroneCoordinator {
                     await this.deps.settings.update({ autoDroneEnabled: false });
                     await this.deps.scheduler.clear(AUTO_DRONE_ALARM);
                     await this.deps.scheduler.clear(AUTO_DRONE_RETRY_ALARM);
+                    await this.scheduleDecisionRetryIfActive();
                     this.deps.logger.warn('auto-drone', 'Auto Drone disabled after payment failure', { reason: result.value.message });
                 }
             }
@@ -186,6 +273,7 @@ export class AutoDroneCoordinator {
                 await this.deps.settings.update({ autoDroneEnabled: false });
                 await this.deps.scheduler.clear(AUTO_DRONE_ALARM);
                 await this.deps.scheduler.clear(AUTO_DRONE_RETRY_ALARM);
+                await this.scheduleDecisionRetryIfActive();
                 this.deps.logger.warn('auto-drone', 'Auto Drone disabled because the drone is destroyed', { reason: result.value.message });
             }
             if (result.ok && result.value.status === 'rate-limited') {

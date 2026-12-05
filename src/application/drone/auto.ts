@@ -17,6 +17,7 @@ export interface DroneAutomationSettings {
     readonly repairThreshold: number;
     readonly repairOnCharge: boolean;
     readonly decisionPolicy: DroneDecisionPolicy;
+    readonly decisionAutoEnabled?: boolean;
     readonly decisionMode?: 'simple' | 'score';
     readonly decisionWeights?: DroneDecisionWeights;
     readonly locationId: string | null;
@@ -32,6 +33,7 @@ export const DEFAULT_DRONE_AUTOMATION_SETTINGS: DroneAutomationSettings = {
     repairThreshold: 60,
     repairOnCharge: false,
     decisionPolicy: 'off',
+    decisionAutoEnabled: true,
     decisionMode: 'simple',
     decisionWeights: { loot: 3, risk: -2 },
     locationId: null,
@@ -58,15 +60,20 @@ export class DroneAutoService {
         private readonly trace?: (message: string, data?: unknown) => void,
     ) {}
 
-    async runOnce(settings: DroneAutomationSettings = DEFAULT_DRONE_AUTOMATION_SETTINGS): Promise<Result<DroneAutomationResult, { readonly code: string; readonly message: string }>> {
-        const completed = await this.drone.completedMission();
-        if (completed.ok && completed.value) {
-            this.trace?.('Drone completed mission detected', { missionId: completed.value.missionId, loot: completed.value.lootCount });
-            return ok({
-                status: 'completed',
-                message: `Mission ${completed.value.missionId} completed; loot is waiting in the mailbox`,
-                missionId: completed.value.missionId,
-            });
+    async runOnce(
+        settings: DroneAutomationSettings = DEFAULT_DRONE_AUTOMATION_SETTINGS,
+        options: { readonly decisionsOnly?: boolean } = {},
+    ): Promise<Result<DroneAutomationResult, { readonly code: string; readonly message: string }>> {
+        if (options.decisionsOnly !== true) {
+            const completed = await this.drone.completedMission();
+            if (completed.ok && completed.value) {
+                this.trace?.('Drone completed mission detected', { missionId: completed.value.missionId, loot: completed.value.lootCount });
+                return ok({
+                    status: 'completed',
+                    message: `Mission ${completed.value.missionId} completed; loot is waiting in the mailbox`,
+                    missionId: completed.value.missionId,
+                });
+            }
         }
         const event = await this.drone.latestEvent();
         this.trace?.('Drone event check', {
@@ -76,7 +83,9 @@ export class DroneAutoService {
             options: event.ok ? event.value?.options.length ?? 0 : 0,
             policy: settings.decisionPolicy,
         });
-        if (event.ok && event.value && !settings.processedEventIds?.has(event.value.eventId)) {
+        const decisionAutoEnabled = settings.decisionAutoEnabled !== false
+            && ((settings.decisionMode ?? 'simple') === 'score' || settings.decisionPolicy !== 'off');
+        if (decisionAutoEnabled && event.ok && event.value && !settings.processedEventIds?.has(event.value.eventId)) {
             const option = (settings.decisionMode ?? 'simple') === 'score'
                 ? chooseScoredDroneEventOption(event.value, settings.decisionWeights ?? { loot: 3, risk: -2 })
                 : chooseDroneEventOption(event.value, settings.decisionPolicy);
@@ -92,6 +101,9 @@ export class DroneAutoService {
                     ? { ok: true, value: { status: 'launched', message: `Resolved ${event.value.type}: ${option.label}`, missionId: event.value.missionId, eventId: event.value.eventId } }
                     : { ok: false, error: resolved.error };
             }
+        }
+        if (options.decisionsOnly === true) {
+            return ok({ status: 'idle', message: 'No pending drone decision', missionId: null });
         }
         const view = await this.drone.view();
         if (!view.ok) return view;

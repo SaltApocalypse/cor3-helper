@@ -72,6 +72,8 @@ export const settingsV1Schema = z.object({
     droneRepairOnCharge: z.boolean().default(false),
     droneDecisionPolicy: z.enum(DECISION_POLICIES).default('off'),
     droneDecisionMode: z.enum(MERC_DECISION_MODES).default('simple'),
+    /** Independent master switch for auto-responding to drone mission events. */
+    droneDecisionAutoEnabled: z.boolean().default(true),
     /** v1 drone auto-decide defaults: loot 3, risk -2. */
     droneDecisionScoreLoot: z.number().int().min(-100).max(100).default(3),
     droneDecisionScoreRisk: z.number().int().min(-100).max(100).default(-2),

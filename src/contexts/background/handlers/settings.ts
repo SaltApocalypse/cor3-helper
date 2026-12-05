@@ -6,6 +6,7 @@ import type { AutomationRuntime } from '../composition/automation.js';
 import { AUTO_DRONE_ALARM, AUTO_DRONE_RETRY_ALARM, AUTO_EXPEDITION_ALARM, AUTO_EXPEDITION_RETRY_ALARM, AUTO_MAIL_ALARM, AUTO_REFRESH_ALARM } from '../automation/alarm-ids.js';
 import { hasEnabledAutomation } from '../automation/enabled.js';
 import { mercDecisionAutoActive } from '../../../application/expeditions/decision-settings.js';
+import { droneDecisionAutoActive } from '../../../application/drone/decision-settings.js';
 import { alarmRoutes } from '../alarms.js';
 
 export interface SettingsHandlerDeps {
@@ -39,6 +40,7 @@ async function applySettingsPatch(deps: SettingsHandlerDeps, patch: SettingsPatc
                 autoIceWallEnabled: current.autoIceWallEnabled,
                 autoSimpleDecryptEnabled: current.autoSimpleDecryptEnabled,
                 autoDroneEnabled: current.autoDroneEnabled,
+                droneDecisionAutoEnabled: current.droneDecisionAutoEnabled,
                 autoExpeditionEnabled: current.autoExpeditionEnabled,
                 mercDecisionAutoEnabled: current.mercDecisionAutoEnabled,
                 autoStashRenewEnabled: current.autoStashRenewEnabled,
@@ -54,6 +56,7 @@ async function applySettingsPatch(deps: SettingsHandlerDeps, patch: SettingsPatc
             autoFinishEnabled: false,
             autoDismissFailedJobsEnabled: false,
             autoDroneEnabled: false,
+            droneDecisionAutoEnabled: false,
             autoExpeditionEnabled: false,
             mercDecisionAutoEnabled: false,
             autoStashRenewEnabled: false,
@@ -117,6 +120,7 @@ async function applySettingsPatch(deps: SettingsHandlerDeps, patch: SettingsPatc
             autoJobs: next.autoJobsEnabled,
             autoFinish: next.autoFinishEnabled,
             autoDrone: next.autoDroneEnabled,
+            droneDecisionAuto: next.droneDecisionAutoEnabled,
             autoExpedition: next.autoExpeditionEnabled,
             mercDecisionAuto: next.mercDecisionAutoEnabled,
             autoStashRenew: next.autoStashRenewEnabled,
@@ -157,6 +161,18 @@ async function applySettingsPatch(deps: SettingsHandlerDeps, patch: SettingsPatc
             automation.scheduler.clear(AUTO_DRONE_RETRY_ALARM),
         ]);
     }
+    const droneDecisionChanged = 'droneDecisionAutoEnabled' in effective
+        || 'droneDecisionPolicy' in effective
+        || 'droneDecisionMode' in effective
+        || 'autoDroneEnabled' in effective
+        || 'helperMode' in effective;
+    if (droneDecisionChanged) {
+        if (!next.autoDroneEnabled && (!droneDecisionAutoActive(next) || next.helperMode)) {
+            await automation.scheduler.clear(AUTO_DRONE_RETRY_ALARM);
+        } else if (!next.helperMode && droneDecisionAutoActive(next)) {
+            void automation.drone.run();
+        }
+    }
     return ok(next);
 }
 
@@ -188,6 +204,7 @@ export function registerSettingsHandlers(server: CoreRuntime['server'], deps: Se
                 autoJobsEnabled: false,
                 autoFinishEnabled: false,
                 autoDroneEnabled: false,
+                droneDecisionAutoEnabled: false,
                 autoExpeditionEnabled: false,
                 mercDecisionAutoEnabled: false,
                 autoStashRenewEnabled: false,

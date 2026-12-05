@@ -3,8 +3,8 @@ import { settingsV1Schema } from '../../../contracts/storage.js';
 import { AUTO_DRONE_RETRY_ALARM } from './alarm-ids.js';
 import { AutoDroneCoordinator, isTransientDroneFailure, type AutoDroneDeps } from './auto-drone.js';
 
-function makeCoordinator(runOnce: ReturnType<typeof vi.fn>) {
-    const settings = settingsV1Schema.parse({ autoDroneEnabled: true, helperMode: false });
+function makeCoordinator(runOnce: ReturnType<typeof vi.fn>, overrides: Record<string, unknown> = {}) {
+    const settings = settingsV1Schema.parse({ autoDroneEnabled: true, helperMode: false, ...overrides });
     const scheduler = {
         create: vi.fn(),
         clear: vi.fn(async () => undefined),
@@ -28,6 +28,23 @@ function makeCoordinator(runOnce: ReturnType<typeof vi.fn>) {
     } as unknown as AutoDroneDeps;
     return { coordinator: new AutoDroneCoordinator(deps), scheduler, state };
 }
+
+describe('AutoDroneCoordinator decision-only cycle', () => {
+    it('checks drone events when Auto Drone is off and the switch is on', async () => {
+        const runOnce = vi.fn(async () => ({
+            ok: true as const,
+            value: { status: 'idle' as const, message: 'No pending drone decision', missionId: null },
+        }));
+        const { coordinator, scheduler } = makeCoordinator(runOnce, {
+            autoDroneEnabled: false,
+            droneDecisionAutoEnabled: true,
+            droneDecisionPolicy: 'loot',
+        });
+        await coordinator.run();
+        expect(runOnce).toHaveBeenCalledWith(expect.objectContaining({ decisionAutoEnabled: true }), { decisionsOnly: true });
+        expect(scheduler.create).toHaveBeenCalledWith(AUTO_DRONE_RETRY_ALARM, { when: 61_000 });
+    });
+});
 
 describe('AutoDroneCoordinator startup status', () => {
     it('classifies socket and startup failures as transient', () => {

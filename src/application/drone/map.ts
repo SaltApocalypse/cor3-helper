@@ -26,6 +26,20 @@ function normalizeDroneOptions(value: unknown): unknown {
     return {};
 }
 
+function droneTierValue(value: unknown): string | null {
+    if (typeof value === 'string' && value.trim().length > 0) return value.trim();
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+        const entry = value as { name?: unknown; id?: unknown };
+        if (typeof entry.name === 'string' && entry.name.trim().length > 0) return entry.name.trim();
+        if (typeof entry.id === 'string' && entry.id.trim().length > 0) return entry.id.trim();
+    }
+    return null;
+}
+
+function droneImageValue(value: unknown): string | null {
+    return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
 function mapDroneLoot(raw: unknown): DroneLootItem[] {
     if (!Array.isArray(raw)) return [];
     const items: DroneLootItem[] = [];
@@ -44,8 +58,18 @@ function mapDroneLoot(raw: unknown): DroneLootItem[] {
         items.push({
             name,
             quantity: typeof nested.quantity === 'number' ? nested.quantity : typeof slot.quantity === 'number' ? slot.quantity : 1,
-            tier: typeof nested.tier === 'string' ? nested.tier : typeof slot.tier === 'string' ? slot.tier : null,
-            imageUrl: typeof nested.imageUrl === 'string' ? nested.imageUrl : typeof slot.imageUrl === 'string' ? slot.imageUrl : null,
+            tier: droneTierValue(nested.tier)
+                ?? droneTierValue(nested.rarity)
+                ?? droneTierValue(nested.tierName)
+                ?? droneTierValue(nested.tierId)
+                ?? droneTierValue(slot.tier)
+                ?? droneTierValue(slot.rarity)
+                ?? droneTierValue(slot.tierName)
+                ?? droneTierValue(slot.tierId),
+            imageUrl: droneImageValue(nested.imageUrl)
+                ?? droneImageValue((nested as { image?: unknown }).image)
+                ?? droneImageValue(slot.imageUrl)
+                ?? droneImageValue((slot as { image?: unknown }).image),
             isCollected: typeof slot.isCollected === 'boolean' ? slot.isCollected : typeof nested.isCollected === 'boolean' ? nested.isCollected : null,
             isDeleted: typeof slot.isDeleted === 'boolean' ? slot.isDeleted : typeof nested.isDeleted === 'boolean' ? nested.isDeleted : null,
         });

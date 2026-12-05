@@ -51,6 +51,24 @@ describe('mapDroneState', () => {
         ]);
     });
 
+    it('normalizes rarity/tier fallbacks in archived drone loot', () => {
+        const state = mapDroneState({ drone: null, missions: [] }, {
+            items: [{
+                id: 'a2',
+                loot: [
+                    { item: { name: 'Alloy', rarity: 'RARE' } },
+                    { name: 'Scrap', tier: 'EPIC', image: 'https://example.test/scrap.png' },
+                    { item: { name: 'Core', tier: { name: 'LEGENDARY' } } },
+                ],
+            }],
+        });
+        expect(state?.archived[0]?.loot).toEqual([
+            expect.objectContaining({ name: 'Alloy', tier: 'RARE' }),
+            expect.objectContaining({ name: 'Scrap', tier: 'EPIC', imageUrl: 'https://example.test/scrap.png' }),
+            expect.objectContaining({ name: 'Core', tier: 'LEGENDARY' }),
+        ]);
+    });
+
     it('accepts a bare mission array payload', () => {
         const state = mapDroneState([
             {
