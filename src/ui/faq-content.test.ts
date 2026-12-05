@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { FAQ_ENTRIES, filterFaqEntries } from './faq-content.js';
 
 describe('FAQ content', () => {
-    it('contains the questions from QA.md in both languages', () => {
+    it('contains the questions from docs/faq.md in both languages', () => {
         expect(FAQ_ENTRIES.map((entry) => entry.id)).toEqual([
             'helper-mode',
             'needs-refresh',
+            'feedback',
             'automation-stuck',
         ]);
         for (const entry of FAQ_ENTRIES) {

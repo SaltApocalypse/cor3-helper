@@ -7,7 +7,7 @@ export interface FaqEntry {
 }
 
 /**
- * User-facing FAQ content. Keep the Chinese text in sync with QA.md and keep
+ * User-facing FAQ content. Keep the Chinese text in sync with docs/faq.md and keep
  * both languages on the same entry so the page can switch with the UI.
  */
 export const FAQ_ENTRIES: readonly FaqEntry[] = [
@@ -31,6 +31,17 @@ export const FAQ_ENTRIES: readonly FaqEntry[] = [
         answer: {
             en: 'This usually depends on when the extension was started. Try **“close the extension side panel/window > refresh the game page > reopen the extension side panel/window after the page finishes loading”**. If the “Needs refresh” button is still there, click it to refresh the extension, or repeat the steps above.',
             zh: '这个问题很大可能来自您启动扩展的时机。请尝试 **“关闭扩展侧栏/窗口 > 刷新游戏网页 > 刷新完毕后再打开扩展侧栏/窗口”**。如果“需刷新”按钮依旧存在，尝试点击它以刷新扩展，或重复上述步骤。',
+        },
+    },
+    {
+        id: 'feedback',
+        question: {
+            en: 'I ran into a problem. How should I report it?',
+            zh: '我遇到了问题，该如何反馈？',
+        },
+        answer: {
+            en: 'Contact me and include: the problem you encountered; what you did; what you expected to happen; and a log exported from Developer > Automation debug.',
+            zh: '尝试联系上我并提供以下内容：您遇到的问题；您进行了哪些操作；您觉得预期该如何实现；在“开发者 > 自动化调试”导出日志一并提交。',
         },
     },
     {

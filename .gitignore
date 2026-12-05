@@ -13,3 +13,5 @@ task.md
 # Local game captures (personal account data; never commit)
 catalog/captures/*.json
 cor3-loadout-*.json
+
+.workbuddy*

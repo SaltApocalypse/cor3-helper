@@ -5,10 +5,10 @@
 - **Method:** static source review of popup, content scripts, MAIN-world hooks, background scheduler, bridge contracts, tests, build/release config, and architecture docs
 - **Status legend for v1 → v2:** `Implemented` = equivalent user capability exists; `Partial` = core exists but visible scope/behavior differs; `Missing` = no counterpart found; `Unknown` = cannot confirm without runtime QA
 - **Caveat:** this is not a runtime parity sign-off. The 2.0 release line is complete; local builds use `<version>-salta.<build>`. Historical sections retain their original development labels.
-- **Last verified:** 2026-12-06 against build `2.0.17-salta.353`
+- **Last verified:** 2026-12-06 against build `2.0.17-salta.354`
 - **Current verification:** `npm run typecheck`, `npm run lint`, `npm test` (142 files / 1202 tests) and `npm run build` all pass.
 
-## Current completion snapshot (build `2.0.17-salta.353`)
+## Current completion snapshot (build `2.0.17-salta.354`)
 
 | Metric | Value |
 |---|---|
@@ -607,7 +607,7 @@ Residual risk: these changes have unit coverage but still need a live-game smoke
 - `npm run typecheck` — pass
 - `npm run lint` — pass
 - `npm test` — 142 files / 1202 tests pass
-- `npm run build` — pass, `2.0.17-salta.353`
+- `npm run build` — pass, `2.0.17-salta.354`
 
 ---
 
@@ -1888,7 +1888,17 @@ Root causes and fixes recorded from real user logs (`B.log`, `C.log`, `A.log`) a
 # Part 108 — FAQ page
 
 - **Navigation:** a final `FAQ` / `常见问题` page is appended after the existing tabs. It stays available in Helper Mode.
-- **Content:** the three questions from `QA.md` are stored in `src/ui/faq-content.ts` with matching English and Chinese text, so the page follows the selected UI language while the Chinese wording stays identical to QA.md.
+- **Content:** the questions from `docs/faq.md` are stored in `src/ui/faq-content.ts` with matching English and Chinese text, so the page follows the selected UI language while the Chinese wording stays identical to `docs/faq.md`.
 - **Layout:** the search field is at the top, followed by one non-sortable card per question. Search is case-insensitive and matches both question and answer text in either language.
-- **Rendering:** answers support the `**bold**` emphasis used by QA.md and preserve paragraph whitespace.
-- **Verification:** typecheck, lint, build and Vitest (142 files / 1202 tests) pass at local build `2.0.17-salta.353`.
+- **Rendering:** answers support the `**bold**` emphasis used by `docs/faq.md` and preserve paragraph whitespace.
+- **Verification:** typecheck, lint, build and Vitest (142 files / 1202 tests) pass at local build `2.0.17-salta.354`.
+
+
+---
+
+# Part 109 — FAQ source moved to docs and feedback question
+
+- **Archived source:** the FAQ source moved from the repository root `QA.md` to `docs/faq.md` so future user-facing documentation stays under `docs/`.
+- **New question:** added “我遇到了问题，该如何反馈？” with instructions to include the problem, actions taken, expected behaviour and a log exported from Developer → Automation debug.
+- **English copy:** the page still provides an English version of every entry and follows the selected UI language.
+- **Verification:** typecheck, lint, build and Vitest (142 files / 1202 tests) pass at local build `2.0.17-salta.354`.
