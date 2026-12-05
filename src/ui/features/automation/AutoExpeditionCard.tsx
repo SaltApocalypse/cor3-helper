@@ -368,7 +368,7 @@ export function AutoExpeditionCard({
     );
     const mercProfile = MERC_EXPEDITION_PROFILES[mercMarketKey];
     const { active: activeExpeditions, completed: completedExpeditions, history: expeditionHistory } = partitionExpeditions(expeditions);
-    const decisionAutoSwitch = settings?.mercDecisionAutoEnabled ?? true;
+    const decisionAutoSwitch = settings?.mercDecisionAutoEnabled ?? false;
     const autoDecisionEnabled = decisionAutoSwitch
         && (decisionMode === 'score' || (settings?.mercDecisionPolicy ?? 'off') !== 'off');
     const overviewDecision = expeditions?.decisions[0] ?? null;
@@ -413,7 +413,7 @@ export function AutoExpeditionCard({
         : null;
     const droneEvent = drone?.event ?? null;
     const dronePolicy = (settings?.droneDecisionPolicy ?? 'off') as DroneDecisionPolicy;
-    const droneDecisionAutoSwitch = settings?.droneDecisionAutoEnabled ?? true;
+    const droneDecisionAutoSwitch = settings?.droneDecisionAutoEnabled ?? false;
     const droneAutoDecisionEnabled = droneDecisionAutoSwitch
         && (droneDecisionMode === 'score' || dronePolicy !== 'off');
     const droneAutoOption = droneAutoDecisionEnabled && droneEvent

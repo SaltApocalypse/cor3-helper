@@ -59,6 +59,7 @@ describe('mapDroneState', () => {
                     { item: { name: 'Alloy', rarity: 'RARE' } },
                     { name: 'Scrap', tier: 'EPIC', image: 'https://example.test/scrap.png' },
                     { item: { name: 'Core', tier: { name: 'LEGENDARY' } } },
+                    { item: { name: 'Nested', itemConfig: { tier: 'SUPERRARE' } } },
                 ],
             }],
         });
@@ -66,6 +67,19 @@ describe('mapDroneState', () => {
             expect.objectContaining({ name: 'Alloy', tier: 'RARE' }),
             expect.objectContaining({ name: 'Scrap', tier: 'EPIC', imageUrl: 'https://example.test/scrap.png' }),
             expect.objectContaining({ name: 'Core', tier: 'LEGENDARY' }),
+            expect.objectContaining({ name: 'Nested', tier: 'SUPERRARE' }),
+        ]);
+    });
+
+    it('reads archived rewards from containerData and item wrappers', () => {
+        const state = mapDroneState({ drone: null, missions: [] }, {
+            items: [{
+                id: 'a3',
+                containerData: { items: [{ item: { name: 'Chip', rarity: 'EPIC' } }] },
+            }],
+        });
+        expect(state?.archived[0]?.loot).toEqual([
+            expect.objectContaining({ name: 'Chip', tier: 'EPIC' }),
         ]);
     });
 

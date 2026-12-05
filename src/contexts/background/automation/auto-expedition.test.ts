@@ -52,7 +52,7 @@ function makeCoordinator(enabled = true, patch: Record<string, unknown> = {}, se
 
 describe('AutoExpeditionCoordinator decision nudge', () => {
     it('runs a forced check when a decision is seen', async () => {
-        const { coordinator, alarms } = makeCoordinator(true, { mercDecisionPolicy: 'loot' });
+        const { coordinator, alarms } = makeCoordinator(true, { mercDecisionAutoEnabled: true, mercDecisionPolicy: 'loot' });
         const run = vi.spyOn(coordinator, 'run').mockResolvedValue(undefined);
         await coordinator.onDecisionsSeen([{ id: 'm1', expeditionId: 'e1' }]);
         expect(run).toHaveBeenCalledWith({ force: true });
@@ -79,7 +79,7 @@ describe('AutoExpeditionCoordinator decision nudge', () => {
     });
 
     it('deduplicates repeated polls of the same decision', async () => {
-        const { coordinator } = makeCoordinator(true, { mercDecisionPolicy: 'loot' });
+        const { coordinator } = makeCoordinator(true, { mercDecisionAutoEnabled: true, mercDecisionPolicy: 'loot' });
         const run = vi.spyOn(coordinator, 'run').mockResolvedValue(undefined);
         await coordinator.onDecisionsSeen([{ id: 'm1', expeditionId: 'e1' }]);
         await coordinator.onDecisionsSeen([{ id: 'm1', expeditionId: 'e1' }]);
@@ -87,7 +87,7 @@ describe('AutoExpeditionCoordinator decision nudge', () => {
     });
 
     it('honours the manual-response window already stored for the decision', async () => {
-        const { coordinator, alarms, state } = makeCoordinator(true, { mercDecisionPolicy: 'loot' });
+        const { coordinator, alarms, state } = makeCoordinator(true, { mercDecisionAutoEnabled: true, mercDecisionPolicy: 'loot' });
         await state.set('auto-expedition', {
             payload: {
                 decision: {

@@ -33,7 +33,7 @@ const helperModeAutomationSchema = z.object({
     autoDroneEnabled: z.boolean(),
     autoExpeditionEnabled: z.boolean(),
     /** Older Helper Mode snapshots predate the independent decision switch. */
-    mercDecisionAutoEnabled: z.boolean().default(true),
+    mercDecisionAutoEnabled: z.boolean().default(false),
     autoStashRenewEnabled: z.boolean(),
     mailAutoClaimEnabled: z.boolean(),
     dailyHackEnabled: z.boolean(),
@@ -73,7 +73,7 @@ export const settingsV1Schema = z.object({
     droneDecisionPolicy: z.enum(DECISION_POLICIES).default('off'),
     droneDecisionMode: z.enum(MERC_DECISION_MODES).default('simple'),
     /** Independent master switch for auto-responding to drone mission events. */
-    droneDecisionAutoEnabled: z.boolean().default(true),
+    droneDecisionAutoEnabled: z.boolean().default(false),
     /** v1 drone auto-decide defaults: loot 3, risk -2. */
     droneDecisionScoreLoot: z.number().int().min(-100).max(100).default(3),
     droneDecisionScoreRisk: z.number().int().min(-100).max(100).default(-2),
@@ -95,7 +95,7 @@ export const settingsV1Schema = z.object({
     mercDecisionPolicy: z.enum(DECISION_POLICIES).default('off'),
     mercDecisionMode: z.enum(MERC_DECISION_MODES).default('simple'),
     /** Independent master switch for auto-responding to in-mission decisions. */
-    mercDecisionAutoEnabled: z.boolean().default(true),
+    mercDecisionAutoEnabled: z.boolean().default(false),
     /** v1 auto-choose defaults: loot 1, risk -5. */
     mercDecisionScoreLoot: z.number().int().min(-100).max(100).default(1),
     mercDecisionScoreRisk: z.number().int().min(-100).max(100).default(-5),
