@@ -5,10 +5,10 @@
 - **Method:** static source review of popup, content scripts, MAIN-world hooks, background scheduler, bridge contracts, tests, build/release config, and architecture docs
 - **Status legend for v1 → v2:** `Implemented` = equivalent user capability exists; `Partial` = core exists but visible scope/behavior differs; `Missing` = no counterpart found; `Unknown` = cannot confirm without runtime QA
 - **Caveat:** this is not a runtime parity sign-off. The 2.0 release line is complete; local builds use `<version>-salta.<build>`. Historical sections retain their original development labels.
-- **Last verified:** 2026-12-06 against build `2.0.17-salta.354`
+- **Last verified:** 2026-12-06 against build `2.0.18-salta.355`
 - **Current verification:** `npm run typecheck`, `npm run lint`, `npm test` (142 files / 1202 tests) and `npm run build` all pass.
 
-## Current completion snapshot (build `2.0.17-salta.354`)
+## Current completion snapshot (build `2.0.18-salta.355`)
 
 | Metric | Value |
 |---|---|
@@ -607,7 +607,7 @@ Residual risk: these changes have unit coverage but still need a live-game smoke
 - `npm run typecheck` — pass
 - `npm run lint` — pass
 - `npm test` — 142 files / 1202 tests pass
-- `npm run build` — pass, `2.0.17-salta.354`
+- `npm run build` — pass, `2.0.18-salta.355`
 
 ---
 
@@ -1891,7 +1891,7 @@ Root causes and fixes recorded from real user logs (`B.log`, `C.log`, `A.log`) a
 - **Content:** the questions from `docs/faq.md` are stored in `src/ui/faq-content.ts` with matching English and Chinese text, so the page follows the selected UI language while the Chinese wording stays identical to `docs/faq.md`.
 - **Layout:** the search field is at the top, followed by one non-sortable card per question. Search is case-insensitive and matches both question and answer text in either language.
 - **Rendering:** answers support the `**bold**` emphasis used by `docs/faq.md` and preserve paragraph whitespace.
-- **Verification:** typecheck, lint, build and Vitest (142 files / 1202 tests) pass at local build `2.0.17-salta.354`.
+- **Verification:** typecheck, lint, build and Vitest (142 files / 1202 tests) pass at local build `2.0.17-salta.353`.
 
 
 ---
@@ -1902,3 +1902,13 @@ Root causes and fixes recorded from real user logs (`B.log`, `C.log`, `A.log`) a
 - **New question:** added “我遇到了问题，该如何反馈？” with instructions to include the problem, actions taken, expected behaviour and a log exported from Developer → Automation debug.
 - **English copy:** the page still provides an English version of every entry and follows the selected UI language.
 - **Verification:** typecheck, lint, build and Vitest (142 files / 1202 tests) pass at local build `2.0.17-salta.354`.
+
+
+---
+
+# Part 110 — Release 2.0.18-salta
+
+- **Version:** `package.json` `2.0.18`; release artifact `2.0.18-salta`; local build identity `2.0.18-salta.355`.
+- **Includes:** independent mercenary and drone in-mission decision switches (default off), drone history rarity fallbacks and unified rarity chips (Parts 105–107), the searchable FAQ page and archived FAQ source with the Firefox-fork question (Parts 108–109).
+- **Release:** draft with empty notes; the tag is created when the release is published.
+- **Verification:** typecheck, lint, build and Vitest (142 files / 1202 tests) pass at build `2.0.18-salta.355`.

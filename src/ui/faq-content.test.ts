@@ -7,6 +7,7 @@ describe('FAQ content', () => {
             'helper-mode',
             'needs-refresh',
             'feedback',
+            'firefox-fork',
             'automation-stuck',
         ]);
         for (const entry of FAQ_ENTRIES) {

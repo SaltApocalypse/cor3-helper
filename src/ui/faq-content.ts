@@ -45,6 +45,17 @@ export const FAQ_ENTRIES: readonly FaqEntry[] = [
         },
     },
     {
+        id: 'firefox-fork',
+        question: {
+            en: 'Is there a Firefox version?',
+            zh: '有没有 FireFox 系浏览器的版本？',
+        },
+        answer: {
+            en: 'Yes. Other forks based on this project exist; look for them on the project’s GitHub page.',
+            zh: '有的，有基于当前项目制作的其他 fork 版本，可以自行去项目的 Github 主页查找。',
+        },
+    },
+    {
         id: 'automation-stuck',
         question: {
             en: 'Automation often gets stuck?',
