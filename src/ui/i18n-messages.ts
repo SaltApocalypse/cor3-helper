@@ -271,7 +271,6 @@ export const ZH_MESSAGES: Readonly<Record<string, string>> = {
     'Independent in-mission decisions': '独立的任务中决策',
     'About the independent in-mission decision switch': '关于独立任务中决策开关',
     'Auto-respond to in-mission decisions': '自动响应任务中决策',
-    'Works even when Auto Expedition is disabled.': '即使自动远征未启用也会生效。',
     'The switch controls automatic responses to mercenary decisions. It works even when Auto Expedition is disabled and still uses the selected decision mode and policy; set the policy to Off to keep manual control.': '该开关控制是否自动响应雇佣兵任务中的决策。即使自动远征未启用也会生效，并继续使用当前的决策方案与策略；将策略设为“关闭”可保留手动选择。',
     'Auto-responded to in-mission decision': '已自动响应任务中决策',
     'No pending in-mission decisions': '没有待处理的任务中决策',

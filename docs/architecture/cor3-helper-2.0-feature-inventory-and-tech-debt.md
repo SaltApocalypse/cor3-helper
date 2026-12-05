@@ -5,10 +5,10 @@
 - **Method:** static source review of popup, content scripts, MAIN-world hooks, background scheduler, bridge contracts, tests, build/release config, and architecture docs
 - **Status legend for v1 → v2:** `Implemented` = equivalent user capability exists; `Partial` = core exists but visible scope/behavior differs; `Missing` = no counterpart found; `Unknown` = cannot confirm without runtime QA
 - **Caveat:** this is not a runtime parity sign-off. The 2.0 release line is complete; local builds use `<version>-salta.<build>`. Historical sections retain their original development labels.
-- **Last verified:** 2026-12-06 against build `2.0.17-salta.349`
+- **Last verified:** 2026-12-06 against build `2.0.17-salta.350`
 - **Current verification:** `npm run typecheck`, `npm run lint`, `npm test` (140 files / 1194 tests) and `npm run build` all pass.
 
-## Current completion snapshot (build `2.0.17-salta.349`)
+## Current completion snapshot (build `2.0.17-salta.350`)
 
 | Metric | Value |
 |---|---|
@@ -607,7 +607,7 @@ Residual risk: these changes have unit coverage but still need a live-game smoke
 - `npm run typecheck` — pass
 - `npm run lint` — pass
 - `npm test` — 140 files / 1194 tests pass
-- `npm run build` — pass, `2.0.17-salta.349`
+- `npm run build` — pass, `2.0.17-salta.350`
 
 ---
 
@@ -1858,5 +1858,5 @@ Root causes and fixes recorded from real user logs (`B.log`, `C.log`, `A.log`) a
 - **Setting:** `mercDecisionAutoEnabled` (default true) is a master gate independent of `autoExpeditionEnabled`. Auto decision still requires an effective rule: score mode, or a simple policy other than `off`.
 - **Decision-only cycle:** when Auto Expedition is off and the switch is on, `ExpeditionCycle.runDecisionsOnly` polls the expedition overview, follows the existing 30-second manual window, responds with the configured mode/policy, and reschedules itself every 60 seconds. It never pays, launches or claims expeditions.
 - **Scheduling:** enabling the switch (or changing mode/policy to an active rule) starts the decision check; disabling it while Auto Expedition is off clears the decision retry alarm. Turning Auto Expedition off with the decision switch on schedules a decision retry instead of stopping decisions. Bootstrap and Helper Mode restore follow the same rules.
-- **UI:** the Auto Expedition → In-mission decisions fold gains an `Auto-respond to in-mission decisions` switch that stays usable when Auto Expedition is off, plus a second InfoTip explaining the independent switch. Auto countdowns and Auto badges are hidden when the switch is off.
-- **Verification:** typecheck, lint, build and Vitest (140 files / 1194 tests) pass at local build `2.0.17-salta.349`.
+- **UI:** the Auto Expedition → In-mission decisions fold gains an `Auto-respond to in-mission decisions` switch that stays usable when Auto Expedition is off, with the InfoTip explaining the independent switch placed next to the option title. Auto countdowns and Auto badges are hidden when the switch is off.
+- **Verification:** typecheck, lint, build and Vitest (140 files / 1194 tests) pass at local build `2.0.17-salta.350`.

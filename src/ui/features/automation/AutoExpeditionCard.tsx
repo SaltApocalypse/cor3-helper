@@ -794,21 +794,18 @@ export function AutoExpeditionCard({
 
                     <Fold
                         title={tr('In-mission decisions')}
-                        titleExtra={<>
-                            <InfoTip text={tr('Simple: choose from preset policies. Score: compare options by loot and risk weights; the highest score wins and ties keep the first option.')} />
-                            <InfoTip
-                                title={tr('Independent in-mission decisions')}
-                                label={tr('About the independent in-mission decision switch')}
-                                text={tr('The switch controls automatic responses to mercenary decisions. It works even when Auto Expedition is disabled and still uses the selected decision mode and policy; set the policy to Off to keep manual control.')}
-                            />
-                        </>}
+                        titleExtra={<InfoTip text={tr('Simple: choose from preset policies. Score: compare options by loot and risk weights; the highest score wins and ties keep the first option.')} />}
                         open={mercDecisionOpen}
                         onToggle={() => updatePanelOpen('auto-expedition.merc.decision', !mercDecisionOpen)}
                     >
                         <div class="v2-expedition-setting-row v2-expedition-row-flush">
-                            <div>
+                            <div class="v2-expedition-inline">
                                 <strong>{tr('Auto-respond to in-mission decisions')}</strong>
-                                <p class="v2-muted">{tr('Works even when Auto Expedition is disabled.')}</p>
+                                <InfoTip
+                                    title={tr('Independent in-mission decisions')}
+                                    label={tr('About the independent in-mission decision switch')}
+                                    text={tr('The switch controls automatic responses to mercenary decisions. It works even when Auto Expedition is disabled and still uses the selected decision mode and policy; set the policy to Off to keep manual control.')}
+                                />
                             </div>
                             <Switch
                                 checked={decisionAutoSwitch}
