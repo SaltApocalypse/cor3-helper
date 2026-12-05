@@ -48,8 +48,10 @@ See:
 - `ARCHITECTURE.md`
 - `MODULES.md`
 - `docs/architecture/cor3-helper-2.0-architecture-decision-record.md`
-- `docs/architecture/cor3-helper-2.0-architecture-audit.md`
-- `docs/architecture/cor3-helper-2.0-feature-inventory-and-tech-debt.md`
+- `docs/architecture/cor3-helper-2.0-h8-background-decomposition-design.md`
+- `docs/architecture/cor3-helper-2.0-settings-sync-assessment.md`
+
+Historical audits and the full v1 feature inventory are kept outside the repository; use `ARCHITECTURE.md`, `MODULES.md` and the ADR for current guidance.
 
 Background context composition and per-domain modules:
 

@@ -1,7 +1,8 @@
 # Modules
 
-This file is the module-level map for the 2.0 implementation on the `v2` branch. It answers “where does this code live?”. Feature parity and technical debt are tracked in
-[`docs/architecture/cor3-helper-2.0-feature-inventory-and-tech-debt.md`](./docs/architecture/cor3-helper-2.0-feature-inventory-and-tech-debt.md).
+This file is the module-level map for the 2.0 implementation on the `v2` branch. It answers “where does this code live?”. Architecture decisions live in the
+[ADR](./docs/architecture/cor3-helper-2.0-architecture-decision-record.md); background decomposition is documented in the
+[H8 design](./docs/architecture/cor3-helper-2.0-h8-background-decomposition-design.md).
 
 Statuses below mean “implementation exists”, not “v1 parity is verified”.
 
@@ -110,8 +111,8 @@ Behavior note: a known decrypt file type (for example `.xvct`) is planned exactl
 
 ## Current verification and known gaps
 
-- Last verified: 2026-12-06, build `2.0.18-salta.355`.
-- `npm run typecheck`, `npm run lint`, `npm test` (142 files / 1202 tests) and `npm run build` pass.
+- Last verified: 2026-12-06, build `2.1.0-salta.358`.
+- `npm run typecheck`, `npm run lint`, `npm test` (149 files / 1277 tests) and `npm run build` pass.
 - No domain/application imports of `chrome`, `window`, `document`, WebSocket, fetch or IndexedDB; an architecture-boundary test enforces this and the UI layer rules.
 - Persisted stores now use versioned envelopes with idempotent migrations (H9).
 - Release builds are tag-driven: `version` + `releaseLabel` determine the tag, and CI publishes `COR3 Helper v<version>-salta.zip`.
@@ -122,5 +123,5 @@ Behavior note: a known decrypt file type (for example `.xvct`) is planned exactl
 
 - [Architecture](./ARCHITECTURE.md)
 - [Architecture decisions](./docs/architecture/cor3-helper-2.0-architecture-decision-record.md)
-- [Feature inventory and technical debt](./docs/architecture/cor3-helper-2.0-feature-inventory-and-tech-debt.md)
 - [H8 background decomposition](./docs/architecture/cor3-helper-2.0-h8-background-decomposition-design.md)
+- [Settings sync assessment](./docs/architecture/cor3-helper-2.0-settings-sync-assessment.md)

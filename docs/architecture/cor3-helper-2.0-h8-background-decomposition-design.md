@@ -2,8 +2,8 @@
 
 - **Status:** Implemented (Phase 0–7) in `2.0.0-salta-dev.222`
 - **Date:** 2026-11-15
-- **Build reference:** `2.0.0-salta-dev.222`
-- **Still current:** `2.0.6-salta.310` retains the 54-line composition root and 103 bridge commands across 17 handler modules; the suite is now 117 files / 917 tests.
+- **Build reference:** `2.0.0-salta-dev.222` (design-time reference; counts in the body are historical)
+- **Still current:** the H8 split remains in place. See `ARCHITECTURE.md` and `MODULES.md` for current verification and module counts.
 - **Scope:** H8 (background god module + oversized side-panel component)
 - **Related:** H9 (persistence), H10 (test coverage), M2 (domain logic in UI), M10 (polling), M18 (boundary enforcement)
 

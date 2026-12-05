@@ -2,6 +2,7 @@ import { createCoreRuntime, PHASE, VERSION } from './composition/core.js';
 import { createGameRuntime } from './composition/game.js';
 import { createAutomationRuntime } from './composition/automation.js';
 import { registerSystemHandlers } from './handlers/system.js';
+import { registerCommunityHandlers } from './handlers/community.js';
 import { registerDevtoolsHandlers } from './handlers/devtools.js';
 import { registerSettingsHandlers } from './handlers/settings.js';
 import { registerAuthHandlers } from './handlers/auth.js';
@@ -31,6 +32,7 @@ const game = createGameRuntime(core);
 const automation = createAutomationRuntime(core, game);
 
 registerSystemHandlers(core.server, { core, game, automation });
+registerCommunityHandlers(core.server, { service: core.communityRegistry });
 registerDevtoolsHandlers(core.server, { core });
 registerSettingsHandlers(core.server, { core, automation });
 registerAuthHandlers(core.server, { core });

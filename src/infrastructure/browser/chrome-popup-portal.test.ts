@@ -596,3 +596,44 @@ describe('Update check message bridge compatibility', () => {
         expect(fetchImpl).not.toHaveBeenCalled();
     });
 });
+
+describe('ChromePopupPortal community registry', () => {
+    const view = {
+        projects: [{
+            id: 'salta-fork',
+            branch: 'v2',
+            maintainer: 'SaltApocalypse',
+            repository: 'https://github.com/SaltApocalypse/cor3-helper',
+            releases: 'https://github.com/SaltApocalypse/cor3-helper/releases',
+            features: ['Feature one.', 'Feature two.'],
+            lastUpdated: '2026-12-06',
+        }],
+        source: 'network' as const,
+        fetchedAt: 1,
+        checkedAt: 2,
+        stale: false,
+        warning: null,
+    };
+
+    it('forwards community.registry with its own timeout', async () => {
+        const request = vi.fn().mockResolvedValue({ ok: true, value: view });
+        const portal = portalWithRequest(request);
+        const result = await portal.communityRegistry();
+        expect(request).toHaveBeenCalledWith('community.registry', {}, expect.anything(), 15_000);
+        expect(result.ok).toBe(true);
+    });
+
+    it('accepts a validated view through the bridge response schema', async () => {
+        const result = await portalWithBridgeValue(view).communityRegistry();
+        expect(result.ok).toBe(true);
+        if (result.ok) expect(result.value.projects[0]?.id).toBe('salta-fork');
+    });
+
+    it('rejects an unsafe repository URL through the bridge response schema', async () => {
+        const result = await portalWithBridgeValue({
+            ...view,
+            projects: [{ ...view.projects[0], repository: 'javascript:alert(1)' }],
+        }).communityRegistry();
+        expect(result.ok).toBe(false);
+    });
+});

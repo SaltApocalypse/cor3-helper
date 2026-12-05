@@ -28,6 +28,7 @@ const EXPECTED_BRIDGE_TYPES = [
     'auto-jobs.snapshot',
     'auto-jobs.status',
     'automation.logs',
+    'community.registry',
     'daily.autoDisable',
     'daily.autoEnable',
     'daily.autoStatus',

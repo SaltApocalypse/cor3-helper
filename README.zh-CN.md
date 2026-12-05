@@ -17,8 +17,8 @@
 - 分支：`v2`
 - 架构：分层、强类型的 2.0 重写（domain / application / infrastructure / contexts）
 - 构建输出：`dist/`（Manifest V3）
-- 验证状态：`2.0.18-salta.355` 下 typecheck、lint、Vitest（142 个文件 / 1202 个测试）和构建均通过；PR 会运行同样的 CI 检查
-- 已知缺口：静态物品目录仍需真实模块转储，后台/内容/portal 与 UI 渲染测试仍不完整；见[功能清单与技术债](./docs/architecture/cor3-helper-2.0-feature-inventory-and-tech-debt.md)
+- 验证状态：`2.1.0-salta.358` 下 typecheck、lint、Vitest（149 个文件 / 1277 个测试）和构建均通过；PR 会运行同样的 CI 检查
+- 已知缺口：静态物品目录仍需真实模块转储，后台/内容/portal 与 UI 渲染测试仍不完整
 
 ## 环境要求
 
@@ -99,8 +99,6 @@ manifest.json      Manifest V3 源文件（构建时注入版本号）
 - [架构说明](./ARCHITECTURE.md)
 - [模块状态](./MODULES.md)
 - [架构决策记录](./docs/architecture/cor3-helper-2.0-architecture-decision-record.md)
-- [架构审计](./docs/architecture/cor3-helper-2.0-architecture-audit.md)
-- [功能清单与技术债](./docs/architecture/cor3-helper-2.0-feature-inventory-and-tech-debt.md)
 - [H8 后台拆分设计](./docs/architecture/cor3-helper-2.0-h8-background-decomposition-design.md)
 - [设置同步评估](./docs/architecture/cor3-helper-2.0-settings-sync-assessment.md)
 - [静态物品目录生成](./catalog/README.md)
