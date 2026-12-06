@@ -1,9 +1,9 @@
 # cor3-helper 2.0 — Architecture Decision Record
 
-- **Status:** Accepted; implementation ongoing on `v2` (build `2.1.0-salta.358`)
+- **Status:** Accepted; implementation ongoing on `v2` (build `2.0.19-salta.359`)
 - **Date:** 2026-11-08
 - **Last status update:** 2026-12-01
-- **Current verification:** typecheck, lint, Vitest (149 files / 1277 tests) and build pass at this build (2026-12-06).
+- **Current verification:** typecheck, lint, Vitest (143 files / 1209 tests) and build pass at this build (2026-12-06).
 - **Baseline:** `experimental` at `c7b69c7` (`v1.8.6-salta-exp.2`)
 - **Historical audit:** removed from the repository; a local copy is kept outside the project.
 - **Scope:** architecture, technology selection, security, repository strategy, UI, loadout data, release identity
@@ -651,7 +651,7 @@ Status: **2.0 rewrite implemented on `v2`; H9 is complete and H10 is partially a
 
 - Source was promoted from the transitional `v2/` workspace to the repository root `src/`.
 - v1 source was removed from the working tree; it remains in git history as the behavior reference.
-- Build output is `dist/`; current build is `2.1.0-salta.358`.
+- Build output is `dist/`; current build is `2.0.19-salta.359`.
 - Background split (H8): 54-line composition root, 103 bridge commands across 17 handler modules, and port-driven automation coordinators.
 - Side panel split: per-domain hooks, pure view models and page panels.
 - H1 release workflow fixed: typecheck/lint/test/build, zip `dist/`, generated release notes.
@@ -682,7 +682,7 @@ Status: **2.0 rewrite implemented on `v2`; H9 is complete and H10 is partially a
 - **Job state reconciliation (Phase 3B):** `JobStateReconciler` aligns local lifecycle records with explicit facts from successful market snapshots only. Game `recentJobs`/`canComplete` remain authoritative; ambiguity stays `pending`/`unknown`, and recovery reuses the existing claim-only path without sending commands from the reconciler. Protected request-boundary states stay pending when a market row is merely open, and active-execution checks use `{ marketKey, jobId }` so identical job ids in different markets cannot mask each other.
 - **Network routing (dev.236):** `RouteExecutor` tries the direct target endpoint before path-through. Path-through starts from the current endpoint/last reached node and falls back to home; HACK loadout is equipped lazily only after a retryable hack error.
 - **Release pipeline:** tag-driven. A tag must equal `package.json.version + cor3Fork.releaseLabel`; the workflow builds `COR3 Helper v<version>-salta.zip` and publishes a GitHub Release.
-- **Verification:** typecheck, lint, 149 test files / 1277 tests and build pass at `2.1.0-salta.358`.
+- **Verification:** typecheck, lint, 143 test files / 1209 tests and build pass at `2.0.19-salta.359`.
 - H8 details: see [`cor3-helper-2.0-h8-background-decomposition-design.md`](./cor3-helper-2.0-h8-background-decomposition-design.md).
 - The detailed v1 feature inventory was removed from the repository; the remaining focus items below are the current tracking list.
 
