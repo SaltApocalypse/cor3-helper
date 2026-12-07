@@ -89,13 +89,13 @@ export function CommunityPage({
     return (
         <div class="v2-community-page">
             <section class="v2-card v2-community-intro">
-                <h2>{tr('Community')}</h2>
+                <h2>{tr('Branch')}</h2>
                 <p class="v2-muted">
-                    {tr('Discover community-maintained COR3 Helper forks and their unique features.')}
+                    {tr('Discover COR3 Helper branches and their unique features.')}
                 </p>
                 <p class="v2-community-disclaimer">
                     {tr(
-                        'Community projects are independently maintained and are not officially endorsed by the upstream project.',
+                        'Listed branches are independently maintained and are not officially endorsed by the upstream project.',
                     )}
                 </p>
                 <div class="v2-community-toolbar">
@@ -104,7 +104,7 @@ export function CommunityPage({
                         <input
                             type="search"
                             value={query}
-                            placeholder={tr('Search projects...')}
+                            placeholder={tr('Search branches...')}
                             onInput={(event) => onQueryChange((event.currentTarget as HTMLInputElement).value)}
                         />
                     </label>
@@ -116,9 +116,9 @@ export function CommunityPage({
                 </div>
             </section>
 
-            {showLoading ? <p class="v2-community-state">{tr('Loading community projects...')}</p> : null}
+            {showLoading ? <p class="v2-community-state">{tr('Loading branches...')}</p> : null}
             {showError ? (
-                <p class="v2-community-state v2-text-error">{tr('Failed to load community projects.')}</p>
+                <p class="v2-community-state v2-text-error">{tr('Failed to load branches.')}</p>
             ) : null}
             {showStale ? (
                 <p class="v2-community-state v2-text-warn">
@@ -126,19 +126,19 @@ export function CommunityPage({
                     {fetchedAt !== null ? ` · ${tr('Last fetched: {time}', { time: formatDateTime(fetchedAt) })}` : ''}
                 </p>
             ) : null}
-            {showEmpty ? <p class="v2-community-state">{tr('No community projects found')}</p> : null}
-            {showNoMatches ? <p class="v2-community-state">{tr('No projects match your search.')}</p> : null}
+            {showEmpty ? <p class="v2-community-state">{tr('No branches found')}</p> : null}
+            {showNoMatches ? <p class="v2-community-state">{tr('No branches match your search.')}</p> : null}
 
             {filtered.map((project) => (
                 <CommunityProjectCard key={project.id} project={project} language={language} />
             ))}
 
-            <PanelCard title={tr('Community disclaimer')} collapsible={false} className="v2-community-footer">
+            <PanelCard title={tr('Branch disclaimer')} collapsible={false} className="v2-community-footer">
                 <ul>
-                    <li>{tr('Community projects are independently maintained.')}</li>
+                    <li>{tr('Listed branches are independently maintained.')}</li>
                     <li>{tr('Listing does not imply official endorsement.')}</li>
                     <li>{tr('Review third-party repositories and releases before installing.')}</li>
-                    <li>{tr('The extension does not guarantee the security or quality of community forks.')}</li>
+                    <li>{tr('The extension does not guarantee the security or quality of listed branches.')}</li>
                 </ul>
             </PanelCard>
         </div>

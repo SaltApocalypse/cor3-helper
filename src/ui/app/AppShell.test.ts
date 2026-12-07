@@ -6,7 +6,7 @@ function pages(helperMode: boolean, developerMode: boolean): string[] {
 }
 
 describe('AppShell navigation', () => {
-    it('puts FAQ after Settings and Community before Developer', () => {
+    it('puts FAQ after Settings and Branch before Developer', () => {
         expect(pages(false, true)).toEqual([
             'overview',
             'progress',
@@ -33,7 +33,7 @@ describe('AppShell navigation', () => {
     it('uses the selected language for the labels', () => {
         const entries = buildNavigationPages('zh', false, false);
         expect(entries.find(([page]) => page === 'faq')?.[1]).toBe('常见问题');
-        expect(entries.find(([page]) => page === 'community')?.[1]).toBe('社区');
+        expect(entries.find(([page]) => page === 'community')?.[1]).toBe('分支');
     });
 });
 

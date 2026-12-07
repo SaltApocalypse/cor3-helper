@@ -83,14 +83,14 @@ describe('CommunityPage', () => {
         const node = page({ projects: [alpha, beta] });
         const text = textOf(node);
 
-        expect(text).toContain('Discover community-maintained COR3 Helper forks and their unique features.');
+        expect(text).toContain('Discover COR3 Helper branches and their unique features.');
         expect(text).toContain(
-            'Community projects are independently maintained and are not officially endorsed by the upstream project.',
+            'Listed branches are independently maintained and are not officially endorsed by the upstream project.',
         );
-        expect(text).toContain('Community disclaimer');
+        expect(text).toContain('Branch disclaimer');
         expect(text).toContain('Listing does not imply official endorsement.');
         expect(text).toContain('Review third-party repositories and releases before installing.');
-        expect(text).toContain('The extension does not guarantee the security or quality of community forks.');
+        expect(text).toContain('The extension does not guarantee the security or quality of listed branches.');
         expect(cardIds(node)).toEqual(['alpha', 'beta']);
     });
 
@@ -144,24 +144,24 @@ describe('CommunityPage', () => {
         expect(cardIds(page({ projects, query: 'beta tools' }))).toEqual(['beta']);
         expect(cardIds(page({ projects, query: '' }))).toEqual(['alpha', 'beta']);
         expect(cardIds(page({ projects, query: 'no-such-project' }))).toEqual([]);
-        expect(textOf(page({ projects, query: 'no-such-project' }))).toContain('No projects match your search.');
+        expect(textOf(page({ projects, query: 'no-such-project' }))).toContain('No branches match your search.');
     });
 
     it('shows loading before the first response', () => {
-        expect(textOf(page({ loaded: false, loading: true, projects: [] }))).toContain('Loading community projects...');
+        expect(textOf(page({ loaded: false, loading: true, projects: [] }))).toContain('Loading branches...');
         expect(textOf(page({ loaded: false, loading: false, projects: [] }))).toContain(
-            'Loading community projects...',
+            'Loading branches...',
         );
     });
 
     it('shows an error when the first load fails', () => {
         expect(textOf(page({ loaded: true, error: true, projects: [] }))).toContain(
-            'Failed to load community projects.',
+            'Failed to load branches.',
         );
     });
 
     it('shows the empty state for a valid empty registry', () => {
-        expect(textOf(page({ loaded: true, projects: [] }))).toContain('No community projects found');
+        expect(textOf(page({ loaded: true, projects: [] }))).toContain('No branches found');
     });
 
     it('shows the cached-data hint without clearing the list', () => {
@@ -185,8 +185,8 @@ describe('CommunityPage', () => {
         });
         const text = textOf(node);
         expect(text).toContain('Showing cached data');
-        expect(text).toContain('No projects match your search.');
-        expect(text).not.toContain('Failed to load community projects.');
+        expect(text).toContain('No branches match your search.');
+        expect(text).not.toContain('Failed to load branches.');
     });
 
     it('wires the refresh button and disables it while refreshing', () => {
@@ -207,7 +207,7 @@ describe('CommunityPage', () => {
         const onQueryChange = vi.fn();
         const node = page({ onQueryChange });
         const input = collect(node, (entry) => entry.type === 'input')[0];
-        expect(input?.props?.placeholder).toBe('Search projects...');
+        expect(input?.props?.placeholder).toBe('Search branches...');
         input?.props?.onInput?.({ currentTarget: { value: 'alice' } });
         expect(onQueryChange).toHaveBeenCalledWith('alice');
     });
