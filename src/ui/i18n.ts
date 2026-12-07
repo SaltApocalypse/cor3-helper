@@ -119,6 +119,7 @@ const EN = {
     'settings.about.checkManually': 'Check the releases page manually',
     'settings.about.releases': 'Releases',
     'settings.about.updates': 'Updates',
+    'settings.about.updateNow': 'Update',
     'settings.about.notChecked': 'Not checked yet.',
     'settings.about.lastChecked': 'Last checked: {time}',
     'settings.about.currentVersion': 'Current version: {version}',
@@ -308,6 +309,7 @@ const ZH: Dictionary = {
     'settings.about.releases': 'Releases',
 
     'settings.about.updates': '更新',
+    'settings.about.updateNow': '更新',
     'settings.about.notChecked': '尚未检查。',
     'settings.about.lastChecked': '最近检查：{time}',
     'settings.about.currentVersion': '当前版本：{version}',

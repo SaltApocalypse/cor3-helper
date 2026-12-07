@@ -26,6 +26,9 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
+      - name: Freeze check — permissions
+        run: node scripts/check-permissions.mjs
+
       - run: npm ci
 
       - name: Typecheck

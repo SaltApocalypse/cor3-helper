@@ -1,6 +1,9 @@
 # Docs Cleanup & Navigation Polish 报告
 
 - 日期：2026-12-06
+
+> Historical report. Current verification is tracked in `ARCHITECTURE.md` / `MODULES.md` (2.2.0-salta.374, 155 files / 1335 tests).
+
 - 分支：`v2`
 - HEAD：`d46ff61`
 - 构建：`2.1.1-salta.361`

@@ -1,10 +1,6 @@
 import type { Result } from '../../kernel/result.js';
 import type { StorageReadResult } from '../../contracts/storage-health.js';
-import type {
-    UpdateCheckError,
-    UpdateCheckResult,
-    UpdateCheckSuccess,
-} from '../../contracts/update-check.js';
+import type { UpdateCheckError, UpdateCheckResult, UpdateCheckSuccess } from '../../contracts/update-check.js';
 
 export interface UpdateCheckPort {
     check(currentVersion: string): Promise<Result<UpdateCheckSuccess, UpdateCheckError>>;
@@ -78,10 +74,15 @@ export class UpdateCheckService {
         // structured failure. A corrupt value keeps the existing null contract
         // and is repaired by the next successful check.
         if (read.status === 'unavailable') {
-            return failure(this.deps.currentVersion(), 0, {
-                code: 'STORAGE_READ_FAILED',
-                message: read.error ?? 'Storage read failed',
-            }, null);
+            return failure(
+                this.deps.currentVersion(),
+                0,
+                {
+                    code: 'STORAGE_READ_FAILED',
+                    message: read.error ?? 'Storage read failed',
+                },
+                null,
+            );
         }
         return null;
     }
@@ -97,9 +98,7 @@ export class UpdateCheckService {
     private async readFreshCache(maxAgeMs: number): Promise<UpdateCheckResult> {
         const read = await this.deps.store.read();
         if (this.inFlight) return this.inFlight;
-        if (read.status === 'ok'
-            && read.value.status !== 'failed'
-            && this.now() - read.value.checkedAt < maxAgeMs) {
+        if (read.status === 'ok' && read.value.status !== 'failed' && this.now() - read.value.checkedAt < maxAgeMs) {
             return read.value;
         }
         if (this.inFlight) return this.inFlight;
@@ -111,8 +110,12 @@ export class UpdateCheckService {
         const run = this.runCheck();
         this.inFlight = run;
         void run.then(
-            () => { if (this.inFlight === run) this.inFlight = null; },
-            () => { if (this.inFlight === run) this.inFlight = null; },
+            () => {
+                if (this.inFlight === run) this.inFlight = null;
+            },
+            () => {
+                if (this.inFlight === run) this.inFlight = null;
+            },
         );
         return run;
     }
@@ -133,10 +136,15 @@ export class UpdateCheckService {
                 try {
                     await this.deps.store.save(result);
                 } catch (error) {
-                    return failure(currentVersion, checkedAt, {
-                        code: 'STORAGE_WRITE_FAILED',
-                        message: error instanceof Error ? error.message : String(error),
-                    }, lastSuccess);
+                    return failure(
+                        currentVersion,
+                        checkedAt,
+                        {
+                            code: 'STORAGE_WRITE_FAILED',
+                            message: error instanceof Error ? error.message : String(error),
+                        },
+                        lastSuccess,
+                    );
                 }
             }
             return result;
@@ -154,10 +162,15 @@ export class UpdateCheckService {
         try {
             await this.deps.store.save(result);
         } catch (error) {
-            return failure(currentVersion, checkedAt, {
-                code: 'STORAGE_WRITE_FAILED',
-                message: error instanceof Error ? error.message : String(error),
-            }, checked.value);
+            return failure(
+                currentVersion,
+                checkedAt,
+                {
+                    code: 'STORAGE_WRITE_FAILED',
+                    message: error instanceof Error ? error.message : String(error),
+                },
+                checked.value,
+            );
         }
         return result;
     }

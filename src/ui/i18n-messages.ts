@@ -800,4 +800,83 @@ export const ZH_MESSAGES: Readonly<Record<string, string>> = {
     'No launchable mission': '没有可派出的任务',
     'Configured drone mission is not available in the current game data': '当前游戏数据中不存在已配置的无人机任务',
     'Configured drone mission is not launchable (battery or drone state)': '已配置的无人机任务当前无法派出（电量或无人机状态）',
+
+    // Updater page (update.html)
+    'Extension update': '扩展更新',
+    'Updates come from the release channel and can fail for network reasons. If the download fails, check your connection or update manually. Browser restrictions also mean write access must be granted every time.':
+        '更新从发布通道获取，由于网络原因可能会失败，如遇到网络原因导致失败，请检查网络或手动更新。由于浏览器限制，每次都需要请求写入权限。',
+    'Downloading updates from the internet carries risk, so make sure you know what you are doing when you use this feature. The project verifies the downloaded files, but that is not a guarantee of complete safety.':
+        '由于需要从互联网下载更新内容，会存在安全隐患，确保在使用本功能时您知道自己在做什么。项目提供了基础的文件校验能力，但是不能保证完全安全。',
+    'Installed': '已安装',
+    'Available version': '可更新至',
+    'Unknown': '未知',
+    'Install folder': '安装目录',
+    'Not chosen': '未选择',
+    'Step 1 · Choose the install folder': '第 1 步 · 选择安装目录',
+    'Pick the folder this extension was loaded from. It contains manifest.json.':
+        '选择加载本扩展的那个文件夹，里面有 manifest.json。',
+    'Reselect the install folder': '重选扩展安装目录',
+    'Choose folder': '选择文件夹',
+    'Step 2 · Confirm write permission': '第 2 步 · 确认写入权限',
+    'The browser drops write access every time the extension reloads, so this is asked again for each update.':
+        '扩展每次重载后浏览器都会收回写入权限，所以每次更新都要重新确认一次。',
+    'Grant write access': '授予写入权限',
+    'Step 3 · Install': '第 3 步 · 安装',
+    'Files are staged first and only replaced once every check passes. A failure leaves the current version untouched.':
+        '新文件先写入暂存区，全部校验通过后才替换；中途失败不会动当前版本。',
+    'Update now': '立即更新',
+    'Check again': '重新检查',
+    'Try again': '重试',
+    'Checking the install folder…': '正在检查安装目录…',
+    'Downloading the update…': '正在下载更新…',
+    'Verifying the release signature…': '正在校验发布签名…',
+    'Preparing the new files…': '正在准备新文件…',
+    'Replacing the installed files…': '正在替换已安装的文件…',
+    'Restoring the previous version…': '正在还原上一个版本…',
+    'Reloading the extension…': '正在重载扩展…',
+    'This folder is not a cor3-helper install folder.': '这个文件夹不是 cor3-helper 的安装目录。',
+    'This folder belongs to a different extension.': '这个文件夹属于另一个扩展。',
+    'Write permission was not granted.': '未获得写入权限。',
+    'The folder is not writable. Move the extension to a user folder such as %LOCALAPPDATA%.':
+        '该目录不可写。请把扩展移到用户目录，例如 %LOCALAPPDATA%。',
+    'This browser cannot replace files safely in that folder.': '此浏览器无法在该目录中安全替换文件。',
+    'The update could not be downloaded.': '更新下载失败。',
+    'The download was corrupted and was discarded.': '下载内容已损坏，已丢弃。',
+    'The update signature is invalid, so nothing was installed.': '更新签名无效，未安装任何内容。',
+    'The update package is malformed.': '更新包格式不正确。',
+    'That version is not newer than the installed one.': '该版本并不比已安装的版本新。',
+    'The new files could not be prepared. Nothing was changed.': '新文件准备失败，未做任何改动。',
+    'Replacing the files failed. The previous version is still installed.': '替换文件失败，仍在使用上一个版本。',
+    'Some stale files could not be removed.': '部分旧文件未能删除。',
+    'The install state could not be recorded, so the update was cancelled.': '无法记录安装状态，更新已取消。',
+    'The installed files do not match the running version.': '已安装的文件与正在运行的版本不一致。',
+    'Replacing the files failed and the previous version could not be restored.': '替换文件失败，且无法还原上一个版本。',
+    'There is no saved copy of the previous version to restore.': '没有可用于还原的上一个版本副本。',
+    'No install folder has been chosen yet.': '尚未选择安装目录。',
+    'The update failed for an unexpected reason.': '更新因未知原因失败。',
+    'The update was applied. Game tabs were reloaded to pick up the new content script.':
+        '更新已生效。已重载游戏标签页以加载新的内容脚本。',
+    'No update was pending.': '没有待处理的更新。',
+    'A copy of the previous version was saved before the update, so it can be put back. The browser will ask for write access again.':
+        '更新前已保存上一个版本的副本，可以还原。浏览器会再次请求写入权限。',
+    'Restore the previous version': '还原上一个版本',
+    'No saved copy is available. Reinstall the release manually from the release page.':
+        '没有可用的副本。请从发布页手动重新安装。',
+    'Export diagnostics': '导出诊断信息',
+    'Reinstall the current version': '重新安装当前版本',
+    'This reinstalls the published copy of this version, replacing the files currently on disk.':
+        '这会用该版本的发布副本覆盖磁盘上的现有文件。',
+    'No installable version is known yet. Run an update check first.':
+        '还没有可安装的版本，请先检查更新。',
+    'Write access granted.': '已获得写入权限。',
+    'Write access has not been granted yet.': '尚未获得写入权限。',
+    // Updater step tags
+    'Selected': '已选择',
+    'Granted': '已授权',
+    'Denied': '已拒绝',
+    'Unsupported': '不支持',
+    'Pending': '待授权',
+    'No folder': '无目录',
+    'Reinstall': '可重装',
+    'Nothing to install': '无可安装版本',
 };

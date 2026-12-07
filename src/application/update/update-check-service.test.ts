@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { err, ok } from '../../kernel/result.js';
 import type { StorageReadResult } from '../../contracts/storage-health.js';
-import { updateCheckResultSchema, type UpdateCheckResult, type UpdateCheckSuccess } from '../../contracts/update-check.js';
+import {
+    updateCheckResultSchema,
+    type UpdateCheckResult,
+    type UpdateCheckSuccess,
+} from '../../contracts/update-check.js';
 import { UpdateCheckService, type UpdateCheckCachePort, type UpdateCheckPort } from './update-check-service.js';
 
 const success = (overrides: Partial<UpdateCheckSuccess> = {}): UpdateCheckSuccess => ({
@@ -50,7 +54,10 @@ function cached(checkedAt: number, status: 'available' | 'latest' | 'failed' = '
         ...(status === 'failed' ? {} : { latestVersion: '2.0.6-salta', releaseUrl: 'https://example.test/release' }),
         checkedAt,
         ...(status === 'failed' ? { error: { code: 'NETWORK_ERROR' as const, message: 'offline' } } : {}),
-        lastSuccess: status === 'failed' ? success({ status: 'latest', latestVersion: '2.0.6-salta' }) : success({ status, latestVersion: '2.0.6-salta' }),
+        lastSuccess:
+            status === 'failed'
+                ? success({ status: 'latest', latestVersion: '2.0.6-salta' })
+                : success({ status, latestVersion: '2.0.6-salta' }),
     };
 }
 
@@ -81,9 +88,7 @@ describe('UpdateCheckService', () => {
     it('C04 preserves lastSuccess after a later failure', async () => {
         let fail = false;
         const checker = {
-            check: vi.fn(async () => fail
-                ? err({ code: 'TIMEOUT' as const, message: 'timeout' })
-                : ok(success())),
+            check: vi.fn(async () => (fail ? err({ code: 'TIMEOUT' as const, message: 'timeout' }) : ok(success()))),
         };
         const made = service(checker);
         await made.service.check();
@@ -97,7 +102,9 @@ describe('UpdateCheckService', () => {
         let release!: () => void;
         const checker = {
             check: vi.fn(async () => {
-                await new Promise<void>((done) => { release = done; });
+                await new Promise<void>((done) => {
+                    release = done;
+                });
                 return ok(success());
             }),
         };
@@ -114,7 +121,9 @@ describe('UpdateCheckService', () => {
         let release!: () => void;
         const checker = {
             check: vi.fn(async () => {
-                await new Promise<void>((done) => { release = done; });
+                await new Promise<void>((done) => {
+                    release = done;
+                });
                 return ok(success());
             }),
         };
@@ -138,7 +147,9 @@ describe('UpdateCheckService', () => {
     });
 
     it('C08 reports failed with null lastSuccess when no history exists', async () => {
-        const checker = { check: vi.fn(async () => err({ code: 'HTTP_ERROR' as const, message: 'HTTP 500', httpStatus: 500 })) };
+        const checker = {
+            check: vi.fn(async () => err({ code: 'HTTP_ERROR' as const, message: 'HTTP 500', httpStatus: 500 })),
+        };
         const made = service(checker);
         const result = await made.service.check();
         expect(result.lastSuccess).toBeNull();
@@ -202,7 +213,6 @@ describe('UpdateCheckService', () => {
         expect(await made.service.getStatus()).toBeNull();
     });
 });
-
 
 describe('UpdateCheckService TTL', () => {
     const hour = 60 * 60_000;

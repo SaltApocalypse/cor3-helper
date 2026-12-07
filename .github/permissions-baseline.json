@@ -1,0 +1,33 @@
+{
+  "$comment": [
+    "Frozen permission surface. Adding anything here is a deliberate, reviewable act.",
+    "",
+    "Chrome disables an unpacked extension the moment an update increases its",
+    "permissions (disable_reasons |= DISABLE_PERMISSIONS_INCREASE), so a single",
+    "extra permission does not degrade the update — it stops the extension from",
+    "loading at all, on every existing install, until the user re-enables it by",
+    "hand. That is a worse outcome than shipping a broken feature.",
+    "",
+    "Therefore scripts/check-permissions.mjs fails the release when manifest.json",
+    "grows a permission that is not listed below. To add one on purpose: update",
+    "this file in the same commit, and make sure the client can still install the",
+    "update it is about to receive."
+  ],
+  "permissions": [
+    "storage",
+    "tabs",
+    "sidePanel",
+    "contextMenus",
+    "alarms"
+  ],
+  "optional_permissions": [],
+  "host_permissions": [
+    "https://cor3.gg/*",
+    "https://os.cor3.gg/*",
+    "https://svc-corie.cor3.gg/*",
+    "https://raw.githubusercontent.com/SaltApocalypse/cor3-helper/*",
+    "https://cdn.jsdelivr.net/gh/SaltApocalypse/*",
+    "https://github.com/SaltApocalypse/cor3-helper/*",
+    "https://api.github.com/repos/SaltApocalypse/cor3-helper/*"
+  ]
+}

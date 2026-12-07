@@ -26,6 +26,12 @@ jobs:
           node-version: 24
           cache: npm
 
+      # Runs before anything expensive: an update that increases permissions
+      # disables the extension on every existing install, so this is the one
+      # check that must never be skipped. No dependencies needed.
+      - name: Freeze check — permissions
+        run: node scripts/check-permissions.mjs
+
       - run: npm ci
 
       - name: Typecheck
@@ -63,8 +69,40 @@ jobs:
 
       - name: Package
         run: |
-          ZIP="COR3 Helper ${GITHUB_REF_NAME}.zip"
+          set -euo pipefail
+          NAME="COR3 Helper ${GITHUB_REF_NAME}"
+          ZIP="${NAME}.zip"
+          COMMIT_TS="$(git log -1 --format=%ct)"
+
+          # Both archives hold the contents of dist/ at their root, so "extract,
+          # then Load unpacked" works without a nested folder.
           (cd dist && zip -r -X "../${ZIP}" .)
+
+          # The updater installs exactly this archive, so it is produced by the
+          # project's own packer instead of `tar`: deterministic entry order, fixed
+          # ownership, mtime pinned to the commit. It is deliberately *not*
+          # attached to the release — the updater reads it from the `v2` branch,
+          # and attaching identical bytes a second time under a prettier name
+          # would only be one file with two names.
+          npm run release:bundle -- --mtime "${COMMIT_TS}"
+          BUNDLE="release-out/${VERSION}/bundle.tar.gz"
+
+          [ -s "${ZIP}" ] || { echo "::error::${ZIP} is empty"; exit 1; }
+          [ -s "${BUNDLE}" ] || { echo "::error::${BUNDLE} is empty"; exit 1; }
+          # Listings are captured before grepping on purpose: under `pipefail`,
+          # `tar -tzf | grep -q` fails on SIGPIPE as soon as grep exits early,
+          # which would report a layout error for a perfectly good archive.
+          ZIP_LIST="$(unzip -l "${ZIP}")"
+          TAR_LIST="$(tar -tzf "${BUNDLE}")"
+          grep -qE '[ /]manifest\.json$' <<< "${ZIP_LIST}" \
+            || { echo "::error::manifest.json missing from the zip root"; exit 1; }
+          grep -qxF 'manifest.json' <<< "${TAR_LIST}" \
+            || { echo "::error::manifest.json missing from the tar root"; exit 1; }
+
+          # The zip is the only thing a user downloads from here; the archive's
+          # own hash already lives in the signed checksums.json.
+          sha256sum "${ZIP}" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -73,6 +111,57 @@ jobs:
           name: "COR3 Helper ${{ github.ref_name }}"
           files: |
             COR3 Helper ${{ github.ref_name }}.zip
+            SHA256SUMS.txt
           draft: false
           prerelease: false
           generate_release_notes: true
+
+      # The updater cannot read release assets — they redirect to
+      # release-assets.githubusercontent.com, which is not in host_permissions
+      # and sends no CORS header. So the archive and its signed checksums are
+      # committed to the v2 branch, which raw.githubusercontent serves from an
+      # already-granted host. The release page itself only carries the zip.
+      #
+      # The cost of publishing to v2 rather than a dedicated branch: each release
+      # adds ~1.5 MB of build output to the branch history, and v2 ends up ahead
+      # of v2-dev by those commits. Accepted deliberately — the updater then only
+      # needs a branch that already exists.
+      - name: Publish updater bundle to v2
+        env:
+          SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SIGNING_KEY:-}" ]; then
+            echo "::notice::RELEASE_SIGNING_KEY is not configured; skipping the updater bundle publish"
+            exit 0
+          fi
+
+          # The secret holds the key as base64 *text*, and sign.ts decodes it
+          # itself. Writing it through verbatim matters: `base64 -d` here would
+          # hand the signer raw DER that it then tries to base64-decode again.
+          KEY_FILE="${RUNNER_TEMP}/release-key.pkcs8.b64"
+          printf '%s' "$SIGNING_KEY" > "$KEY_FILE"
+          npm run release:sign -- sign "release-out/${VERSION}/checksums.json" "$KEY_FILE"
+
+          REPO_URL="https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git"
+          TARGET="${RUNNER_TEMP}/bundles"
+          rm -rf "$TARGET"
+          # Guards against a silent misconfiguration: without the branch the push
+          # below would happily create a v2 that contains nothing but bundles.
+          if ! git ls-remote --exit-code --heads "$REPO_URL" v2 >/dev/null 2>&1; then
+            echo "::error::branch 'v2' does not exist; check the repository/branch names in this workflow"
+            exit 1
+          fi
+          git clone --depth 1 --branch v2 "$REPO_URL" "$TARGET"
+
+          mkdir -p "$TARGET/bundles/${VERSION}"
+          cp "release-out/${VERSION}/bundle.tar.gz" \
+             "release-out/${VERSION}/checksums.json" \
+             "release-out/${VERSION}/checksums.json.sig" \
+             "$TARGET/bundles/${VERSION}/"
+          cd "$TARGET"
+          git add "bundles/${VERSION}"
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "release: ${VERSION}"
+          git push origin HEAD:v2

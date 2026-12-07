@@ -55,6 +55,7 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for layer rules, [MODULES.md](./MODULES
 npm run typecheck
 npm run lint
 npm test
+npm run check:permissions
 npm run build
 ```
 
@@ -76,20 +77,22 @@ npm run format:check
 Releases are tag-driven. The tag must equal `package.json.version` plus `cor3Fork.releaseLabel`:
 
 ```bash
-# 1. set "version" in package.json (for example 2.1.0)
+# 1. set "version" in package.json (for example 2.2.0)
 # 2. commit
 git add package.json
-git commit -m "chore(release): v2.1.0-<maintainer>"
+git commit -m "chore(release): v2.2.0-<maintainer>"
 
 # 3. push the branch and the tag
 git push origin v2
-git tag v2.1.0-<maintainer>
-git push origin v2.1.0-<maintainer>
+git tag v2.2.0-<maintainer>
+git push origin v2.2.0-<maintainer>
 ```
 
-GitHub Actions then runs typecheck/lint/test/build, packages `dist` as `COR3 Helper v2.1.0-<maintainer>.zip`, and publishes the GitHub Release. A tag that does not match the committed version fails before building.
+GitHub Actions then runs the permission freeze check, typecheck/lint/test, builds `dist`, packages `COR3 Helper v2.2.0-<maintainer>.zip` and `SHA256SUMS.txt`, builds and signs the updater bundle, and publishes the GitHub Release. It commits `bundles/<version>/` to `v2` for the updater.
 
-Do not use `git push --tags`: the repository carries upstream v1 tags. Push the specific release tag.
+The updater bundle requires the `RELEASE_SIGNING_KEY` CI secret. Without it the workflow skips the updater bundle publish and the release is download-only. Never commit the private key.
+
+A tag that does not match the committed version fails before building. Do not use `git push --tags`: the repository carries upstream v1 tags. Push the specific release tag.
 
 ## Code rules
 

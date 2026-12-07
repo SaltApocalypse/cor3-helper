@@ -71,6 +71,13 @@ export function WelcomeApp({ portal }: WelcomeAppProps) {
         }
     }, [portal, updateChecking]);
 
+    // The popup is the surface people actually open, so it gets the same
+    // "open the updater" affordance the settings page has. It is a plain tab
+    // open, so there is nothing here the popup cannot host.
+    const openUpdater = useCallback(() => {
+        void portal.openUpdater();
+    }, [portal]);
+
     useEffect(() => {
         void refresh();
     }, [refresh]);
@@ -183,6 +190,7 @@ export function WelcomeApp({ portal }: WelcomeAppProps) {
                     statusError={updateStatusError}
                     checking={updateChecking}
                     onCheck={checkUpdates}
+                    onOpenUpdater={openUpdater}
                 />
             </section>
 

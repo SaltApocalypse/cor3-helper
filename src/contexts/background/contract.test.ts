@@ -119,6 +119,7 @@ const EXPECTED_BRIDGE_TYPES = [
     'specialists.purchase',
     'specialists.view',
     'system.diagnostics',
+    'system.openUpdater',
     'system.ping',
     'system.updateCheck',
     'system.updateStatus',

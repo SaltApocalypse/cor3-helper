@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>COR3 Helper · Update</title>
+        <!-- The extension's own stylesheet, so the palette, card shell, tag and
+         button rules are literally the same ones the side panel uses.
+
+         Every rule below is scoped under .upd-page on purpose: popup.css is
+         written for a 390px panel and sets `.v2-card p { margin: 6px 0; color:
+         var(--v2-muted) }`, which would otherwise beat the single-class rules
+         here — paragraphs would carry stray margins and the error text would
+         render grey instead of red. Two classes beat one class plus a type. -->
+        <link rel="stylesheet" href="popup.css" />
+        <style>
+            body {
+                min-width: 0;
+            }
+
+            .upd-page {
+                padding: 24px 20px 48px;
+            }
+            /* The header is a stack of three lines now, so the rhythm comes from the
+           gap rather than from per-element margins. */
+            .upd-page .upd-head {
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+                margin-bottom: 6px;
+            }
+            .upd-page .upd-head h1 {
+                margin: 0;
+                color: var(--v2-text);
+                font-size: 18px;
+                font-weight: 600;
+            }
+            .upd-page .upd-head p {
+                margin: 0;
+                color: var(--v2-muted);
+                font-size: 12px;
+                line-height: 1.55;
+            }
+            /* The security note is the one line on this page that must not blend in,
+           so it carries the project's warn amber instead of muted grey. */
+            .upd-page .upd-head .upd-caution {
+                margin-top: 2px;
+                color: var(--v2-warn);
+                font-size: 11.5px;
+            }
+
+            /* One vertical rhythm for every card: children carry no margins at all,
+           the flex gap does the spacing. That is what keeps hint, buttons and
+           status lines the same distance apart in all four cards. */
+            .upd-page .upd-card {
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+            }
+            .upd-page .upd-card > *,
+            .upd-page .upd-card p {
+                margin: 0;
+            }
+            .upd-page .upd-card h2 {
+                margin: 0;
+                color: var(--v2-text);
+                font-size: 13px;
+                font-weight: 600;
+            }
+            .upd-page .upd-card .v2-card-header {
+                margin-bottom: 0;
+                align-items: center;
+            }
+            .upd-page .v2-tag {
+                padding: 2px 7px;
+                font-size: 10px;
+            }
+
+            .upd-page .upd-meta {
+                display: grid;
+                grid-template-columns: 132px minmax(0, 1fr);
+                gap: 7px 14px;
+                margin: 0;
+                font-size: 12px;
+            }
+            .upd-page .upd-meta dt {
+                color: var(--v2-muted);
+            }
+            .upd-page .upd-meta dd {
+                margin: 0;
+                color: var(--v2-text);
+                font-family: ui-monospace, Consolas, monospace;
+                font-size: 11.5px;
+                word-break: break-all;
+            }
+
+            .upd-page .upd-hint {
+                margin: 0;
+                color: var(--v2-muted);
+                font-size: 11.5px;
+                line-height: 1.55;
+            }
+            .upd-page .upd-muted {
+                margin: 0;
+                color: var(--v2-muted);
+                font-size: 11px;
+                line-height: 1.55;
+            }
+            .upd-page .upd-ok {
+                margin: 0;
+                color: var(--v2-ok);
+                font-size: 12px;
+            }
+            .upd-page .upd-phase {
+                margin: 0;
+                color: var(--v2-text);
+                font-size: 12px;
+                font-weight: 600;
+            }
+
+            .upd-page .upd-error {
+                margin: 0;
+                color: var(--v2-error);
+                font-size: 12px;
+                line-height: 1.5;
+            }
+            .upd-page .upd-error strong {
+                display: block;
+                color: var(--v2-error);
+                font-weight: 600;
+            }
+            .upd-page .upd-detail {
+                display: block;
+                margin-top: 3px;
+                color: var(--v2-muted);
+                font-family: ui-monospace, Consolas, monospace;
+                font-size: 10.5px;
+                line-height: 1.5;
+                word-break: break-all;
+            }
+
+            .upd-page .upd-actions {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+            .upd-page .upd-actions > button {
+                margin: 0;
+            }
+
+            .upd-page .upd-btn {
+                margin: 0;
+                padding: 6px 12px;
+                border: 1px solid var(--v2-border);
+                border-radius: 6px;
+                background: transparent;
+                color: var(--v2-text);
+                font-family: inherit;
+                font-size: 11.5px;
+                font-weight: 600;
+                line-height: 1.3;
+                cursor: pointer;
+            }
+            .upd-page .upd-btn:hover:not(:disabled) {
+                border-color: var(--v2-accent);
+                color: var(--v2-accent);
+                filter: none;
+            }
+            .upd-page .upd-btn:active:not(:disabled) {
+                background: rgba(255, 255, 255, 0.06);
+            }
+            .upd-page .upd-btn:disabled {
+                opacity: 0.45;
+                cursor: default;
+            }
+            .upd-page .upd-btn--primary {
+                background: var(--v2-accent);
+                border-color: var(--v2-accent);
+                color: #061018;
+            }
+            .upd-page .upd-btn--primary:hover:not(:disabled) {
+                color: #061018;
+                filter: brightness(1.08);
+            }
+            .upd-page .upd-btn--ghost {
+                border-style: dashed;
+                color: var(--v2-muted);
+            }
+
+            .upd-page .upd-status {
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+            }
+        </style>
+    </head>
+    <body>
+        <div id="app"></div>
+        <script src="update.js"></script>
+    </body>
+</html>

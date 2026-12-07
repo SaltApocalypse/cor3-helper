@@ -40,6 +40,7 @@ export interface SettingsPageProps {
     readonly updateStatusError: string | null;
     readonly updateChecking: boolean;
     readonly onCheckUpdates: () => void | Promise<void>;
+    readonly onOpenUpdater: () => void;
 }
 
 function formatAge(language: UiLanguage, ageMs: number | null): string {
@@ -80,6 +81,7 @@ export function SettingsPage({
     updateStatusError,
     updateChecking,
     onCheckUpdates,
+    onOpenUpdater,
 }: SettingsPageProps) {
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [confirmText, setConfirmText] = useState('');
@@ -416,6 +418,7 @@ export function SettingsPage({
                     statusError={updateStatusError}
                     checking={updateChecking}
                     onCheck={onCheckUpdates}
+                    onOpenUpdater={onOpenUpdater}
                 />
                 <div class="v2-about-line">
                     <span>{t(language, 'settings.about.fork')}</span>
