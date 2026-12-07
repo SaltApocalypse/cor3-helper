@@ -3,7 +3,7 @@
 - 日期：2026-12-06
 - 分支：`v2`
 - HEAD：`d46ff61`
-- 构建：`2.1.0-salta.359`
+- 构建：`2.1.1-salta.360`
 - 状态：**未提交、未推送、未创建 PR、未合并**
 
 ---
@@ -17,7 +17,7 @@
 - 调整顶层导航顺序：FAQ 在 Settings 后，Community 在 Developer 前。
 - 顶层导航增加左右箭头、滚轮横向滚动，并隐藏默认滚动条。
 - 新增导航顺序和箭头显示逻辑的单元测试。
-- 更新 build 到 `2.1.0-salta.359`。
+- 更新 build 到 `2.1.1-salta.360`。
 
 明确结论：
 
@@ -152,8 +152,8 @@ Overview → Progress → Automation → Game → Settings → FAQ → Community
 | `npm run typecheck` | 通过 |
 | `npm run lint` | 通过 |
 | `npm test` | **149 files / 1277 tests passed** |
-| `npm run build` | 通过，`Built 2.1.0-salta.359` |
-| `dist/manifest.json` version_name | `2.1.0-salta.359` |
+| `npm run build` | 通过，`Built 2.1.1-salta.360` |
+| `dist/manifest.json` version_name | `2.1.1-salta.360` |
 | `npm run community:validate` | 通过（Phase 1 Registry 仍为 1 个项目） |
 | `npm run community:test` | 通过（32 tests） |
 | `git diff --check` | 通过 |
