@@ -110,6 +110,8 @@ export const settingsV1Schema = z.object({
     disableBackground: z.boolean().default(false),
     moveNotificationsLeft: z.boolean().default(false),
     antiAfkEnabled: z.boolean().default(false),
+    autoPageReloadEnabled: z.boolean().default(false),
+    autoPageReloadIntervalMinutes: z.number().int().min(1).max(1440).default(15),
     saiFileHighlightEnabled: z.boolean().default(false),
     /** Enables the valuable-seller server-maintenance panel and force operation. */
     valuableForceMaintenanceEnabled: z.boolean().default(false),

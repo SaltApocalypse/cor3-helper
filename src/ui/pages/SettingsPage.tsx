@@ -1,4 +1,4 @@
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { AuthStatus, SettingsV1 } from '../../contracts/storage.js';
 import type { UpdateCheckResult } from '../../contracts/update-check.js';
 import { GameSection } from '../components/GameSection.js';
@@ -33,6 +33,7 @@ export interface SettingsPageProps {
         key: 'disableNetworkFog' | 'disableBackground' | 'moveNotificationsLeft' | 'antiAfkEnabled',
         enabled: boolean,
     ) => void | Promise<void>;
+    readonly onChangeAutoPageReload: (patch: { readonly enabled?: boolean; readonly intervalMinutes?: number }) => void | Promise<void>;
     readonly onExportSettings: () => Promise<string | null>;
     readonly onImportSettings: (json: string) => Promise<string | null>;
     readonly onResetSettings: () => Promise<string | null>;
@@ -73,6 +74,7 @@ export function SettingsPage({
     onChangeDeveloperMode,
     onChangeMysteryEgg,
     onChangeQol,
+    onChangeAutoPageReload,
     onExportSettings,
     onImportSettings,
     onResetSettings,
@@ -88,10 +90,30 @@ export function SettingsPage({
     const [dataBusy, setDataBusy] = useState(false);
     const [resetArmed, setResetArmed] = useState(false);
     const [orderResetArmed, setOrderResetArmed] = useState(false);
+    const [reloadIntervalDraft, setReloadIntervalDraft] = useState<string>('15');
     const fileInput = useRef<HTMLInputElement | null>(null);
 
     const helperMode = settings?.helperMode ?? false;
     const consentGiven = settings?.helperModeConsent ?? false;
+
+    useEffect(() => {
+        if (settings) {
+            setReloadIntervalDraft(String(settings.autoPageReloadIntervalMinutes));
+        }
+    }, [settings?.autoPageReloadIntervalMinutes]);
+
+    const commitReloadInterval = () => {
+        const parsed = Number.parseInt(reloadIntervalDraft.trim(), 10);
+        if (!Number.isFinite(parsed)) {
+            setReloadIntervalDraft(String(settings?.autoPageReloadIntervalMinutes ?? 15));
+            return;
+        }
+        const clamped = Math.min(1440, Math.max(1, parsed));
+        setReloadIntervalDraft(String(clamped));
+        if (clamped !== settings?.autoPageReloadIntervalMinutes) {
+            void onChangeAutoPageReload({ intervalMinutes: clamped });
+        }
+    };
 
     const requestHelperMode = (enabled: boolean) => {
         if (enabled) {
@@ -346,6 +368,50 @@ export function SettingsPage({
                             />
                         </div>
                     ))}
+                    <div class="v2-divider" />
+                    <div class="v2-settings-row">
+                        <div class="v2-settings-copy">
+                            <strong>{t(language, 'settings.qol.autoPageReload')}</strong>
+                            <span class="v2-muted">{t(language, 'settings.qol.autoPageReload.desc')}</span>
+                        </div>
+                        <ToggleSwitch
+                            checked={settings?.autoPageReloadEnabled ?? false}
+                            disabled={!settings}
+                            label={t(language, 'settings.qol.autoPageReload')}
+                            onChange={(next) => void onChangeAutoPageReload({ enabled: next })}
+                        />
+                    </div>
+                    <div class="v2-settings-row">
+                        <div class="v2-settings-copy">
+                            <strong>{t(language, 'settings.qol.autoPageReload.interval')}</strong>
+                            <span class="v2-muted">{t(language, 'settings.qol.autoPageReload.intervalDesc')}</span>
+                        </div>
+                        <div class="v2-settings-interval">
+                            <input
+                                type="number"
+                                class="v2-settings-number"
+                                min={1}
+                                max={1440}
+                                step={1}
+                                value={reloadIntervalDraft}
+                                disabled={!settings}
+                                aria-label={t(language, 'settings.qol.autoPageReload.interval')}
+                                onInput={(event) => setReloadIntervalDraft((event.currentTarget as HTMLInputElement).value)}
+                                onBlur={commitReloadInterval}
+                                onKeyDown={(event) => {
+                                    if (event.key === 'Enter') commitReloadInterval();
+                                }}
+                            />
+                            <span class="v2-muted">{t(language, 'settings.qol.autoPageReload.unit')}</span>
+                            <button
+                                type="button"
+                                disabled={!settings || reloadIntervalDraft.trim() === String(settings.autoPageReloadIntervalMinutes)}
+                                onClick={commitReloadInterval}
+                            >
+                                {t(language, 'settings.qol.autoPageReload.save')}
+                            </button>
+                        </div>
+                    </div>
                 </GameSection>
             ),
         },

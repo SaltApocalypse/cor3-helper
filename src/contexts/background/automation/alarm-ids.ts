@@ -18,6 +18,8 @@ export const AUTO_MAIL_ALARM = 'v2-auto-mail';
 export const AUTO_MAIL_RETRY_ALARM = 'v2-auto-mail-retry';
 export const AUTO_DAILY_HACK_ALARM = 'v2-auto-daily-hack';
 export const AUTO_STASH_RENEW_ALARM = 'v2-auto-stash-renew';
+/** QoL alarm: intentionally kept outside AUTOMATION_ALARM_IDS so Helper Mode does not clear it. */
+export const AUTO_PAGE_RELOAD_ALARM = 'v2-auto-page-reload';
 
 export const AUTOMATION_ALARM_IDS = {
     autoJobsInfo: AUTO_JOBS_INFO_ALARM,

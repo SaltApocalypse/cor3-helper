@@ -5,6 +5,7 @@ import { AUTO_DRONE_ALARM, AUTO_EXPEDITION_ALARM, AUTO_JOBS_LEGACY_ALARM, AUTO_M
 import { mercDecisionAutoActive } from '../../application/expeditions/decision-settings.js';
 import { droneDecisionAutoActive } from '../../application/drone/decision-settings.js';
 import { hasEnabledAutomation } from './automation/enabled.js';
+import { syncAutoPageReloadAlarm } from './automation/page-reload.js';
 
 export async function restorePersistedState(core: CoreRuntime, automation: AutomationRuntime): Promise<void> {
     const [jobsState, droneState, expeditionState, mailState, dailyState] = await Promise.all([
@@ -40,6 +41,7 @@ export async function applyHelperMode(core: CoreRuntime, automation: AutomationR
 export async function startSchedulers(core: CoreRuntime, automation: AutomationRuntime, helperMode: boolean): Promise<void> {
     const current = await core.settings.get();
     void core.syncAutoSolvers(current);
+    await syncAutoPageReloadAlarm(automation.scheduler, current, { preserveExisting: true });
     if (helperMode) return;
     // The previous service worker cannot still be alive; release a lease it
     // left behind so the first expedition cycle is not skipped for ten minutes.

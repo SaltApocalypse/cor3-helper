@@ -11,6 +11,7 @@ import {
     AUTO_JOBS_INFO_REPAIR_ALARM,
     AUTO_MAIL_ALARM,
     AUTO_MAIL_RETRY_ALARM,
+    AUTO_PAGE_RELOAD_ALARM,
     AUTO_REFRESH_ALARM,
     AUTO_STASH_RENEW_ALARM,
 } from './automation/alarm-ids.js';
@@ -187,6 +188,23 @@ export function alarmRoutes(automation: AutomationRuntime, logger: AutomationLog
     ];
 }
 
+export function qolAlarmRoutes(automation: AutomationRuntime, logger: AutomationLogger): readonly AlarmRoute[] {
+    return [
+        {
+            id: 'auto-page-reload',
+            alarm: AUTO_PAGE_RELOAD_ALARM,
+            scope: 'page-reload',
+            run: async () => {
+                try {
+                    await automation.pageReload.runScheduled();
+                } catch (error) {
+                    logger.error('page-reload', 'Scheduled game tab reload failed', { message: errorText(error) });
+                }
+            },
+        },
+    ];
+}
+
 export function automationAlarmNames(routes: readonly AlarmRoute[]): readonly string[] {
     return routes.map((route) => route.alarm);
 }
@@ -196,7 +214,7 @@ export async function clearAutomationAlarms(scheduler: SchedulerPort, routes: re
 }
 
 export function registerAlarmRouter(automation: AutomationRuntime, logger: AutomationLogger): void {
-    const routes = alarmRoutes(automation, logger);
+    const routes = [...alarmRoutes(automation, logger), ...qolAlarmRoutes(automation, logger)];
     chrome.alarms.onAlarm.addListener((alarm) => {
         const route = routes.find((entry) => entry.alarm === alarm.name);
         if (!route) return;

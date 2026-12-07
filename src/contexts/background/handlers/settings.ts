@@ -8,6 +8,7 @@ import { hasEnabledAutomation } from '../automation/enabled.js';
 import { mercDecisionAutoActive } from '../../../application/expeditions/decision-settings.js';
 import { droneDecisionAutoActive } from '../../../application/drone/decision-settings.js';
 import { alarmRoutes } from '../alarms.js';
+import { syncAutoPageReloadAlarm } from '../automation/page-reload.js';
 
 export interface SettingsHandlerDeps {
     readonly core: CoreRuntime;
@@ -90,6 +91,15 @@ async function applySettingsPatch(deps: SettingsHandlerDeps, patch: SettingsPatc
         };
     }
     const next = await core.settings.update(effective);
+    if ('autoPageReloadEnabled' in effective || 'autoPageReloadIntervalMinutes' in effective) {
+        await syncAutoPageReloadAlarm(automation.scheduler, next);
+        core.logger.info('page-reload', next.autoPageReloadEnabled
+            ? 'Scheduled game tab reload updated'
+            : 'Scheduled game tab reload disabled', {
+            enabled: next.autoPageReloadEnabled,
+            intervalMinutes: next.autoPageReloadIntervalMinutes,
+        });
+    }
     if ('autoDecryptEnabled' in effective || 'autoIceWallEnabled' in effective || 'autoSimpleDecryptEnabled' in effective || 'helperMode' in effective) {
         void core.syncAutoSolvers(next);
     }

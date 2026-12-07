@@ -32,6 +32,7 @@ export function SettingsPanel({ settings, connection, network, gameStatus }: Set
             onChangeDeveloperMode={settings.changeDeveloperMode}
             onChangeMysteryEgg={settings.changeMysteryEgg}
             onChangeQol={settings.changeQol}
+            onChangeAutoPageReload={settings.changeAutoPageReload}
             onExportSettings={settings.exportSettings}
             onImportSettings={settings.importSettings}
             onResetSettings={settings.resetSettings}

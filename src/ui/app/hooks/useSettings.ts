@@ -47,6 +47,7 @@ export interface SettingsState {
         key: 'disableNetworkFog' | 'disableBackground' | 'moveNotificationsLeft' | 'antiAfkEnabled' | 'saiFileHighlightEnabled',
         enabled: boolean,
     ) => Promise<void>;
+    readonly changeAutoPageReload: (patch: { readonly enabled?: boolean; readonly intervalMinutes?: number }) => Promise<void>;
     readonly changeLanguage: (next: UiLanguage) => Promise<void>;
     readonly toggleHack: (key: HackToggleKey) => Promise<void>;
     readonly exportSettings: () => Promise<string | null>;
@@ -216,6 +217,18 @@ export function useSettings(portal: PopupPortal, deps: SettingsDeps): SettingsSt
         else reportDetail(response.error.message);
     }, [portal, reportDetail]);
 
+    const changeAutoPageReload = useCallback(async (
+        patch: { readonly enabled?: boolean; readonly intervalMinutes?: number },
+    ) => {
+        const nextPatch: SettingsPatch = {
+            ...(patch.enabled !== undefined ? { autoPageReloadEnabled: patch.enabled } : {}),
+            ...(patch.intervalMinutes !== undefined ? { autoPageReloadIntervalMinutes: patch.intervalMinutes } : {}),
+        };
+        const response = await portal.updateSettings(nextPatch);
+        if (response.ok) setSettings(response.value);
+        else reportDetail(response.error.message);
+    }, [portal, reportDetail]);
+
     const changeLanguage = useCallback(async (next: UiLanguage) => {
         const response = await portal.updateSettings({ uiLanguage: next, languageInitialized: true });
         if (response.ok) setSettings(response.value);
@@ -304,6 +317,7 @@ export function useSettings(portal: PopupPortal, deps: SettingsDeps): SettingsSt
         changeDeveloperMode,
         changeMysteryEgg,
         changeQol,
+        changeAutoPageReload,
         changeLanguage,
         toggleHack,
         exportSettings,
