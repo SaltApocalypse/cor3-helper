@@ -27,6 +27,7 @@ import type { AutoFinishFailure, AutoFinishLastRun, AutoFinishMarketResult, Auto
 import type { AutoJobsMarketSelection, AutoJobsSnapshot } from '../../contracts/auto-jobs.js';
 import type { MarketCompletedJobsState } from '../../contracts/market-completed-jobs.js';
 import type { UpdateCheckResult } from '../../contracts/update-check.js';
+import type { CommunityRegistryView } from '../../contracts/community-registry.js';
 
 export type { AutoFinishFailure, AutoFinishLastRun, AutoFinishMarketResult, AutoFinishRunResult, AutoFinishUnknownJob, AutoJobsSnapshot, MarketCompletedJobsState };
 
@@ -588,6 +589,7 @@ export interface PopupPortal {
     ping(): Promise<BridgeResult<{ readonly version: string; readonly phase: string }>>;
     updateStatus(): Promise<BridgeResult<UpdateCheckResult | null>>;
     updateCheck(): Promise<BridgeResult<UpdateCheckResult>>;
+    communityRegistry(): Promise<BridgeResult<CommunityRegistryView>>;
     getSettings(): Promise<BridgeResult<SettingsV1>>;
     updateSettings(patch: SettingsPatch): Promise<BridgeResult<SettingsV1>>;
     exportSettings(): Promise<BridgeResult<SettingsExportData>>;

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { BrandHeader } from '../components/BrandHeader.js';
 import { t, type UiLanguage } from '../i18n.js';
 
-export type PopupPage = 'overview' | 'progress' | 'automation' | 'game' | 'settings' | 'developer' | 'faq';
+export type PopupPage = 'overview' | 'progress' | 'automation' | 'game' | 'community' | 'settings' | 'developer' | 'faq';
 
 export interface NavArrowState {
     readonly left: boolean;
@@ -31,6 +31,7 @@ export function buildNavigationPages(
         ['game', t(language, 'nav.game')],
         ['settings', t(language, 'nav.settings')],
         ['faq', t(language, 'nav.faq')],
+        ['community', t(language, 'nav.community')],
         ...(developerMode ? [['developer', t(language, 'nav.developer')] as const] : []),
     ];
 }

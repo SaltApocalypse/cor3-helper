@@ -1207,8 +1207,8 @@ select:not([multiple]) {
 .v2-faq-intro { margin-top: 0; }
 .v2-faq-intro h2 { margin: 0 0 4px; }
 .v2-faq-intro p { margin: 0 0 10px; }
-.v2-faq-search { display: block; }
-.v2-faq-search input {
+.v2-faq-search, .v2-community-search { display: block; }
+.v2-faq-search input, .v2-community-search input {
     width: 100%;
     box-sizing: border-box;
     padding: 7px 9px;
@@ -1219,7 +1219,7 @@ select:not([multiple]) {
     font: inherit;
     font-size: 11px;
 }
-.v2-faq-search input:focus { outline: none; border-color: var(--v2-accent); }
+.v2-faq-search input:focus, .v2-community-search input:focus { outline: none; border-color: var(--v2-accent); }
 .v2-faq-item { margin-top: 10px; }
 .v2-faq-answer {
     margin: 0 !important;
@@ -1237,4 +1237,49 @@ select:not([multiple]) {
     text-align: center;
     border: 1px dashed var(--v2-border);
     border-radius: 8px;
+}
+
+/* Community page */
+.v2-community-page { display: grid; gap: 0; }
+.v2-community-intro { margin-top: 0; }
+.v2-community-intro h2 { margin: 0 0 4px; }
+.v2-community-intro p { margin: 0 0 8px; }
+.v2-community-intro .v2-community-disclaimer { color: #e5b567; font-size: 10px; line-height: 1.5; }
+.v2-community-toolbar { display: flex; align-items: center; gap: 8px; }
+.v2-community-toolbar .v2-community-search { flex: 1; min-width: 0; }
+.v2-community-state {
+    margin: 10px 0 0;
+    padding: 14px 10px;
+    color: var(--v2-muted);
+    text-align: center;
+    border: 1px dashed var(--v2-border);
+    border-radius: 8px;
+}
+.v2-community-state.v2-text-warn { color: #e5b567; }
+.v2-community-state.v2-text-error { color: var(--v2-error); }
+.v2-community-card { margin-top: 10px; }
+.v2-community-card .v2-panel-body { display: grid; gap: 8px; }
+.v2-community-features-title { margin: 0 !important; color: var(--v2-text); font-size: 11px; font-weight: 700; }
+.v2-community-features {
+    margin: 0;
+    padding-left: 18px;
+    color: var(--v2-muted);
+    font-size: 11px;
+    display: grid;
+    gap: 4px;
+}
+.v2-community-features li { overflow-wrap: anywhere; }
+.v2-community-links { display: flex; flex-wrap: wrap; gap: 12px; }
+.v2-community-links a { color: var(--v2-accent); font-size: 11px; text-decoration: none; }
+.v2-community-links a:hover { text-decoration: underline; }
+.v2-community-updated { margin: 0 !important; color: var(--v2-muted); font-size: 10px; }
+.v2-community-footer { margin-top: 12px; }
+.v2-community-footer ul {
+    margin: 0;
+    padding-left: 18px;
+    color: var(--v2-muted);
+    font-size: 10px;
+    line-height: 1.55;
+    display: grid;
+    gap: 3px;
 }

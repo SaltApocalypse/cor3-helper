@@ -4,6 +4,7 @@ import { LanguageProvider } from '../i18n-context.js';
 import { AppShell, type PopupPage } from './AppShell.js';
 import { useAutoFinish } from './hooks/useAutoFinish.js';
 import { useAutoJobs } from './hooks/useAutoJobs.js';
+import { useCommunity } from './hooks/useCommunity.js';
 import { useDaily } from './hooks/useDaily.js';
 import { useDebugLogs } from './hooks/useDebugLogs.js';
 import { useDrone } from './hooks/useDrone.js';
@@ -23,6 +24,7 @@ import { useValuable } from './hooks/useValuable.js';
 import { AutomationPanel } from './panels/AutomationPanel.js';
 import { DeveloperPanel } from './panels/DeveloperPanel.js';
 import { GamePanel } from './panels/GamePanel.js';
+import { CommunityPage } from '../pages/CommunityPage.js';
 import { FaqPage } from '../pages/FaqPage.js';
 import { OverviewPanel } from './panels/OverviewPanel.js';
 import { ProgressPanel } from './panels/ProgressPanel.js';
@@ -47,6 +49,7 @@ export function SidePanelApp({ portal, windowMode = false }: SidePanelAppProps) 
     const [now, setNow] = useState(Date.now());
 
     const connection = usePortalConnection(portal);
+    const community = useCommunity(portal, { activePage });
 
     // Settings actions (helper mode, import, reset) refresh the automation
     // status hooks. They are wired through a ref because the automation hooks
@@ -202,7 +205,12 @@ export function SidePanelApp({ portal, windowMode = false }: SidePanelAppProps) 
     }, [settings.helperMode, activePage]);
 
     // Clock used by the countdowns on the overview, game and automation pages.
-    usePolling(() => setNow(Date.now()), 1000, { enabled: activePage !== 'settings' && activePage !== 'developer' && activePage !== 'faq' });
+    usePolling(() => setNow(Date.now()), 1000, {
+        enabled: activePage !== 'settings'
+            && activePage !== 'developer'
+            && activePage !== 'faq'
+            && activePage !== 'community',
+    });
 
     return (
         <LanguageProvider language={settings.language}>
@@ -263,6 +271,22 @@ export function SidePanelApp({ portal, windowMode = false }: SidePanelAppProps) 
                         network={network}
                         settings={settings}
                         now={now}
+                    />
+                ) : null}
+
+                {activePage === 'community' ? (
+                    <CommunityPage
+                        language={settings.language}
+                        projects={community.projects}
+                        loaded={community.loaded}
+                        loading={community.loading}
+                        refreshing={community.refreshing}
+                        stale={community.stale}
+                        error={community.error}
+                        fetchedAt={community.fetchedAt}
+                        query={community.query}
+                        onQueryChange={community.setQuery}
+                        onRefresh={community.refresh}
                     />
                 ) : null}
 
