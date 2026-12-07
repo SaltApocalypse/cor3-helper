@@ -1,33 +1,33 @@
 import type { StorageReadResult } from '../../contracts/storage-health.js';
-import { communityRegistryCacheSchema, type CommunityRegistryCache } from '../../contracts/community-registry.js';
+import { branchRegistryCacheSchema, type BranchRegistryCache } from '../../contracts/branch-registry.js';
 import type { StorageArea } from './storage-area.js';
 import { VersionedRepository } from './versioned-repository.js';
 
-const KEY = 'v2.communityRegistry';
+const KEY = 'v2.branchRegistry';
 const SCHEMA_VERSION = 1;
 
 /**
- * Last successfully validated Community Fork Directory data. It lives outside
+ * Last successfully validated Branch Fork Directory data. It lives outside
  * SettingsV1 so settings import/export/reset cannot clear the directory cache.
  */
-export class CommunityRegistryStore {
-    private readonly repository: VersionedRepository<CommunityRegistryCache>;
+export class BranchRegistryStore {
+    private readonly repository: VersionedRepository<BranchRegistryCache>;
 
     constructor(area: StorageArea, clock?: { now(): number }) {
         this.repository = new VersionedRepository({
             area,
             key: KEY,
-            schema: communityRegistryCacheSchema,
+            schema: branchRegistryCacheSchema,
             schemaVersion: SCHEMA_VERSION,
             ...(clock ? { clock } : {}),
         });
     }
 
-    async read(): Promise<StorageReadResult<CommunityRegistryCache>> {
+    async read(): Promise<StorageReadResult<BranchRegistryCache>> {
         return this.repository.read();
     }
 
-    async save(cache: CommunityRegistryCache): Promise<void> {
+    async save(cache: BranchRegistryCache): Promise<void> {
         await this.repository.set(cache);
     }
 

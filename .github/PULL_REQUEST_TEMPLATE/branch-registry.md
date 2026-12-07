@@ -1,6 +1,6 @@
-## Community Fork Directory submission
+## Branch Directory submission
 
-This is a community listing, not an official certification, security audit or quality guarantee.
+This is a Branch Directory listing, not an official certification, security audit or quality guarantee.
 
 - [ ] The repository URL is correct.
 - [ ] The Releases URL is correct and matches the repository.
@@ -9,8 +9,8 @@ This is a community listing, not an official certification, security audit or qu
 - [ ] I did not edit `lastUpdated` for an existing entry. New entries use today's date as a placeholder.
 - [ ] I did not modify other projects.
 - [ ] I have the right to submit this project information.
-- [ ] I read the disclaimers in `community/README.md`.
-- [ ] `npm run community:validate` passes.
+- [ ] I read the disclaimers in `branch/README.md`.
+- [ ] `npm run branch:validate` passes.
 
 ## Entry
 

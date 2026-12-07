@@ -1,8 +1,8 @@
-# Community Fork Directory
+# Branch Directory
 
 This directory lists community-maintained forks of COR3 Helper so users can discover them in one place.
 
-It is intentionally a **static data file** (`community/registry.json`) plus a review workflow. Phase 1 does not add an in-extension UI.
+It is intentionally a **static data file** (`branch/registry.json`) plus a review workflow. The extension UI reads this file; the directory itself does not host code.
 
 ## Not an official project
 
@@ -30,7 +30,7 @@ It is intentionally a **static data file** (`community/registry.json`) plus a re
 
 ## Registry file
 
-`community/registry.json` is the only data source. It is a JSON object with a single `projects` array:
+`branch/registry.json` is the only data source. It is a JSON object with a single `projects` array:
 
 ```json
 {
@@ -95,16 +95,16 @@ A feature must be a real difference from the upstream project at <https://github
 
 1. Fork this repository.
 2. Create a branch from `v2`.
-3. Add one object to the `projects` array in `community/registry.json`.
+3. Add one object to the `projects` array in `branch/registry.json`.
 4. Use a unique `id` and fill in `branch`, `maintainer`, `repository`, `releases` and one or more `features` (at least one, no fixed count).
 5. For a new entry, put today's date in `lastUpdated` as a placeholder. The automation replaces it after merge.
 6. Run the local check:
 
    ```bash
-   npm run community:validate
+   npm run branch:validate
    ```
 
-7. Commit and open a pull request targeting `v2`. Select the **Community Registry** pull request template.
+7. Commit and open a pull request targeting `v2`. Select the **Branch Registry** pull request template.
 8. Wait for CI and a maintainer review. CI checks the structure, links, feature count and date format.
 9. After merge, GitHub Actions updates `lastUpdated`.
 
@@ -114,13 +114,13 @@ Example commands:
 git clone https://github.com/<your-account>/cor3-helper.git
 cd cor3-helper
 git checkout v2
-git checkout -b community/add-my-fork
+git checkout -b branch/add-my-fork
 
-# Edit community/registry.json, then:
-npm run community:validate
-git add community/registry.json
-git commit -m "community: add my-fork"
-git push origin community/add-my-fork
+# Edit branch/registry.json, then:
+npm run branch:validate
+git add branch/registry.json
+git commit -m "branch: add my-fork"
+git push origin branch/add-my-fork
 ```
 
 ## How to update an existing entry
@@ -129,12 +129,12 @@ git push origin community/add-my-fork
 2. Change only your entry.
 3. Do **not** change `lastUpdated`. The automation updates it when the entry's content actually changes.
 4. Do not modify other projects.
-5. Run `npm run community:validate`.
-6. Open a pull request targeting `v2` with the Community Registry template.
+5. Run `npm run branch:validate`.
+6. Open a pull request targeting `v2` with the Branch Registry template.
 
 ## How to request removal
 
-- Open a pull request that deletes your entry from `community/registry.json`.
+- Open a pull request that deletes your entry from `branch/registry.json`.
 - Issues are disabled in this repository, so a pull request is the supported path.
 - If you cannot open a pull request, contact the maintainer through the repository's published channels.
 - Maintainers may remove entries that are invalid, malicious, duplicated or no longer maintained.
@@ -172,7 +172,7 @@ This section is for Codex, Claude Code and other coding agents. Follow it exactl
 
 ### When to use it
 
-Use it when the user asks you to register the current Fork in the Community Fork Directory.
+Use it when the user asks you to register the current Fork in the Branch Directory.
 
 ### Required steps
 
@@ -183,14 +183,14 @@ Use it when the user asks you to register the current Fork in the Community Fork
 5. Compare the fork with the upstream project and confirm the real differences.
 6. Summarize one or more fork-specific features based on the real implementation. Use the actual number of distinct changes; do not split features or invent content to reach a count. Do not copy upstream features.
 7. Confirm the correct GitHub Releases URL for the same repository.
-8. Read the existing `community/registry.json`.
+8. Read the existing `branch/registry.json`.
 9. Check whether the project is already listed by `id`.
 10. Add or update only the current project's entry. Do not overwrite other entries.
 11. Do not modify `lastUpdated`. The automation owns it.
 12. Run the local validation:
 
     ```bash
-    npm run community:validate
+    npm run branch:validate
     ```
 
 13. Create a pull request targeting `v2` only after the user authorizes it.
@@ -220,11 +220,11 @@ Do not guess. Do not fill in plausible-looking data.
 - Do not add remote avatars, icons or other resources.
 - Do not modify unrelated project code to complete the registration.
 
-Keep the diff minimal. The only intended data change is the current project's entry in `community/registry.json`.
+Keep the diff minimal. The only intended data change is the current project's entry in `branch/registry.json`.
 
 ## Pull request checklist
 
-- [ ] This is a community listing, not an official certification.
+- [ ] This is a Branch Directory listing, not an official certification.
 - [ ] The repository URL is correct.
 - [ ] The Releases URL is correct and matches the repository.
 - [ ] The maintainer information is accurate.
@@ -233,4 +233,4 @@ Keep the diff minimal. The only intended data change is the current project's en
 - [ ] I did not modify other projects.
 - [ ] I have the right to submit this project information.
 - [ ] I read the disclaimers above.
-- [ ] `npm run community:validate` passes.
+- [ ] `npm run branch:validate` passes.

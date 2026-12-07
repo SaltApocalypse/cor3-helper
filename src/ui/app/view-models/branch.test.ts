@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { CommunityProject } from '../../../contracts/community-registry.js';
-import { filterCommunityProjects, isSafeGitHubUrl } from './community.js';
+import type { BranchProject } from '../../../contracts/branch-registry.js';
+import { filterBranchProjects, isSafeGitHubUrl } from './branch.js';
 
-const alpha: CommunityProject = {
+const alpha: BranchProject = {
     id: 'alpha',
     branch: 'v2-alpha',
     maintainer: 'alice',
@@ -12,7 +12,7 @@ const alpha: CommunityProject = {
     lastUpdated: '2026-12-06',
 };
 
-const beta: CommunityProject = {
+const beta: BranchProject = {
     id: 'beta',
     branch: 'v3-beta',
     maintainer: 'bob',
@@ -22,33 +22,33 @@ const beta: CommunityProject = {
     lastUpdated: '2026-11-01',
 };
 
-describe('filterCommunityProjects', () => {
+describe('filterBranchProjects', () => {
     it('returns every project for an empty query', () => {
-        const result = filterCommunityProjects([alpha, beta], '   ');
+        const result = filterBranchProjects([alpha, beta], '   ');
         expect(result.map((project) => project.id)).toEqual(['alpha', 'beta']);
     });
 
     it('searches branch, maintainer and features without case sensitivity', () => {
-        expect(filterCommunityProjects([alpha, beta], 'V2-ALPHA').map((project) => project.id)).toEqual(['alpha']);
-        expect(filterCommunityProjects([alpha, beta], 'BOB').map((project) => project.id)).toEqual(['beta']);
-        expect(filterCommunityProjects([alpha, beta], 'beta tools').map((project) => project.id)).toEqual(['beta']);
+        expect(filterBranchProjects([alpha, beta], 'V2-ALPHA').map((project) => project.id)).toEqual(['alpha']);
+        expect(filterBranchProjects([alpha, beta], 'BOB').map((project) => project.id)).toEqual(['beta']);
+        expect(filterBranchProjects([alpha, beta], 'beta tools').map((project) => project.id)).toEqual(['beta']);
     });
 
     it('returns an empty list when nothing matches', () => {
-        expect(filterCommunityProjects([alpha, beta], 'no-such-project')).toEqual([]);
+        expect(filterBranchProjects([alpha, beta], 'no-such-project')).toEqual([]);
     });
 
     it('searches every feature entry, including a fifth feature', () => {
-        const manyFeatures: CommunityProject = {
+        const manyFeatures: BranchProject = {
             ...alpha,
             features: ['One.', 'Two.', 'Three.', 'Four.', 'Five.'],
         };
-        expect(filterCommunityProjects([manyFeatures], 'five')).toEqual([manyFeatures]);
+        expect(filterBranchProjects([manyFeatures], 'five')).toEqual([manyFeatures]);
     });
 
     it('does not mutate the original list', () => {
         const source = [alpha, beta];
-        filterCommunityProjects(source, 'alpha');
+        filterBranchProjects(source, 'alpha');
         expect(source).toEqual([alpha, beta]);
     });
 });

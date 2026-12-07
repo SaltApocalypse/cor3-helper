@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { CommunityProject } from '../../contracts/community-registry.js';
+import type { BranchProject } from '../../contracts/branch-registry.js';
 import { RefreshButton } from '../components/RefreshButton.js';
-import { CommunityPage, CommunityProjectCard, type CommunityPageProps } from './CommunityPage.js';
+import { BranchPage, BranchProjectCard, type BranchPageProps } from './BranchPage.js';
 
 interface VNodeLike {
     readonly type?: unknown;
@@ -34,7 +34,7 @@ function textOf(node: unknown): string {
         .join(' ');
 }
 
-const alpha: CommunityProject = {
+const alpha: BranchProject = {
     id: 'alpha',
     branch: 'v2-alpha',
     maintainer: 'alice',
@@ -44,7 +44,7 @@ const alpha: CommunityProject = {
     lastUpdated: '2026-12-06',
 };
 
-const beta: CommunityProject = {
+const beta: BranchProject = {
     id: 'beta',
     branch: 'v3-beta',
     maintainer: 'bob',
@@ -54,8 +54,8 @@ const beta: CommunityProject = {
     lastUpdated: '2026-11-01',
 };
 
-function page(overrides: Partial<CommunityPageProps> = {}) {
-    return CommunityPage({
+function page(overrides: Partial<BranchPageProps> = {}) {
+    return BranchPage({
         language: 'en',
         projects: [alpha],
         loaded: true,
@@ -72,13 +72,13 @@ function page(overrides: Partial<CommunityPageProps> = {}) {
 }
 
 const cardIds = (node: unknown): string[] =>
-    collect(node, (entry) => entry.type === CommunityProjectCard).map((entry) => {
-        const project = entry.props?.project as CommunityProject | undefined;
-        if (!project) throw new Error('Community card is missing its project prop');
+    collect(node, (entry) => entry.type === BranchProjectCard).map((entry) => {
+        const project = entry.props?.project as BranchProject | undefined;
+        if (!project) throw new Error('Branch card is missing its project prop');
         return project.id;
     });
 
-describe('CommunityPage', () => {
+describe('BranchPage', () => {
     it('renders the intro, disclaimer, and one card per project', () => {
         const node = page({ projects: [alpha, beta] });
         const text = textOf(node);
@@ -95,7 +95,7 @@ describe('CommunityPage', () => {
     });
 
     it('renders both features, the maintainer, the date and safe external links', () => {
-        const node = CommunityProjectCard({ project: alpha, language: 'en' });
+        const node = BranchProjectCard({ project: alpha, language: 'en' });
         const text = textOf(node);
 
         expect(text).toContain('v2-alpha');
@@ -116,7 +116,7 @@ describe('CommunityPage', () => {
     it('renders one, three and five features dynamically', () => {
         for (const count of [1, 3, 5]) {
             const features = Array.from({ length: count }, (_, index) => `Feature ${index + 1}.`);
-            const node = CommunityProjectCard({
+            const node = BranchProjectCard({
                 project: { ...alpha, features },
                 language: 'en',
             });
@@ -131,8 +131,8 @@ describe('CommunityPage', () => {
             ...alpha,
             repository: 'javascript:alert(1)',
             releases: 'data:text/html,hello',
-        } as CommunityProject;
-        const node = CommunityProjectCard({ project: unsafe, language: 'en' });
+        } as BranchProject;
+        const node = BranchProjectCard({ project: unsafe, language: 'en' });
         expect(collect(node, (entry) => entry.type === 'a')).toHaveLength(0);
     });
 
@@ -149,15 +149,11 @@ describe('CommunityPage', () => {
 
     it('shows loading before the first response', () => {
         expect(textOf(page({ loaded: false, loading: true, projects: [] }))).toContain('Loading branches...');
-        expect(textOf(page({ loaded: false, loading: false, projects: [] }))).toContain(
-            'Loading branches...',
-        );
+        expect(textOf(page({ loaded: false, loading: false, projects: [] }))).toContain('Loading branches...');
     });
 
     it('shows an error when the first load fails', () => {
-        expect(textOf(page({ loaded: true, error: true, projects: [] }))).toContain(
-            'Failed to load branches.',
-        );
+        expect(textOf(page({ loaded: true, error: true, projects: [] }))).toContain('Failed to load branches.');
     });
 
     it('shows the empty state for a valid empty registry', () => {

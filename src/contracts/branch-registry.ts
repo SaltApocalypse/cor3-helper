@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * Boundary contract for the read-only Community Fork Directory.
+ * Boundary contract for the read-only Branch Fork Directory.
  *
  * The remote JSON is untrusted data. The rules mirror the Phase 1 registry
  * validator, but live here so the extension can validate at the bridge
@@ -74,7 +74,7 @@ function trimmedString(max: number): z.ZodString {
         });
 }
 
-const communityProjectShape = z
+const branchProjectShape = z
     .object({
         id: trimmedString(MAX_ID_LENGTH).regex(ID_PATTERN, {
             message: 'must be a lowercase slug using single hyphens',
@@ -97,7 +97,7 @@ const communityProjectShape = z
     })
     .strict();
 
-export const communityProjectSchema = communityProjectShape.superRefine((project, ctx) => {
+export const branchProjectSchema = branchProjectShape.superRefine((project, ctx) => {
     const repository = parseGitHubRepository(project.repository);
     const releases = parseGitHubReleases(project.releases);
     if (
@@ -113,9 +113,9 @@ export const communityProjectSchema = communityProjectShape.superRefine((project
     }
 });
 
-export const communityRegistrySchema = z
+export const branchRegistrySchema = z
     .object({
-        projects: z.array(communityProjectSchema),
+        projects: z.array(branchProjectSchema),
     })
     .strict()
     .superRefine((registry, ctx) => {
@@ -134,33 +134,33 @@ export const communityRegistrySchema = z
         });
     });
 
-export const communityRegistryCacheSchema = z
+export const branchRegistryCacheSchema = z
     .object({
-        projects: z.array(communityProjectSchema),
+        projects: z.array(branchProjectSchema),
         fetchedAt: z.number().int().nonnegative(),
     })
     .strict();
 
-export const communityRegistryWarningSchema = z
+export const branchRegistryWarningSchema = z
     .object({
         code: z.string().min(1),
         message: z.string().min(1),
     })
     .strict();
 
-export const communityRegistryViewSchema = z
+export const branchRegistryViewSchema = z
     .object({
-        projects: z.array(communityProjectSchema),
+        projects: z.array(branchProjectSchema),
         source: z.enum(['network', 'cache']),
         fetchedAt: z.number().int().nonnegative(),
         checkedAt: z.number().int().nonnegative(),
         stale: z.boolean(),
-        warning: communityRegistryWarningSchema.nullable(),
+        warning: branchRegistryWarningSchema.nullable(),
     })
     .strict();
 
-export type CommunityProject = z.infer<typeof communityProjectSchema>;
-export type CommunityRegistry = z.infer<typeof communityRegistrySchema>;
-export type CommunityRegistryCache = z.infer<typeof communityRegistryCacheSchema>;
-export type CommunityRegistryWarning = z.infer<typeof communityRegistryWarningSchema>;
-export type CommunityRegistryView = z.infer<typeof communityRegistryViewSchema>;
+export type BranchProject = z.infer<typeof branchProjectSchema>;
+export type BranchRegistry = z.infer<typeof branchRegistrySchema>;
+export type BranchRegistryCache = z.infer<typeof branchRegistryCacheSchema>;
+export type BranchRegistryWarning = z.infer<typeof branchRegistryWarningSchema>;
+export type BranchRegistryView = z.infer<typeof branchRegistryViewSchema>;

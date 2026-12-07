@@ -5,7 +5,7 @@
     "description": "COR3 Helper 2.0 — Chrome extension for cor3.gg",
     "cor3Fork": {
         "releaseLabel": "salta",
-        "build": 360
+        "build": 361
     },
     "engines": {
         "node": ">=24"
@@ -23,8 +23,8 @@
         "clean": "node -e \"for (const d of ['dist','dist-tools']) require('fs').rmSync(d,{recursive:true,force:true})\"",
         "bump:build": "esbuild src/tools/release/bump.ts --bundle --platform=node --format=cjs --outfile=dist-tools/bump.cjs && node dist-tools/bump.cjs",
         "catalog": "esbuild src/tools/catalog/cli.ts --bundle --platform=node --format=esm --outfile=dist-tools/catalog.mjs && node dist-tools/catalog.mjs",
-        "community:validate": "node scripts/community/registry.ts validate community/registry.json",
-        "community:test": "node --test scripts/community/registry.test.ts"
+        "branch:validate": "node scripts/branch/registry.ts validate branch/registry.json",
+        "branch:test": "node --test scripts/branch/registry.test.ts"
     },
     "devDependencies": {
         "@types/chrome": "^0.3.7",

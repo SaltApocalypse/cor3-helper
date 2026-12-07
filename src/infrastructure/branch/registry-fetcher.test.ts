@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CommunityRegistryFetcher } from './registry-fetcher.js';
+import { BranchRegistryFetcher } from './registry-fetcher.js';
 
 const primary = 'https://example.test/primary.json';
 const fallback = 'https://example.test/fallback.json';
@@ -24,7 +24,7 @@ function fetcher(
         readonly maxBytes?: number;
     } = {},
 ) {
-    return new CommunityRegistryFetcher({
+    return new BranchRegistryFetcher({
         urls: options.urls ?? [primary],
         now: () => 123,
         ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
@@ -35,7 +35,7 @@ function fetcher(
     });
 }
 
-describe('CommunityRegistryFetcher', () => {
+describe('BranchRegistryFetcher', () => {
     it('loads the primary source and returns validated projects', async () => {
         const result = await fetcher().fetch();
         expect(result.ok).toBe(true);
@@ -125,7 +125,7 @@ describe('CommunityRegistryFetcher', () => {
     });
 });
 
-describe('CommunityRegistryFetcher fetch receiver', () => {
+describe('BranchRegistryFetcher fetch receiver', () => {
     afterEach(() => vi.unstubAllGlobals());
 
     function receiverSensitiveFetch(record: { receiver?: unknown }) {
@@ -141,7 +141,7 @@ describe('CommunityRegistryFetcher fetch receiver', () => {
     it('calls the global fetch with the global receiver', async () => {
         const record: { receiver?: unknown } = {};
         vi.stubGlobal('fetch', receiverSensitiveFetch(record));
-        const result = await new CommunityRegistryFetcher({
+        const result = await new BranchRegistryFetcher({
             urls: [primary],
             now: () => 123,
         }).fetch();
@@ -151,7 +151,7 @@ describe('CommunityRegistryFetcher fetch receiver', () => {
 
     it('calls an injected fetch with the global receiver', async () => {
         const record: { receiver?: unknown } = {};
-        const result = await new CommunityRegistryFetcher({
+        const result = await new BranchRegistryFetcher({
             urls: [primary],
             now: () => 123,
             fetchImpl: receiverSensitiveFetch(record),

@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { PopupPortal } from '../../../application/popup/portal.js';
-import type { CommunityRegistryView } from '../../../contracts/community-registry.js';
+import type { BranchRegistryView } from '../../../contracts/branch-registry.js';
 import type { PopupPage } from '../AppShell.js';
 
 /**
- * Community directory state. The page is read-only; this hook owns the one
+ * Branch directory state. The page is read-only; this hook owns the one
  * portal request, the last successful view and the local search query.
  */
-export interface CommunityDeps {
+export interface BranchDeps {
     readonly activePage: PopupPage;
 }
 
-export interface CommunityState {
-    readonly projects: CommunityRegistryView['projects'];
+export interface BranchState {
+    readonly projects: BranchRegistryView['projects'];
     readonly loaded: boolean;
     readonly loading: boolean;
     readonly refreshing: boolean;
@@ -24,15 +24,15 @@ export interface CommunityState {
     readonly refresh: () => Promise<void>;
 }
 
-export function useCommunity(portal: PopupPortal, deps: CommunityDeps): CommunityState {
+export function useBranch(portal: PopupPortal, deps: BranchDeps): BranchState {
     const { activePage } = deps;
-    const [data, setData] = useState<CommunityRegistryView | null>(null);
+    const [data, setData] = useState<BranchRegistryView | null>(null);
     const [loaded, setLoaded] = useState(false);
     const [loading, setLoading] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState(false);
     const [query, setQuery] = useState('');
-    const dataRef = useRef<CommunityRegistryView | null>(null);
+    const dataRef = useRef<BranchRegistryView | null>(null);
     const requestId = useRef(0);
     const mounted = useRef(true);
 
@@ -52,7 +52,7 @@ export function useCommunity(portal: PopupPortal, deps: CommunityDeps): Communit
         setError(false);
 
         try {
-            const response = await portal.communityRegistry();
+            const response = await portal.branchRegistry();
             if (!mounted.current || id !== requestId.current) return;
             if (response.ok) {
                 dataRef.current = response.value;
@@ -62,7 +62,7 @@ export function useCommunity(portal: PopupPortal, deps: CommunityDeps): Communit
                 setError(true);
                 const current = dataRef.current;
                 if (current) {
-                    const next: CommunityRegistryView = { ...current, stale: true };
+                    const next: BranchRegistryView = { ...current, stale: true };
                     dataRef.current = next;
                     setData(next);
                 }
@@ -72,7 +72,7 @@ export function useCommunity(portal: PopupPortal, deps: CommunityDeps): Communit
             setError(true);
             const current = dataRef.current;
             if (current) {
-                const next: CommunityRegistryView = { ...current, stale: true };
+                const next: BranchRegistryView = { ...current, stale: true };
                 dataRef.current = next;
                 setData(next);
             }
@@ -86,7 +86,7 @@ export function useCommunity(portal: PopupPortal, deps: CommunityDeps): Communit
     }, [portal]);
 
     useEffect(() => {
-        if (activePage !== 'community') return;
+        if (activePage !== 'branch') return;
         void refresh();
     }, [activePage, refresh]);
 

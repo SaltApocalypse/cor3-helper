@@ -1,19 +1,15 @@
 import type { Result } from '../../kernel/result.js';
 import { err, ok } from '../../kernel/result.js';
 import type { StorageReadResult } from '../../contracts/storage-health.js';
-import type {
-    CommunityProject,
-    CommunityRegistryCache,
-    CommunityRegistryView,
-} from '../../contracts/community-registry.js';
+import type { BranchProject, BranchRegistryCache, BranchRegistryView } from '../../contracts/branch-registry.js';
 
-export interface CommunityRegistrySource {
-    readonly projects: readonly CommunityProject[];
+export interface BranchRegistrySource {
+    readonly projects: readonly BranchProject[];
     readonly sourceUrl: string;
     readonly fetchedAt: number;
 }
 
-export interface CommunityRegistrySourceError {
+export interface BranchRegistrySourceError {
     readonly code: string;
     readonly message: string;
     readonly httpStatus?: number;
@@ -21,25 +17,25 @@ export interface CommunityRegistrySourceError {
 }
 
 /** Infrastructure port: fetch and validate one remote registry. */
-export interface CommunityRegistryFetcherPort {
-    fetch(): Promise<Result<CommunityRegistrySource, CommunityRegistrySourceError>>;
+export interface BranchRegistryFetcherPort {
+    fetch(): Promise<Result<BranchRegistrySource, BranchRegistrySourceError>>;
 }
 
 /** Infrastructure port: persist only validated registry data. */
-export interface CommunityRegistryCachePort {
-    read(): Promise<StorageReadResult<CommunityRegistryCache>>;
-    save(cache: CommunityRegistryCache): Promise<void>;
+export interface BranchRegistryCachePort {
+    read(): Promise<StorageReadResult<BranchRegistryCache>>;
+    save(cache: BranchRegistryCache): Promise<void>;
 }
 
-export interface CommunityRegistryLoadError {
-    readonly code: 'COMMUNITY_UNAVAILABLE';
+export interface BranchRegistryLoadError {
+    readonly code: 'BRANCH_UNAVAILABLE';
     readonly message: string;
     readonly details?: readonly string[];
 }
 
-export interface CommunityRegistryServiceDeps {
-    readonly fetcher: CommunityRegistryFetcherPort;
-    readonly store: CommunityRegistryCachePort;
+export interface BranchRegistryServiceDeps {
+    readonly fetcher: BranchRegistryFetcherPort;
+    readonly store: BranchRegistryCachePort;
     readonly now?: () => number;
 }
 
@@ -50,15 +46,15 @@ export interface CommunityRegistryServiceDeps {
  * the last validated cache; an invalid response never overwrites good data.
  * Concurrent callers share one in-flight request.
  */
-export class CommunityRegistryService {
-    private inFlight: Promise<Result<CommunityRegistryView, CommunityRegistryLoadError>> | null = null;
+export class BranchRegistryService {
+    private inFlight: Promise<Result<BranchRegistryView, BranchRegistryLoadError>> | null = null;
     private readonly now: () => number;
 
-    constructor(private readonly deps: CommunityRegistryServiceDeps) {
+    constructor(private readonly deps: BranchRegistryServiceDeps) {
         this.now = deps.now ?? (() => Date.now());
     }
 
-    load(): Promise<Result<CommunityRegistryView, CommunityRegistryLoadError>> {
+    load(): Promise<Result<BranchRegistryView, BranchRegistryLoadError>> {
         if (this.inFlight) return this.inFlight;
         const run = this.run();
         this.inFlight = run;
@@ -73,12 +69,12 @@ export class CommunityRegistryService {
         return run;
     }
 
-    private async run(): Promise<Result<CommunityRegistryView, CommunityRegistryLoadError>> {
+    private async run(): Promise<Result<BranchRegistryView, BranchRegistryLoadError>> {
         const fetched = await this.deps.fetcher.fetch();
         const checkedAt = this.now();
 
         if (fetched.ok) {
-            const cache: CommunityRegistryCache = {
+            const cache: BranchRegistryCache = {
                 projects: [...fetched.value.projects],
                 fetchedAt: fetched.value.fetchedAt,
             };
@@ -114,8 +110,8 @@ export class CommunityRegistryService {
         }
 
         return err({
-            code: 'COMMUNITY_UNAVAILABLE',
-            message: `Could not load community projects (${fetched.error.code})`,
+            code: 'BRANCH_UNAVAILABLE',
+            message: `Could not load branch projects (${fetched.error.code})`,
             ...(fetched.error.details ? { details: fetched.error.details } : {}),
         });
     }

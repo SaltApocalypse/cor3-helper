@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-    CommunityRegistryService,
-    type CommunityRegistryCachePort,
-    type CommunityRegistryFetcherPort,
+    BranchRegistryService,
+    type BranchRegistryCachePort,
+    type BranchRegistryFetcherPort,
 } from './registry-service.js';
-import type { CommunityProject } from '../../contracts/community-registry.js';
+import type { BranchProject } from '../../contracts/branch-registry.js';
 
-const project: CommunityProject = {
+const project: BranchProject = {
     id: 'salta-fork',
     branch: 'v2',
     maintainer: 'SaltApocalypse',
@@ -16,7 +16,7 @@ const project: CommunityProject = {
     lastUpdated: '2026-12-06',
 };
 
-function fetchOk(overrides: { readonly fetchedAt?: number; readonly projects?: readonly CommunityProject[] } = {}) {
+function fetchOk(overrides: { readonly fetchedAt?: number; readonly projects?: readonly BranchProject[] } = {}) {
     return {
         fetch: vi.fn().mockResolvedValue({
             ok: true as const,
@@ -41,20 +41,20 @@ function fetchError(code = 'HTTP_ERROR', message = 'HTTP 500') {
 function storeWith(
     readResult: unknown,
     save = vi.fn().mockResolvedValue(undefined),
-): CommunityRegistryCachePort & {
+): BranchRegistryCachePort & {
     readonly save: ReturnType<typeof vi.fn>;
 } {
     return {
         read: vi.fn().mockResolvedValue(readResult),
         save,
-    } as unknown as CommunityRegistryCachePort & { readonly save: ReturnType<typeof vi.fn> };
+    } as unknown as BranchRegistryCachePort & { readonly save: ReturnType<typeof vi.fn> };
 }
 
-function service(fetcher: CommunityRegistryFetcherPort, store: CommunityRegistryCachePort) {
-    return new CommunityRegistryService({ fetcher, store, now: () => 999 });
+function service(fetcher: BranchRegistryFetcherPort, store: BranchRegistryCachePort) {
+    return new BranchRegistryService({ fetcher, store, now: () => 999 });
 }
 
-describe('CommunityRegistryService', () => {
+describe('BranchRegistryService', () => {
     it('returns a network view and writes the validated cache', async () => {
         const fetcher = fetchOk();
         const store = storeWith({ status: 'missing' });
@@ -111,7 +111,7 @@ describe('CommunityRegistryService', () => {
         const result = await service(fetchError(), storeWith({ status: 'missing' })).load();
         expect(result.ok).toBe(false);
         if (!result.ok) {
-            expect(result.error.code).toBe('COMMUNITY_UNAVAILABLE');
+            expect(result.error.code).toBe('BRANCH_UNAVAILABLE');
             expect(result.error.message).toContain('HTTP_ERROR');
         }
     });
@@ -149,7 +149,7 @@ describe('CommunityRegistryService', () => {
         const pending = new Promise((resolve) => {
             resolveFetch = resolve;
         });
-        const fetcher: CommunityRegistryFetcherPort = {
+        const fetcher: BranchRegistryFetcherPort = {
             fetch: vi.fn().mockReturnValue(pending),
         };
         const store = storeWith({ status: 'missing' });

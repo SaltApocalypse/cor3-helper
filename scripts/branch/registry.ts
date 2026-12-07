@@ -1,10 +1,10 @@
 /**
- * CLI for the community registry.
+ * CLI for the branch registry.
  *
  * Examples:
- *   node scripts/community/registry.ts validate community/registry.json
- *   node scripts/community/registry.ts validate community/registry.json --base-file /tmp/base.json
- *   node scripts/community/registry.ts update community/registry.json --base-file /tmp/base.json
+ *   node scripts/branch/registry.ts validate branch/registry.json
+ *   node scripts/branch/registry.ts validate branch/registry.json --base-file /tmp/base.json
+ *   node scripts/branch/registry.ts update branch/registry.json --base-file /tmp/base.json
  *
  * `validate` is used on pull requests. When `--base-file` is supplied it also
  * rejects changes to `lastUpdated` for existing entries, so contributors cannot
@@ -37,8 +37,8 @@ interface CliOptions {
 
 function usage(): string {
     return `Usage:
-  node scripts/community/registry.ts validate <registry.json> [--base-file <base.json>] [--today YYYY-MM-DD] [--allow-updated-dates]
-  node scripts/community/registry.ts update   <registry.json> [--base-file <base.json>] [--today YYYY-MM-DD]
+  node scripts/branch/registry.ts validate <registry.json> [--base-file <base.json>] [--today YYYY-MM-DD] [--allow-updated-dates]
+  node scripts/branch/registry.ts update   <registry.json> [--base-file <base.json>] [--today YYYY-MM-DD]
 
 validate  Checks the registry structure. With --base-file, existing entries must
           keep their current lastUpdated value. --allow-updated-dates relaxes

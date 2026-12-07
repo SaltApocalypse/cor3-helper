@@ -597,7 +597,7 @@ describe('Update check message bridge compatibility', () => {
     });
 });
 
-describe('ChromePopupPortal community registry', () => {
+describe('ChromePopupPortal branch registry', () => {
     const view = {
         projects: [{
             id: 'salta-fork',
@@ -615,16 +615,16 @@ describe('ChromePopupPortal community registry', () => {
         warning: null,
     };
 
-    it('forwards community.registry with its own timeout', async () => {
+    it('forwards branch.registry with its own timeout', async () => {
         const request = vi.fn().mockResolvedValue({ ok: true, value: view });
         const portal = portalWithRequest(request);
-        const result = await portal.communityRegistry();
-        expect(request).toHaveBeenCalledWith('community.registry', {}, expect.anything(), 15_000);
+        const result = await portal.branchRegistry();
+        expect(request).toHaveBeenCalledWith('branch.registry', {}, expect.anything(), 15_000);
         expect(result.ok).toBe(true);
     });
 
     it('accepts a validated view through the bridge response schema', async () => {
-        const result = await portalWithBridgeValue(view).communityRegistry();
+        const result = await portalWithBridgeValue(view).branchRegistry();
         expect(result.ok).toBe(true);
         if (result.ok) expect(result.value.projects[0]?.id).toBe('salta-fork');
     });
@@ -633,7 +633,7 @@ describe('ChromePopupPortal community registry', () => {
         const result = await portalWithBridgeValue({
             ...view,
             projects: [{ ...view.projects[0], repository: 'javascript:alert(1)' }],
-        }).communityRegistry();
+        }).branchRegistry();
         expect(result.ok).toBe(false);
     });
 });

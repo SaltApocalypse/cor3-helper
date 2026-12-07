@@ -14,26 +14,19 @@ describe('AppShell navigation', () => {
             'game',
             'settings',
             'faq',
-            'community',
+            'branch',
             'developer',
         ]);
     });
 
     it('hides Automation and Developer when they are disabled', () => {
-        expect(pages(true, false)).toEqual([
-            'overview',
-            'progress',
-            'game',
-            'settings',
-            'faq',
-            'community',
-        ]);
+        expect(pages(true, false)).toEqual(['overview', 'progress', 'game', 'settings', 'faq', 'branch']);
     });
 
     it('uses the selected language for the labels', () => {
         const entries = buildNavigationPages('zh', false, false);
         expect(entries.find(([page]) => page === 'faq')?.[1]).toBe('常见问题');
-        expect(entries.find(([page]) => page === 'community')?.[1]).toBe('分支');
+        expect(entries.find(([page]) => page === 'branch')?.[1]).toBe('分支');
     });
 });
 

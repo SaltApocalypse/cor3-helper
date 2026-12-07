@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-    communityRegistryCacheSchema,
-    communityRegistrySchema,
-    communityRegistryViewSchema,
-} from './community-registry.js';
+import { branchRegistryCacheSchema, branchRegistrySchema, branchRegistryViewSchema } from './branch-registry.js';
 
 const project = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
     id: 'salta-fork',
@@ -20,24 +16,24 @@ function registry(...projects: Record<string, unknown>[]) {
     return { projects };
 }
 
-function issueText(result: ReturnType<typeof communityRegistrySchema.safeParse>): string {
+function issueText(result: ReturnType<typeof branchRegistrySchema.safeParse>): string {
     if (result.success) return '';
     return result.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('\n');
 }
 
-describe('community registry contract', () => {
+describe('branch registry contract', () => {
     it('accepts the initial registry shape', () => {
-        const result = communityRegistrySchema.safeParse(registry(project()));
+        const result = branchRegistrySchema.safeParse(registry(project()));
         expect(result.success).toBe(true);
     });
 
     it('accepts an empty projects array', () => {
-        const result = communityRegistrySchema.safeParse({ projects: [] });
+        const result = branchRegistrySchema.safeParse({ projects: [] });
         expect(result.success).toBe(true);
     });
 
     it('rejects duplicate ids', () => {
-        const result = communityRegistrySchema.safeParse(registry(project(), project()));
+        const result = branchRegistrySchema.safeParse(registry(project(), project()));
         expect(result.success).toBe(false);
         expect(issueText(result)).toContain('duplicate id "salta-fork"');
     });
@@ -45,25 +41,25 @@ describe('community registry contract', () => {
     it('rejects missing fields', () => {
         const incomplete = project();
         delete incomplete.branch;
-        const result = communityRegistrySchema.safeParse(registry(incomplete));
+        const result = branchRegistrySchema.safeParse(registry(incomplete));
         expect(result.success).toBe(false);
         expect(issueText(result)).toContain('branch');
     });
 
     it('rejects unknown project fields', () => {
-        const result = communityRegistrySchema.safeParse(registry(project({ category: 'automation' })));
+        const result = branchRegistrySchema.safeParse(registry(project({ category: 'automation' })));
         expect(result.success).toBe(false);
         expect(issueText(result)).toContain('Unrecognized key');
     });
 
     it('rejects unknown root fields', () => {
-        const result = communityRegistrySchema.safeParse({ projects: [], version: 1 });
+        const result = branchRegistrySchema.safeParse({ projects: [], version: 1 });
         expect(result.success).toBe(false);
         expect(issueText(result)).toContain('Unrecognized key');
     });
 
     it('rejects non-GitHub repository URLs', () => {
-        const result = communityRegistrySchema.safeParse(
+        const result = branchRegistrySchema.safeParse(
             registry(
                 project({
                     repository: 'https://gitlab.com/owner/repo',
@@ -75,7 +71,7 @@ describe('community registry contract', () => {
     });
 
     it('rejects releases that do not match the repository', () => {
-        const result = communityRegistrySchema.safeParse(
+        const result = branchRegistrySchema.safeParse(
             registry(
                 project({
                     releases: 'https://github.com/owner/other/releases',
@@ -87,7 +83,7 @@ describe('community registry contract', () => {
     });
 
     it('rejects releases URLs with a tag path', () => {
-        const result = communityRegistrySchema.safeParse(
+        const result = branchRegistrySchema.safeParse(
             registry(
                 project({
                     releases: 'https://github.com/SaltApocalypse/cor3-helper/releases/tag/v2',
@@ -99,7 +95,7 @@ describe('community registry contract', () => {
     });
 
     it('accepts case-insensitive repository and releases matches', () => {
-        const result = communityRegistrySchema.safeParse(
+        const result = branchRegistrySchema.safeParse(
             registry(
                 project({
                     repository: 'https://github.com/saltapocalypse/COR3-helper',
@@ -111,7 +107,7 @@ describe('community registry contract', () => {
     });
 
     it('accepts .git and trailing-slash URL variants', () => {
-        const result = communityRegistrySchema.safeParse(
+        const result = branchRegistrySchema.safeParse(
             registry(
                 project({
                     repository: 'https://github.com/owner/repo.git',
@@ -134,41 +130,41 @@ describe('community registry contract', () => {
             ['One.', 'Two.', 'Three.'],
             ['One.', 'Two.', 'Three.', 'Four.', 'Five.'],
         ]) {
-            const result = communityRegistrySchema.safeParse(registry(project({ features })));
+            const result = branchRegistrySchema.safeParse(registry(project({ features })));
             expect(result.success).toBe(true);
         }
     });
 
     it('rejects an empty features array', () => {
-        const result = communityRegistrySchema.safeParse(registry(project({ features: [] })));
+        const result = branchRegistrySchema.safeParse(registry(project({ features: [] })));
         expect(result.success).toBe(false);
         expect(issueText(result)).toContain('at least one');
     });
 
     it('rejects empty feature strings', () => {
-        const result = communityRegistrySchema.safeParse(registry(project({ features: ['One.', '   '] })));
+        const result = branchRegistrySchema.safeParse(registry(project({ features: ['One.', '   '] })));
         expect(result.success).toBe(false);
         expect(issueText(result)).toContain('whitespace');
     });
 
     it('rejects invalid calendar dates', () => {
         for (const value of ['2026-2-1', '2026-02-30', '2026-13-01', 'not-a-date', '0000-01-01']) {
-            const result = communityRegistrySchema.safeParse(registry(project({ lastUpdated: value })));
+            const result = branchRegistrySchema.safeParse(registry(project({ lastUpdated: value })));
             expect(result.success).toBe(false);
         }
     });
 
     it('rejects invalid ids', () => {
         for (const id of ['My-Fork', 'my_fork', 'my--fork', '-my-fork', 'my-fork-']) {
-            const result = communityRegistrySchema.safeParse(registry(project({ id })));
+            const result = branchRegistrySchema.safeParse(registry(project({ id })));
             expect(result.success).toBe(false);
         }
     });
 });
 
-describe('community registry cache and view contracts', () => {
+describe('branch registry cache and view contracts', () => {
     it('accepts a validated cache', () => {
-        const result = communityRegistryCacheSchema.safeParse({
+        const result = branchRegistryCacheSchema.safeParse({
             projects: [project()],
             fetchedAt: 123,
         });
@@ -176,7 +172,7 @@ describe('community registry cache and view contracts', () => {
     });
 
     it('rejects a cache with an invalid project', () => {
-        const result = communityRegistryCacheSchema.safeParse({
+        const result = branchRegistryCacheSchema.safeParse({
             projects: [project({ repository: 'javascript:alert(1)' })],
             fetchedAt: 123,
         });
@@ -184,7 +180,7 @@ describe('community registry cache and view contracts', () => {
     });
 
     it('accepts a network view', () => {
-        const result = communityRegistryViewSchema.safeParse({
+        const result = branchRegistryViewSchema.safeParse({
             projects: [project()],
             source: 'network',
             fetchedAt: 123,
@@ -196,7 +192,7 @@ describe('community registry cache and view contracts', () => {
     });
 
     it('accepts a cached view with a warning', () => {
-        const result = communityRegistryViewSchema.safeParse({
+        const result = branchRegistryViewSchema.safeParse({
             projects: [project()],
             source: 'cache',
             fetchedAt: 123,
@@ -208,7 +204,7 @@ describe('community registry cache and view contracts', () => {
     });
 
     it('rejects an unknown view source and unknown fields', () => {
-        const badSource = communityRegistryViewSchema.safeParse({
+        const badSource = branchRegistryViewSchema.safeParse({
             projects: [],
             source: 'remote',
             fetchedAt: 1,
@@ -218,7 +214,7 @@ describe('community registry cache and view contracts', () => {
         });
         expect(badSource.success).toBe(false);
 
-        const extra = communityRegistryViewSchema.safeParse({
+        const extra = branchRegistryViewSchema.safeParse({
             projects: [],
             source: 'network',
             fetchedAt: 1,

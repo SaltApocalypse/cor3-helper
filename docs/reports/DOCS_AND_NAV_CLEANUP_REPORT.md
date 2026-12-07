@@ -3,7 +3,7 @@
 - 日期：2026-12-06
 - 分支：`v2`
 - HEAD：`d46ff61`
-- 构建：`2.1.1-salta.360`
+- 构建：`2.1.1-salta.361`
 - 状态：**未提交、未推送、未创建 PR、未合并**
 
 ---
@@ -14,10 +14,10 @@
 
 - 清理 `docs/architecture` 中 3 个历史/过时文档，保留 ADR 和仍相关的设计文档。
 - 更新根文档中的旧 build / 测试计数和已失效链接。
-- 调整顶层导航顺序：FAQ 在 Settings 后，Community 在 Developer 前。
+- 调整顶层导航顺序：FAQ 在 Settings 后，Branch 在 Developer 前。
 - 顶层导航增加左右箭头、滚轮横向滚动，并隐藏默认滚动条。
 - 新增导航顺序和箭头显示逻辑的单元测试。
-- 更新 build 到 `2.1.1-salta.360`。
+- 更新 build 到 `2.1.1-salta.361`。
 
 明确结论：
 
@@ -75,16 +75,16 @@
 新顺序：
 
 ```text
-Overview → Progress → Automation → Game → Settings → FAQ → Community → Developer
+Overview → Progress → Automation → Game → Settings → FAQ → Branch → Developer
 ```
 
 变化：
 
 - FAQ 从最后移动到 Settings 之后。
-- Community 从 Settings 前移动到 Developer 之前。
+- Branch 从 Settings 前移动到 Developer 之前。
 - Automation 仍受 Helper Mode 隐藏。
 - Developer 仍受 Developer Mode 控制。
-- FAQ 和 Community 的相对位置满足“FAQ 在 Settings 后、Community 在 Developer 前”。
+- FAQ 和 Branch 的相对位置满足“FAQ 在 Settings 后、Branch 在 Developer 前”。
 
 实现：
 
@@ -152,10 +152,10 @@ Overview → Progress → Automation → Game → Settings → FAQ → Community
 | `npm run typecheck` | 通过 |
 | `npm run lint` | 通过 |
 | `npm test` | **149 files / 1277 tests passed** |
-| `npm run build` | 通过，`Built 2.1.1-salta.360` |
-| `dist/manifest.json` version_name | `2.1.1-salta.360` |
-| `npm run community:validate` | 通过（Phase 1 Registry 仍为 1 个项目） |
-| `npm run community:test` | 通过（32 tests） |
+| `npm run build` | 通过，`Built 2.1.1-salta.361` |
+| `dist/manifest.json` version_name | `2.1.1-salta.361` |
+| `npm run branch:validate` | 通过（Phase 1 Registry 仍为 1 个项目） |
+| `npm run branch:test` | 通过（32 tests） |
 | `git diff --check` | 通过 |
 
 测试数量变化：Phase 2/Features alignment 时 148 files / 1270 tests；新增 `AppShell.test.ts` 7 个测试后为 149 files / 1277 tests。
@@ -164,12 +164,12 @@ Overview → Progress → Automation → Game → Settings → FAQ → Community
 
 ## 6. 如何测试远程 Registry 可访问性
 
-> **前提：** Phase 1 的 `community/registry.json` 必须已经提交并推送到远程 `v2`。当前工作区的 Phase 1 文件仍未提交，所以远程 URL 现在可能返回 404；这是预期状态，不是 UI bug。
+> **前提：** Phase 1 的 `branch/registry.json` 必须已经提交并推送到远程 `v2`。当前工作区的 Phase 1 文件仍未提交，所以远程 URL 现在可能返回 404；这是预期状态，不是 UI bug。
 
 ### 6.1 直接检查 Raw 主源
 
 ```bash
-curl -i https://raw.githubusercontent.com/SaltApocalypse/cor3-helper/v2/community/registry.json
+curl -i https://raw.githubusercontent.com/SaltApocalypse/cor3-helper/v2/branch/registry.json
 ```
 
 期望：
@@ -182,10 +182,10 @@ curl -i https://raw.githubusercontent.com/SaltApocalypse/cor3-helper/v2/communit
 
 ```bash
 curl -fsSL \
-  https://raw.githubusercontent.com/SaltApocalypse/cor3-helper/v2/community/registry.json \
-  -o /tmp/cor3-community-registry.json
+  https://raw.githubusercontent.com/SaltApocalypse/cor3-helper/v2/branch/registry.json \
+  -o /tmp/cor3-branch-registry.json
 
-node scripts/community/registry.ts validate /tmp/cor3-community-registry.json
+node scripts/branch/registry.ts validate /tmp/cor3-branch-registry.json
 ```
 
 期望：`Valid registry: N project(s).`
@@ -193,13 +193,13 @@ node scripts/community/registry.ts validate /tmp/cor3-community-registry.json
 对比本地文件：
 
 ```bash
-sha256sum /tmp/cor3-community-registry.json community/registry.json
+sha256sum /tmp/cor3-branch-registry.json branch/registry.json
 ```
 
 ### 6.2 检查 jsDelivr 备用源
 
 ```bash
-curl -i https://cdn.jsdelivr.net/gh/SaltApocalypse/cor3-helper@v2/community/registry.json
+curl -i https://cdn.jsdelivr.net/gh/SaltApocalypse/cor3-helper@v2/branch/registry.json
 ```
 
 期望：`HTTP/2 200` 和相同 JSON。
@@ -208,14 +208,14 @@ curl -i https://cdn.jsdelivr.net/gh/SaltApocalypse/cor3-helper@v2/community/regi
 
 - jsDelivr 对 branch URL 有 CDN 缓存，推送后可能不会立即更新。
 - 如确认需要刷新缓存，可访问：
-  `https://purge.jsdelivr.net/gh/SaltApocalypse/cor3-helper@v2/community/registry.json`
+  `https://purge.jsdelivr.net/gh/SaltApocalypse/cor3-helper@v2/branch/registry.json`
 - 扩展的主源是 Raw；jsDelivr 只是备用，不要求它实时同步。
 
 ### 6.3 在扩展中验证
 
 1. `npm run build`。
 2. 打开 `chrome://extensions`，重新加载 `dist/`。
-3. 打开侧边栏，点击 **Community**。
+3. 打开侧边栏，点击 **Branch**。
 4. 期望：
    - 显示 1 个 `salta-fork` 卡片；
    - Branch `v2`；
@@ -244,17 +244,17 @@ curl -i https://cdn.jsdelivr.net/gh/SaltApocalypse/cor3-helper@v2/community/regi
 
 1. 打开 Service Worker 的 DevTools → Network。
 2. 对 `raw.githubusercontent.com` 启用 request blocking。
-3. 回到 Community 页面点击刷新。
+3. 回到 Branch 页面点击刷新。
 4. 期望仍能显示数据，来源为 jsDelivr；Service Worker 网络记录中应出现 jsDelivr 请求。
 
 ### 6.6 测试缓存回退
 
-1. 先成功加载一次 Community。
+1. 先成功加载一次 Branch。
 2. 在 Service Worker DevTools 中设为 Offline，或暂时阻断两个 Registry host。
 3. 点击刷新。
 4. 期望：已有卡片保留，并显示 `Showing cached data · Last fetched: ...`。
-5. 清除 `chrome.storage.local` 的 `v2.communityRegistry` 后，在离线状态重新加载：
-   - 期望显示 `Failed to load community projects.`（首次访问且无缓存）。
+5. 清除 `chrome.storage.local` 的 `v2.branchRegistry` 后，在离线状态重新加载：
+   - 期望显示 `Failed to load branches.`（首次访问且无缓存）。
 
 ---
 

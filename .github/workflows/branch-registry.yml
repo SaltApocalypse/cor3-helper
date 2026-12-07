@@ -1,4 +1,4 @@
-name: Community Registry
+name: Branch Registry
 
 # Pull requests are validated read-only. After a merge to v2, the normalize job
 # compares the merged registry with the previous version and commits only the
@@ -13,22 +13,22 @@ on:
   pull_request:
     branches: [v2]
     paths:
-      - 'community/registry.json'
-      - 'community/README.md'
-      - 'scripts/community/**'
-      - '.github/workflows/community-registry.yml'
+      - 'branch/registry.json'
+      - 'branch/README.md'
+      - 'scripts/branch/**'
+      - '.github/workflows/branch-registry.yml'
   push:
     branches: [v2]
     paths:
-      - 'community/registry.json'
-      - 'scripts/community/**'
-      - '.github/workflows/community-registry.yml'
+      - 'branch/registry.json'
+      - 'scripts/branch/**'
+      - '.github/workflows/branch-registry.yml'
 
 permissions:
   contents: read
 
 concurrency:
-  group: community-registry-${{ github.ref }}
+  group: branch-registry-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -57,8 +57,8 @@ jobs:
 
       - name: Validate registry
         env:
-          BASE_REGISTRY: base/community/registry.json
-          PR_REGISTRY: pr/community/registry.json
+          BASE_REGISTRY: base/branch/registry.json
+          PR_REGISTRY: pr/branch/registry.json
         run: |
           set -euo pipefail
 
@@ -68,13 +68,13 @@ jobs:
             BASE_ARG=""
           fi
 
-          if [ -f base/scripts/community/registry.ts ]; then
-            VALIDATOR="base/scripts/community/registry.ts"
+          if [ -f base/scripts/branch/registry.ts ]; then
+            VALIDATOR="base/scripts/branch/registry.ts"
           else
             case "${{ github.event.pull_request.author_association }}" in
               OWNER|MEMBER|COLLABORATOR)
                 echo "::warning::Base branch has no validator yet; using the pull request validator for this bootstrap pull request."
-                VALIDATOR="pr/scripts/community/registry.ts"
+                VALIDATOR="pr/scripts/branch/registry.ts"
                 ;;
               *)
                 echo "::error::The base branch has no validator yet. A maintainer must merge the validator before external registry pull requests can be validated."
@@ -115,11 +115,11 @@ jobs:
 
           if [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
             echo "Initial push; no base registry."
-          elif git cat-file -e "$BEFORE:community/registry.json" 2>/dev/null; then
-            git show "$BEFORE:community/registry.json" > "$BASE_FILE"
+          elif git cat-file -e "$BEFORE:branch/registry.json" 2>/dev/null; then
+            git show "$BEFORE:branch/registry.json" > "$BASE_FILE"
             BASE_ARG="--base-file $BASE_FILE"
           elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            echo "Base commit has no community/registry.json; treating it as a new registry."
+            echo "Base commit has no branch/registry.json; treating it as a new registry."
           else
             echo "::error::Cannot resolve the previous commit ($BEFORE). Re-run the workflow."
             exit 1
@@ -130,33 +130,33 @@ jobs:
       - name: Validate registry structure
         run: |
           set -euo pipefail
-          node scripts/community/registry.ts validate community/registry.json
+          node scripts/branch/registry.ts validate branch/registry.json
 
       - name: Normalize lastUpdated
         env:
           BASE_ARG: ${{ steps.base.outputs.BASE_ARG }}
         run: |
           set -euo pipefail
-          node scripts/community/registry.ts update community/registry.json $BASE_ARG
+          node scripts/branch/registry.ts update branch/registry.json $BASE_ARG
 
       - name: Validate normalized registry
         env:
           BASE_ARG: ${{ steps.base.outputs.BASE_ARG }}
         run: |
           set -euo pipefail
-          node scripts/community/registry.ts validate community/registry.json $BASE_ARG --allow-updated-dates
+          node scripts/branch/registry.ts validate branch/registry.json $BASE_ARG --allow-updated-dates
 
       - name: Commit and push changes
         run: |
           set -euo pipefail
 
-          if git diff --quiet -- community/registry.json; then
+          if git diff --quiet -- branch/registry.json; then
             echo "No lastUpdated changes."
             exit 0
           fi
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add community/registry.json
-          git commit -m "chore(community): update lastUpdated"
+          git add branch/registry.json
+          git commit -m "chore(branch): update lastUpdated"
           git push

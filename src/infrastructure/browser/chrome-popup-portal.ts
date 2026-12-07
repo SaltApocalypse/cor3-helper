@@ -5,7 +5,7 @@ import { expeditionMysteryEggSchema } from '../../contracts/expedition.js';
 import { networkMapSummarySchema } from '../../application/network/summary.js';
 import type { BridgeClient } from '../bridge/bridge-client.js';
 import { updateCheckResultSchema, type UpdateCheckResult } from '../../contracts/update-check.js';
-import { communityRegistryViewSchema, type CommunityRegistryView } from '../../contracts/community-registry.js';
+import { branchRegistryViewSchema, type BranchRegistryView } from '../../contracts/branch-registry.js';
 import type { AutoDailyStatus, AutoDroneStatus, AutoExpeditionStatus, AutoFinishRunResult, AutoFinishStatus, AutoJobsSnapshot, AutoJobsStatus, AutoMailStatus, BackgroundEvent, CachedMarketView, DailyHackResult, DebugLogLine, DismissFailedSummary, DroneAutoResult, InventoryFilterResult, InventoryItemSellResult, InventoryPreviewResult, InventorySortResult, InventoryView, JobAllMarketsResult, JobHistoryEntry, JobMarketSyncResult, JobQueueResult, JobQueueState, LoadoutApplyResult, LoadoutView, MailClaimResult, MarketOptionsView, ActivityState, NetworkDiagnostics, NetworkServerSummary, OverviewState, PopupPortal, ValuableForceMaintenanceStart, ValuableMaintenanceServer, ValuableReport, ValuableRunState, ValuableSaleResult, ValuableSearchResult, ValuableSellOptions } from '../../application/popup/portal.js';
 import type { NetworkOperationQueueStatus } from '../../application/network/operation-queue.js';
 import { gameReadinessSchema } from '../../application/game/readiness.js';
@@ -781,9 +781,9 @@ export class ChromePopupPortal implements PopupPortal {
             Promise<{ ok: true; value: UpdateCheckResult | null } | { ok: false; error: { code: string; message: string } }>;
     }
 
-    communityRegistry(): Promise<{ ok: true; value: CommunityRegistryView } | { ok: false; error: { code: string; message: string } }> {
-        return this.client.request('community.registry', {}, communityRegistryViewSchema, 15_000) as
-            Promise<{ ok: true; value: CommunityRegistryView } | { ok: false; error: { code: string; message: string } }>;
+    branchRegistry(): Promise<{ ok: true; value: BranchRegistryView } | { ok: false; error: { code: string; message: string } }> {
+        return this.client.request('branch.registry', {}, branchRegistryViewSchema, 15_000) as
+            Promise<{ ok: true; value: BranchRegistryView } | { ok: false; error: { code: string; message: string } }>;
     }
 
     getSettings() {

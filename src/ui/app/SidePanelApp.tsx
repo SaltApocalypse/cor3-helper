@@ -4,7 +4,7 @@ import { LanguageProvider } from '../i18n-context.js';
 import { AppShell, type PopupPage } from './AppShell.js';
 import { useAutoFinish } from './hooks/useAutoFinish.js';
 import { useAutoJobs } from './hooks/useAutoJobs.js';
-import { useCommunity } from './hooks/useCommunity.js';
+import { useBranch } from './hooks/useBranch.js';
 import { useDaily } from './hooks/useDaily.js';
 import { useDebugLogs } from './hooks/useDebugLogs.js';
 import { useDrone } from './hooks/useDrone.js';
@@ -24,7 +24,7 @@ import { useValuable } from './hooks/useValuable.js';
 import { AutomationPanel } from './panels/AutomationPanel.js';
 import { DeveloperPanel } from './panels/DeveloperPanel.js';
 import { GamePanel } from './panels/GamePanel.js';
-import { CommunityPage } from '../pages/CommunityPage.js';
+import { BranchPage } from '../pages/BranchPage.js';
 import { FaqPage } from '../pages/FaqPage.js';
 import { OverviewPanel } from './panels/OverviewPanel.js';
 import { ProgressPanel } from './panels/ProgressPanel.js';
@@ -49,7 +49,7 @@ export function SidePanelApp({ portal, windowMode = false }: SidePanelAppProps) 
     const [now, setNow] = useState(Date.now());
 
     const connection = usePortalConnection(portal);
-    const community = useCommunity(portal, { activePage });
+    const branch = useBranch(portal, { activePage });
 
     // Settings actions (helper mode, import, reset) refresh the automation
     // status hooks. They are wired through a ref because the automation hooks
@@ -206,10 +206,8 @@ export function SidePanelApp({ portal, windowMode = false }: SidePanelAppProps) 
 
     // Clock used by the countdowns on the overview, game and automation pages.
     usePolling(() => setNow(Date.now()), 1000, {
-        enabled: activePage !== 'settings'
-            && activePage !== 'developer'
-            && activePage !== 'faq'
-            && activePage !== 'community',
+        enabled:
+            activePage !== 'settings' && activePage !== 'developer' && activePage !== 'faq' && activePage !== 'branch',
     });
 
     return (
@@ -256,9 +254,7 @@ export function SidePanelApp({ portal, windowMode = false }: SidePanelAppProps) 
                     />
                 ) : null}
 
-                {activePage === 'progress' ? (
-                    <ProgressPanel network={network} settings={settings} />
-                ) : null}
+                {activePage === 'progress' ? <ProgressPanel network={network} settings={settings} /> : null}
 
                 {activePage === 'overview' ? (
                     <OverviewPanel
@@ -274,19 +270,19 @@ export function SidePanelApp({ portal, windowMode = false }: SidePanelAppProps) 
                     />
                 ) : null}
 
-                {activePage === 'community' ? (
-                    <CommunityPage
+                {activePage === 'branch' ? (
+                    <BranchPage
                         language={settings.language}
-                        projects={community.projects}
-                        loaded={community.loaded}
-                        loading={community.loading}
-                        refreshing={community.refreshing}
-                        stale={community.stale}
-                        error={community.error}
-                        fetchedAt={community.fetchedAt}
-                        query={community.query}
-                        onQueryChange={community.setQuery}
-                        onRefresh={community.refresh}
+                        projects={branch.projects}
+                        loaded={branch.loaded}
+                        loading={branch.loading}
+                        refreshing={branch.refreshing}
+                        stale={branch.stale}
+                        error={branch.error}
+                        fetchedAt={branch.fetchedAt}
+                        query={branch.query}
+                        onQueryChange={branch.setQuery}
+                        onRefresh={branch.refresh}
                     />
                 ) : null}
 

@@ -1,5 +1,5 @@
 /**
- * Community registry validation and `lastUpdated` helpers.
+ * Branch registry validation and `lastUpdated` helpers.
  *
  * This module is intentionally dependency-free. It runs through Node's native
  * TypeScript support in CI and through the contributor-facing npm scripts.

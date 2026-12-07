@@ -1,10 +1,7 @@
-import type { CommunityProject } from '../../../contracts/community-registry.js';
+import type { BranchProject } from '../../../contracts/branch-registry.js';
 
-/** Case-insensitive search over the fields shown on a community card. */
-export function filterCommunityProjects(
-    projects: readonly CommunityProject[],
-    query: string,
-): readonly CommunityProject[] {
+/** Case-insensitive search over the fields shown on a branch card. */
+export function filterBranchProjects(projects: readonly BranchProject[], query: string): readonly BranchProject[] {
     const needle = query.trim().toLocaleLowerCase();
     if (needle.length === 0) return projects;
     return projects.filter((project) => {

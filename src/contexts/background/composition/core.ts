@@ -9,9 +9,9 @@ import { ChromeTabsMessagePort } from '../../../infrastructure/auth/chrome-tabs-
 import { UpdateChecker } from '../../../infrastructure/update/update-checker.js';
 import { UpdateCheckStore } from '../../../infrastructure/storage/update-check-store.js';
 import { UpdateCheckService } from '../../../application/update/update-check-service.js';
-import { CommunityRegistryFetcher } from '../../../infrastructure/community/registry-fetcher.js';
-import { CommunityRegistryStore } from '../../../infrastructure/storage/community-registry-store.js';
-import { CommunityRegistryService } from '../../../application/community/registry-service.js';
+import { BranchRegistryFetcher } from '../../../infrastructure/branch/registry-fetcher.js';
+import { BranchRegistryStore } from '../../../infrastructure/storage/branch-registry-store.js';
+import { BranchRegistryService } from '../../../application/branch/registry-service.js';
 import { ChromeStorageArea } from '../../../infrastructure/storage/storage-area.js';
 import { SettingsRepository } from '../../../infrastructure/storage/settings-repository.js';
 import { AutoFinishStateStore } from '../../../infrastructure/storage/auto-finish-state-store.js';
@@ -79,7 +79,7 @@ export interface CoreRuntime {
     readonly auth: ChromeTabAuthAdapter;
     readonly updateChecker: UpdateChecker;
     readonly updateCheck: UpdateCheckService;
-    readonly communityRegistry: CommunityRegistryService;
+    readonly branchRegistry: BranchRegistryService;
     readonly networkOps: NetworkOperationQueue;
     readonly events: EventPublisher;
     readonly sessionLogArea: ChromeStorageArea | null;
@@ -250,9 +250,9 @@ export function createCoreRuntime(): CoreRuntime {
         currentVersion: () => VERSION,
         now: () => Date.now(),
     });
-    const communityRegistry = new CommunityRegistryService({
-        fetcher: new CommunityRegistryFetcher(),
-        store: new CommunityRegistryStore(storageArea),
+    const branchRegistry = new BranchRegistryService({
+        fetcher: new BranchRegistryFetcher(),
+        store: new BranchRegistryStore(storageArea),
         now: () => Date.now(),
     });
     const networkOps = new NetworkOperationQueue({
@@ -301,7 +301,7 @@ export function createCoreRuntime(): CoreRuntime {
         auth,
         updateChecker,
         updateCheck,
-        communityRegistry,
+        branchRegistry,
         networkOps,
         events,
         sessionLogArea,

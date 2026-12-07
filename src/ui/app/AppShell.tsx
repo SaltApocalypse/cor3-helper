@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { BrandHeader } from '../components/BrandHeader.js';
 import { t, type UiLanguage } from '../i18n.js';
 
-export type PopupPage = 'overview' | 'progress' | 'automation' | 'game' | 'community' | 'settings' | 'developer' | 'faq';
+export type PopupPage = 'overview' | 'progress' | 'automation' | 'game' | 'branch' | 'settings' | 'developer' | 'faq';
 
 export interface NavArrowState {
     readonly left: boolean;
@@ -31,7 +31,7 @@ export function buildNavigationPages(
         ['game', t(language, 'nav.game')],
         ['settings', t(language, 'nav.settings')],
         ['faq', t(language, 'nav.faq')],
-        ['community', t(language, 'nav.community')],
+        ['branch', t(language, 'nav.branch')],
         ...(developerMode ? [['developer', t(language, 'nav.developer')] as const] : []),
     ];
 }
@@ -69,9 +69,7 @@ export function AppShell({
         const element = navScrollRef.current;
         if (!element) return;
         const next = navArrowState(element.scrollLeft, element.clientWidth, element.scrollWidth);
-        setNavArrows((current) => (
-            current.left === next.left && current.right === next.right ? current : next
-        ));
+        setNavArrows((current) => (current.left === next.left && current.right === next.right ? current : next));
     }, []);
 
     useEffect(() => {
@@ -80,9 +78,7 @@ export function AppShell({
         updateNavArrows();
         element.addEventListener('scroll', updateNavArrows, { passive: true });
         window.addEventListener('resize', updateNavArrows);
-        const observer = typeof ResizeObserver !== 'undefined'
-            ? new ResizeObserver(updateNavArrows)
-            : null;
+        const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateNavArrows) : null;
         observer?.observe(element);
         return () => {
             element.removeEventListener('scroll', updateNavArrows);
@@ -154,7 +150,14 @@ export function AppShell({
                 </button>
                 <div class="v2-top-nav-scroll" ref={navScrollRef} onWheel={handleNavWheel}>
                     {pages.map(([page, label]) => (
-                        <button key={page} type="button" class={activePage === page ? 'active' : ''} onClick={() => onPageChange(page)}>{label}</button>
+                        <button
+                            key={page}
+                            type="button"
+                            class={activePage === page ? 'active' : ''}
+                            onClick={() => onPageChange(page)}
+                        >
+                            {label}
+                        </button>
                     ))}
                 </div>
                 <button
