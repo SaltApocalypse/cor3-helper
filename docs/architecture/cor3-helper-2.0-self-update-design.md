@@ -91,7 +91,7 @@ The GitHub Release itself carries the user-facing `COR3 Helper <tag>.zip` and `S
 6. Create/update the GitHub Release with the zip and `SHA256SUMS.txt`.
 7. Commit `bundles/<version>/` to `v2`.
 
-If the signing secret is absent, the workflow skips the updater bundle publish with a notice. A release without the signed bundle is still downloadable, but the updater cannot install it.
+Signing runs before the GitHub Release is created, so a key mismatch cannot publish a release without an updater bundle. If the signing secret is absent, the workflow skips signing and the updater bundle publish with a notice; the release is still downloadable, but the updater cannot install it.
 
 `release-out/` is ignored by git.
 
@@ -154,7 +154,7 @@ Chrome disables an unpacked extension when an update increases permissions (`DIS
 - The user's install folder must be writable; `Program Files`-style locations are rejected by the browser/OS.
 - A release signed by an untrusted key is rejected before any write.
 - The diagnostics export contains no absolute paths, extension id, tokens or account data.
-- Chrome Web Store policy for a self-updating unpacked extension is **NEEDS VERIFICATION** if this build is ever submitted to the store. The current distribution path is GitHub Releases + unpacked install.
+- Chrome Web Store policy is out of scope for the current distribution: this build is delivered via GitHub Releases and loaded as an unpacked extension, not submitted to the Store. Reopen O-017 if a Store submission is planned.
 - The update page and FSA install flow are unit-tested, but full browser integration still needs manual testing on supported Chromium versions.
 
 ---

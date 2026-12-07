@@ -47,7 +47,7 @@ The updater is a signed, user-driven File System Access install. It does not use
 - Diagnostics contain no absolute paths, extension id, tokens or account data.
 - Key rotation is a two-release bridge process; see `src/infrastructure/update/release-public-key.ts` and `src/tools/release/sign.ts`.
 
-Distribution note: this is a user-driven unpacked-folder update, not a Chrome Web Store update. Store policy for a self-updating unpacked extension is **NEEDS VERIFICATION** before any store submission.
+Distribution note: this build is distributed via GitHub Releases as an unpacked extension, not through the Chrome Web Store. Chrome Web Store policy is **out of scope** for the current distribution; reopen the store-policy check (ADR O-017) only if a Store submission is planned.
 
 ## Extension identity
 

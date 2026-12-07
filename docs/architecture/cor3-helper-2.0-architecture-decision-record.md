@@ -324,7 +324,7 @@ Rules:
 - The install root is proved by a sentinel plus the `COR3 Helper 2.0` manifest name. Files are staged, `manifest.json` is committed last, and a rollback snapshot plus journal cover interrupted installs.
 - Release bundles live on `v2` because GitHub release assets redirect to a host that is not permitted and sends no CORS headers.
 - The manifest permission surface is frozen by `.github/permissions-baseline.json` and checked before every release. A permission increase disables existing installs and requires a bridge release.
-- The updater requires a Chromium browser with File System Access and a writable install folder. Chrome Web Store policy for this distribution model is `NEEDS VERIFICATION`.
+- The updater requires a Chromium browser with File System Access and a writable install folder. The current distribution is GitHub Releases + unpacked install, not the Chrome Web Store; Store policy is out of scope unless submission is planned.
 
 See [`cor3-helper-2.0-self-update-design.md`](./cor3-helper-2.0-self-update-design.md) for the full flow, rollback and rotation procedure.
 
@@ -732,7 +732,7 @@ Remaining focus:
 | O-014 | Static catalog artifact | **Partial:** the loader now merges; the artifact still needs a real module dump | Catalog owner (H4) |
 | O-015 | PSU policy post-processing | **Resolved in dev.230:** `MinPowerPsuPolicy` added; ranking goes through the policy and the cache key includes policy version | — |
 | O-016 | Settings-only sync | The [settings sync assessment](./cor3-helper-2.0-settings-sync-assessment.md) is a proposal; 2.0 remains local-only | Maintainer |
-| O-017 | Store policy for signed self-update | The updater is a user-driven unpacked-folder install, not a store update; Chrome Web Store policy needs verification before a store submission | Maintainer + store review |
+| O-017 | Store policy for signed self-update | **Closed (not applicable):** distribution is GitHub Releases + unpacked install, not the Chrome Web Store; reopen if a Store submission is planned | — |
 
 ---
 

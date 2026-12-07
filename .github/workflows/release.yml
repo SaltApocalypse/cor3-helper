@@ -104,6 +104,26 @@ jobs:
           sha256sum "${ZIP}" > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
+      - name: Sign updater bundle
+        id: sign
+        env:
+          SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SIGNING_KEY:-}" ]; then
+            echo "::notice::RELEASE_SIGNING_KEY is not configured; the release will be download-only"
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # The secret holds the key as base64 *text*, and sign.ts decodes it
+          # itself. Writing it through verbatim matters: `base64 -d` here would
+          # hand the signer raw DER that it then tries to base64-decode again.
+          KEY_FILE="${RUNNER_TEMP}/release-key.pkcs8.b64"
+          printf '%s' "$SIGNING_KEY" > "$KEY_FILE"
+          npm run release:sign -- sign "release-out/${VERSION}/checksums.json" "$KEY_FILE"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -127,22 +147,9 @@ jobs:
       # of v2-dev by those commits. Accepted deliberately — the updater then only
       # needs a branch that already exists.
       - name: Publish updater bundle to v2
-        env:
-          SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        if: steps.sign.outputs.signed == 'true'
         run: |
           set -euo pipefail
-          if [ -z "${SIGNING_KEY:-}" ]; then
-            echo "::notice::RELEASE_SIGNING_KEY is not configured; skipping the updater bundle publish"
-            exit 0
-          fi
-
-          # The secret holds the key as base64 *text*, and sign.ts decodes it
-          # itself. Writing it through verbatim matters: `base64 -d` here would
-          # hand the signer raw DER that it then tries to base64-decode again.
-          KEY_FILE="${RUNNER_TEMP}/release-key.pkcs8.b64"
-          printf '%s' "$SIGNING_KEY" > "$KEY_FILE"
-          npm run release:sign -- sign "release-out/${VERSION}/checksums.json" "$KEY_FILE"
-
           REPO_URL="https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git"
           TARGET="${RUNNER_TEMP}/bundles"
           rm -rf "$TARGET"
