@@ -336,13 +336,56 @@ export class ExpeditionCycle {
             // they are explicitly live and not finished; do not re-add every
             // non-ready archive row here (UNKNOWN/FAILURE rows used to block
             // launches forever).
-            const active = overview.value.active.filter((entry) => occupiesExpeditionSlot(entry));
+            let active = overview.value.active.filter((entry) => occupiesExpeditionSlot(entry));
             // A pending decision always belongs to an in-progress expedition. If the
             // active list is temporarily empty or an entry was dropped by schema
             // validation, this still prevents a duplicate launch.
             const decisionActiveIds = overview.value.decisions
                 .map((decision) => decision.expeditionId)
                 .filter((id): id is string => id.length > 0);
+            if (active.length === 0 && decisionActiveIds.length === 0) {
+                // An empty list is the answer that authorises an irreversible
+                // launch, and the game's `get.active` reply is occasionally empty
+                // while an expedition exists (room snapshot racing the explicit
+                // request). One empty read used to start a 30 s preparation that
+                // the launch recheck then cancelled silently, every ~90 s. Confirm
+                // the empty answer once before spending that window.
+                const confirm = await readWithRetry(
+                    () => this.deps.service.overview(home.marketId, { includeMercenaries: false, includeConfig: false }),
+                    1,
+                );
+                if (!confirm.ok) {
+                    // A failed confirmation is not an empty list: it cannot
+                    // authorise the launch. Treat it as a connection problem.
+                    this.state.last = {
+                        at: this.deps.clock.now(),
+                        decisions,
+                        launched: false,
+                        error: confirm.error.message,
+                        paid,
+                        message: 'Could not confirm the empty active expedition list; launch postponed',
+                    };
+                    this.deps.logger.warn('auto-expedition', 'Could not confirm the empty active expedition list; launch postponed', {
+                        code: confirm.error.code,
+                        message: confirm.error.message,
+                    });
+                    await this.deps.state.set('auto-expedition', {
+                        phase: 'waiting',
+                        nextActionAt: this.deps.clock.now() + AUTO_EXPEDITION_CONNECTION_RETRY_MS,
+                        lastError: confirm.error.message,
+                        payload: { last: this.state.last },
+                    });
+                    this.deps.scheduler.create(AUTO_EXPEDITION_RETRY_ALARM, { when: this.deps.clock.now() + AUTO_EXPEDITION_CONNECTION_RETRY_MS });
+                    return;
+                }
+                const confirmed = confirm.value.active.filter((entry) => occupiesExpeditionSlot(entry));
+                if (confirmed.length > 0) {
+                    this.deps.logger.warn('auto-expedition', 'Active expedition list was empty on the first read; launch postponed', {
+                        confirmed: confirmed.map((entry) => `${entry.id}:${entry.status}`),
+                    });
+                    active = confirmed;
+                }
+            }
             if (active.length === 0 && decisionActiveIds.length === 0) this.state.lastDecision = null;
             if (active.length > 0 || decisionActiveIds.length > 0) {
                 this.state.last = {

@@ -255,6 +255,14 @@ export async function launchExpedition(ctx: ExpeditionLaunchContext): Promise<vo
                 ? `${stillActive.length} expedition(s) already active; launch cancelled`
                 : 'An expedition is waiting for a decision; launch cancelled',
         };
+        // The slot was free when this cycle started, so a cancel here is a
+        // contradiction worth recording: without this line the preparation
+        // countdown just ended with nothing dispatched and no explanation.
+        deps.logger.warn('auto-expedition', 'Expedition launch cancelled: the slot is occupied', {
+            expeditions: stillActive.map((entry) => `${entry.id}:${entry.status}`),
+            readyUnclaimed: stillActive.filter((entry) => isExpeditionReady(entry) && entry.containerOpenedAt === null).length,
+            decisions: activeCheck.value.decisions.length,
+        });
         await deps.state.set('auto-expedition', {
             phase: 'running',
             nextActionAt: deps.clock.now() + AUTO_EXPEDITION_ACTIVE_RETRY_MS,

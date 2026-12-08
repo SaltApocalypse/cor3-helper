@@ -35,6 +35,12 @@ Server pushes (e.g. `mail update.state`) use the same frame without a request.
 
 ### 2.1 `mail update.state` (server push)
 
+The hub keeps the last pushed state in a `PushSnapshot` (`infrastructure/game-ws/push-snapshot.ts`).
+`mail get.state` is still requested explicitly, but some server builds ignore it; when the
+request times out the hub falls back to that snapshot and logs
+`Mail state served from the last pushed snapshot` with `cacheAgeMs`, so a stale list is
+visible instead of silent.
+
 ```json
 {
   "pendingCount": 2,
@@ -476,14 +482,26 @@ All persistent state uses `chrome.storage.local`; transient session logs use `ch
 
 ## 8. Error classification
 
-### 8.1 Transient / busy
+v2 has one classifier for "retry this, it is transport noise":
+`isTransientGameFailure(code, message)` in `application/automation/failure.ts`. It owns the
+transport codes (`GAME_NO_SOCKET`, `GAME_TIMEOUT`, `BRIDGE_*`, `NO_COR3_TAB`, `MAIL_*`) and
+the matching messages (`socket`, `no cor3.gg tab`, `timeout`, `connection`, `route`,
+`bridge`, rate limit). Feature modules call it and add only their own hints.
 
-Matched by keyword (case-insensitive), both in content-early and content:
+**Exception:** `application/auto-job/execution-service.ts` keeps its own classifier. For a
+`Complete` command a timeout or socket drop is ambiguous — the command may have been
+applied — so it must become a durable completion barrier, not a retry. Do not merge it.
+
+### 8.1 Transient / busy (v1 reference)
+
+The v1 clients matched the following keywords (case-insensitive):
 
 ```text
 already, in progress, in-progress, processing, busy, operation, pending, cooldown
 正在, 已在, 操作中, 进行中, 处理中, 冷却
 ```
+
+v1 behavior, kept here for reference only — v2 classifies through the shared function above.
 
 Behavior:
 

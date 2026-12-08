@@ -38,6 +38,10 @@ Statuses below mean “implementation exists”, not “v1 parity is verified”
 | Assets | `src/html/`, `src/libs/` | Popup/side panel/DevTools/update HTML+CSS; the detached window reuses `sidepanel.html`; vendored msgpack/notepack codecs | Implemented |
 | Tooling | `src/tools/` | Catalog CLI, release build-number helper, deterministic bundle packer, Ed25519 signer and permission check | Implemented |
 
+Automation state conventions (payload schemas, dedupe keys, push-only values, failure
+classification) are recorded in
+[`docs/architecture/cor3-helper-2.0-automation-state.md`](./docs/architecture/cor3-helper-2.0-automation-state.md).
+
 ## Background composition
 
 The background context was split by H8. Each level has one job:
@@ -147,8 +151,8 @@ The permission surface is frozen by `.github/permissions-baseline.json`; CI and 
 
 ## Current verification and known gaps
 
-- Last verified: 2026-12-08, build `2.2.0-salta.376`.
-- `npm run typecheck`, `npm run lint`, `npm test` (155 files / 1337 tests) and `npm run build` pass.
+- Last verified: 2026-12-09, build `2.2.0-salta.379`.
+- `npm run typecheck`, `npm run lint`, `npm test` (159 files / 1366 tests) and `npm run build` pass.
 - No domain/application imports of `chrome`, `window`, `document`, WebSocket, fetch or IndexedDB; an architecture-boundary test enforces this and the UI layer rules.
 - Persisted stores now use versioned envelopes with idempotent migrations (H9).
 - Release builds are tag-driven: `version` + `releaseLabel` determine the tag, and CI publishes `COR3 Helper v<version>-salta.zip`.

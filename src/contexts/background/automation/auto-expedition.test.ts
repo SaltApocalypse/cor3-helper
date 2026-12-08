@@ -147,3 +147,79 @@ describe('AutoExpeditionCoordinator stale lease', () => {
         expect((await state.get('auto-expedition')).leaseOwner).toBeNull();
     });
 });
+
+describe('AutoExpeditionCoordinator empty active list', () => {
+    const emptyOverview = {
+        active: [],
+        archived: [],
+        mercenaries: [],
+        locations: [],
+        decisions: [],
+    };
+
+    const completedRow = {
+        id: 'exp-1',
+        status: 'COMPLETED',
+        outcome: 'FULL_SUCCESS',
+        locationName: 'Surface',
+        mercenaryName: 'Byte',
+        totalCost: 5000,
+        riskScore: 45,
+        lootScore: null,
+        hasInsurance: false,
+        endsAt: '2026-12-08T13:29:51.699Z',
+        containerOpenedAt: null,
+        completedAt: '2026-12-08T13:30:00.000Z',
+        loot: [],
+    };
+
+    it('confirms an empty active list before starting a preparation', async () => {
+        const warnings: string[] = [];
+        const service = {
+            payout: async () => ({ ok: true, value: { ready: 0, opened: 0, terminal: 0, failed: [], payouts: [] } }),
+            overview: vi.fn()
+                .mockResolvedValueOnce({ ok: true, value: emptyOverview })
+                .mockResolvedValueOnce({ ok: true, value: { ...emptyOverview, active: [completedRow] } }),
+            configure: vi.fn(async () => ({ ok: true, value: undefined })),
+            launch: vi.fn(async () => ({ ok: true, value: undefined })),
+        };
+        const { coordinator, alarms } = makeCoordinator(true, { mercAutoPayEnabled: false }, service, {
+            warn: (_scope: string, message: string) => warnings.push(message),
+        });
+
+        await coordinator.run();
+
+        // The second read saw the expedition, so no mercenary was configured and
+        // no 30 s preparation window was started.
+        expect(service.overview).toHaveBeenCalledTimes(2);
+        expect(service.configure).not.toHaveBeenCalled();
+        expect(service.launch).not.toHaveBeenCalled();
+        expect(warnings).toContain('Active expedition list was empty on the first read; launch postponed');
+        expect(alarms.some((entry) => entry.alarm === AUTO_EXPEDITION_RETRY_ALARM)).toBe(true);
+    });
+
+    it('does not launch when the confirmation read fails', async () => {
+        const warnings: string[] = [];
+        const service = {
+            payout: async () => ({ ok: true, value: { ready: 0, opened: 0, terminal: 0, failed: [], payouts: [] } }),
+            overview: vi.fn()
+                .mockResolvedValueOnce({ ok: true, value: emptyOverview })
+                .mockResolvedValueOnce({ ok: false, error: { code: 'GAME_TIMEOUT', message: 'timed out' } }),
+            configure: vi.fn(async () => ({ ok: true, value: undefined })),
+            launch: vi.fn(async () => ({ ok: true, value: undefined })),
+        };
+        const { coordinator, alarms, state } = makeCoordinator(true, { mercAutoPayEnabled: false }, service, {
+            warn: (_scope: string, message: string) => warnings.push(message),
+        });
+
+        await coordinator.run();
+
+        // An unconfirmed empty list must never authorise the irreversible launch.
+        expect(service.overview).toHaveBeenCalledTimes(2);
+        expect(service.configure).not.toHaveBeenCalled();
+        expect(service.launch).not.toHaveBeenCalled();
+        expect(warnings).toContain('Could not confirm the empty active expedition list; launch postponed');
+        expect((await state.get('auto-expedition')).phase).toBe('waiting');
+        expect(alarms.some((entry) => entry.alarm === AUTO_EXPEDITION_RETRY_ALARM)).toBe(true);
+    });
+});
