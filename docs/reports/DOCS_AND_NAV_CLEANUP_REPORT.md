@@ -2,7 +2,7 @@
 
 - 日期：2026-12-06
 
-> Historical report. Current verification is tracked in `ARCHITECTURE.md` / `MODULES.md` (2.2.0-salta.379, 159 files / 1366 tests).
+> Historical report. Current verification is tracked in `ARCHITECTURE.md` / `MODULES.md` (2.2.0-salta.380, 159 files / 1369 tests).
 
 - 分支：`v2`
 - HEAD：`d46ff61`

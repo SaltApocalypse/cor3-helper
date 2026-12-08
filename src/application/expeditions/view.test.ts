@@ -55,6 +55,13 @@ describe('partitionExpeditions', () => {
         expect(result.history.map((entry) => entry.id).sort()).toEqual(['dead', 'failed', 'unknown']);
     });
 
+    it('shows an expedition waiting on an in-mission event as active', () => {
+        const result = partitionExpeditions(overview([expedition('event', 'EVENT')], []));
+        expect(result.active.map((entry) => entry.id)).toEqual(['event']);
+        expect(result.completed).toEqual([]);
+        expect(result.history).toEqual([]);
+    });
+
     it('sorts history by completion time descending', () => {
         const result = partitionExpeditions(overview([], [
             expedition('old', 'COMPLETED', { completedAt: '2026-11-20T10:00:00.000Z' }),

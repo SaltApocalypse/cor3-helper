@@ -191,13 +191,15 @@ export function isExpeditionFailedOrExpired(expedition: ActiveExpedition): boole
 }
 
 /**
- * Explicitly live statuses. Missing/unknown statuses and historical rows must
- * not be promoted to the active expedition slot.
+ * Explicitly live statuses. `EVENT` is an in-mission event waiting on the
+ * player: the expedition is still running and keeps the slot. Missing/unknown
+ * statuses and historical rows must not be promoted to the active slot.
  */
 export function isExpeditionLive(expedition: ActiveExpedition): boolean {
     const status = expedition.status.toUpperCase();
     return status.includes('RUNNING')
         || status.includes('IN_PROGRESS')
+        || status.includes('EVENT')
         || status.includes('DECISION_PENDING');
 }
 

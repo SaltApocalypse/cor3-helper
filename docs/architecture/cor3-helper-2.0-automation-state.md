@@ -1,6 +1,6 @@
 # cor3-helper 2.0 — Automation State Decisions
 
-- **Status:** Accepted; implementation on `v2` (build `2.2.0-salta.379`)
+- **Status:** Accepted; implementation on `v2` (build `2.2.0-salta.380`)
 - **Date:** 2026-12-08
 - **Scope:** how the background coordinators persist state, how they dedupe work, and what the UI is allowed to assume about pushed state
 - **Rule:** this document records decisions plus the evidence behind them. It does not start a refactor.
@@ -121,6 +121,20 @@ the release call. The `running` flag and the cycle body stay in each coordinator
 **Why not wrap the body**: it would re-indent every cycle (including `expedition-cycle`'s
 ~500 lines) for zero behaviour change, producing a diff nobody can review. The repeated
 detail worth removing was the lease, not the control flow.
+
+### D-108 — An in-mission `EVENT` keeps the expedition slot
+
+`isExpeditionLive` treats `EVENT` as live. While an in-mission event waits on the player
+the expedition has not ended, and both the cycle precheck and the pre-launch recheck decide
+"is the slot free?" through `occupiesExpeditionSlot`. Excluding `EVENT` let the automation
+start a second preparation while the first expedition was paused on an event.
+
+**Consequences**
+
+- The Active list keeps showing the row during the event instead of moving it to History.
+- The precheck no longer relies on the pending decision alone to avoid a second launch.
+- A slot check that reads the active room must still confirm an empty answer before launch;
+  see `expedition-cycle`'s second read.
 
 ---
 

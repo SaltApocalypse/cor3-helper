@@ -1,6 +1,6 @@
 # COR3 Helper 2.0 — Signed Self-Update Design
 
-- **Status:** Implemented in `2.2.0-salta.379`
+- **Status:** Implemented in `2.2.0-salta.380`
 - **Scope:** user-driven extension updates for unpacked/developer installs
 - **Related:** [Architecture](../../ARCHITECTURE.md), [Modules](../../MODULES.md), [Security](../security.md), [ADR](./cor3-helper-2.0-architecture-decision-record.md)
 - **Release artifacts:** `bundles/<version>/{bundle.tar.gz,checksums.json,checksums.json.sig}` on `v2`

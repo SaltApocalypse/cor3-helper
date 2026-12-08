@@ -58,4 +58,10 @@ describe('expedition slot occupancy', () => {
         expect(isExpeditionLive(expedition({ status: 'DECISION_PENDING' }))).toBe(true);
         expect(isExpeditionLive(expedition({ status: 'COMPLETED' }))).toBe(false);
     });
+
+    it('keeps an expedition with a pending in-mission event in the slot', () => {
+        const event = expedition({ status: 'EVENT' });
+        expect(isExpeditionLive(event)).toBe(true);
+        expect(occupiesExpeditionSlot(event)).toBe(true);
+    });
 });
