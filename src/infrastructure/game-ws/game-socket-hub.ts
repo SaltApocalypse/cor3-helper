@@ -1008,6 +1008,10 @@ export class GameSocketHub {
 
     private setActive(ws: WebSocket | null): void {
         if (this.active === ws) return;
+        // Room membership belongs to the socket that joined the room, not to
+        // the hub. A reconnect must re-join every room explicitly instead of
+        // trusting the set left behind by the previous socket.
+        this.joinedRooms.clear();
         const previousUrl = sanitizeSocketUrl(this.active ? this.sockets.get(this.active)?.url ?? null : null);
         this.active = ws;
         const nextUrl = sanitizeSocketUrl(ws ? this.sockets.get(ws)?.url ?? null : null);

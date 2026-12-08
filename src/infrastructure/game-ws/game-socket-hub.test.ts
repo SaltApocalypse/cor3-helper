@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { gameError, interpretJobCommandResponse, parseGameFrame, collectDecisionObjects, collectExpeditionObjects, isMinigameSocketUrl, looksLikeExpeditionData, looksLikeSpecialistState, parseOutgoingMarketRequest, pickActiveSocket } from './game-socket-hub.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { GameSocketHub, gameError, interpretJobCommandResponse, parseGameFrame, collectDecisionObjects, collectExpeditionObjects, isMinigameSocketUrl, looksLikeExpeditionData, looksLikeSpecialistState, parseOutgoingMarketRequest, pickActiveSocket } from './game-socket-hub.js';
 
 describe('isMinigameSocketUrl', () => {
     it('excludes minigame sockets from active selection', () => {
@@ -251,5 +251,49 @@ describe('interpretJobCommandResponse', () => {
             error: { code: 'GAME_JOB_FAILED', message: 'rejected' },
         });
         expect(result).toMatchObject({ ok: false, error: { code: 'GAME_JOB_FAILED', message: 'rejected' } });
+    });
+});
+
+describe('game socket room membership', () => {
+    function fakeSocket() {
+        const handlers = new Map<string, Array<() => void>>();
+        return {
+            readyState: 1,
+            send: () => undefined,
+            addEventListener: (type: string, handler: () => void) => {
+                handlers.set(type, [...(handlers.get(type) ?? []), handler]);
+            },
+            fire: (type: string) => {
+                for (const handler of handlers.get(type) ?? []) handler();
+            },
+        };
+    }
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('forgets room membership when the active socket changes', () => {
+        vi.stubGlobal('window', { postMessage: () => undefined });
+        const hub = new GameSocketHub();
+        const internals = hub as unknown as {
+            track(ws: WebSocket, url: string): void;
+            joinedRooms: Set<string>;
+        };
+        const first = fakeSocket();
+        internals.track(first as unknown as WebSocket, 'wss://cor3.gg/socket.io/?EIO=4');
+        first.fire('open');
+        internals.joinedRooms.add('specialists');
+
+        first.fire('close');
+        // Closing does not switch the active socket, so nothing is cleared yet.
+        expect(internals.joinedRooms.has('specialists')).toBe(true);
+
+        const second = fakeSocket();
+        internals.track(second as unknown as WebSocket, 'wss://cor3.gg/socket.io/?EIO=4');
+        second.fire('open');
+
+        // The second socket never joined the room, so the hub must not believe it did.
+        expect(internals.joinedRooms.size).toBe(0);
     });
 });
