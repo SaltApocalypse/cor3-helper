@@ -42,10 +42,9 @@ It is intentionally a **static data file** (`branch/registry.json`) plus a revie
       "repository": "https://github.com/SaltApocalypse/cor3-helper",
       "releases": "https://github.com/SaltApocalypse/cor3-helper/releases",
       "features": [
-        "2.0 rewrite with a typed, layered architecture, a Preact side panel and detached window, a validated background bridge, and versioned local storage.",
-        "Searchable in-extension FAQ page covering setup, automation behavior, and feedback."
+        "2.0 rewrite with a typed, layered architecture, a Preact side panel and detached window, a validated background bridge, and versioned local storage."
       ],
-      "lastUpdated": "2026-12-06"
+      "lastUpdated": "2026-12-08"
     }
   ]
 }
