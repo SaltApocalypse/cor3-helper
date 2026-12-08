@@ -3,6 +3,7 @@ import { rawMarketSnapshotSchema, type RawMarketSnapshot } from '../../contracts
 import { normalizeSaiFile, normalizeSaiFiles, type SaiFileEntry } from '../../contracts/sai.js';
 import type { GameError } from '../../application/game/ports.js';
 import { mapDroneEvent } from '../../application/drone/map.js';
+import { PushSnapshot } from './push-snapshot.js';
 import { isGameReady, type GameReadiness } from '../../contracts/game-readiness.js';
 import { err, ok, type Result } from '../../kernel/result.js';
 
@@ -369,7 +370,6 @@ export class GameSocketHub {
     private readonly expeditionDecisionCache: { readonly at: number; readonly value: unknown }[] = [];
     private pendingStash: PendingStash | null = null;
     private pendingMail: PendingMail | null = null;
-    private lastMailState: unknown = null;
     private pendingExpeditions: PendingRequest | null = null;
     private pendingExpeditionsFallback: { readonly data?: unknown; readonly error?: unknown } | null = null;
     private pendingExpeditionsFallbackTimer: number | null = null;
@@ -384,8 +384,9 @@ export class GameSocketHub {
     private token: string | null = null;
     private tokenExpiresAt: number | null = null;
     private joinedRooms = new Set<string>();
-    private lastDroneEvent: unknown = null;
-    private lastDroneCompleted: unknown = null;
+    private readonly mailState = new PushSnapshot();
+    private readonly droneEvent = new PushSnapshot();
+    private readonly droneCompleted = new PushSnapshot();
     private frameLog: WsLogEntry[] = [];
     private installed = false;
     private socketOpen = false;
@@ -805,19 +806,19 @@ export class GameSocketHub {
     }
 
     latestDroneEvent(): unknown {
-        return this.lastDroneEvent;
+        return this.droneEvent.get();
     }
 
     clearDroneEvent(): void {
-        this.lastDroneEvent = null;
+        this.droneEvent.clear();
     }
 
     latestDroneCompleted(): unknown {
-        return this.lastDroneCompleted;
+        return this.droneCompleted.get();
     }
 
     clearDroneCompleted(): void {
-        this.lastDroneCompleted = null;
+        this.droneCompleted.clear();
     }
 
     async droneAction(kind: string, payload: Record<string, unknown>): Promise<Result<unknown, GameError>> {
@@ -873,9 +874,15 @@ export class GameSocketHub {
                 if (this.pendingMail?.timer !== timer) return;
                 this.pendingMail = null;
                 // Last resort: a previously pushed state is still better than
-                // failing auto-collect when the server ignores get.state.
-                if (this.lastMailState !== null) resolve(this.lastMailState);
-                else reject(new Error('Timed out waiting for mail data'));
+                // failing auto-collect when the server ignores get.state. Say so
+                // in the log, with the age, so a stale snapshot is visible.
+                const cachedMail = this.mailState.get();
+                if (cachedMail !== null) {
+                    this.notifyHost('warn', 'Mail state served from the last pushed snapshot', {
+                        cacheAgeMs: this.mailState.ageMs(),
+                    });
+                    resolve(cachedMail);
+                } else reject(new Error('Timed out waiting for mail data'));
             }, timeoutMs);
             this.pendingMail = { resolve, reject, timer };
             // Explicit state request; the response is a `mail get.state` event
@@ -1627,7 +1634,7 @@ export class GameSocketHub {
             const action = payload?.event?.action;
             const isStatePush = action === undefined || action === 'update.state' || action === 'get.state';
             if (isStatePush && payload?.data !== undefined && looksLikeMailState(payload.data)) {
-                this.lastMailState = payload.data;
+                this.mailState.set(payload.data);
                 const record = payload.data as { messages?: unknown };
                 this.notifyHost('debug', 'Mail state received', {
                     action: action ?? 'push',
@@ -1701,9 +1708,9 @@ export class GameSocketHub {
             }
         }
         if (eventName === 'drone-missions' && action === 'event') {
-            this.lastDroneEvent = mapDroneEvent(payload.data) ? payload.data : null;
+            this.droneEvent.set(mapDroneEvent(payload.data) ? payload.data : null);
         }
-        if (eventName === 'drone-missions' && action === 'completed') this.lastDroneCompleted = payload.data;
+        if (eventName === 'drone-missions' && action === 'completed') this.droneCompleted.set(payload.data);
         if (eventName === 'specialists' && (action === undefined || action === 'get.state')) {
             // Some game builds return the specialist state as a room push
             // without echoing the action. Resolve the pending get.state request
