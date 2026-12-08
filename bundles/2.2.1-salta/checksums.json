@@ -1,0 +1,143 @@
+{
+  "schema": 1,
+  "version": "2.2.1-salta",
+  "archiveSha256": "4362ae9798ac5a207d887698c636251db6ed80e50575e7cd63904e67935c2ce2",
+  "archiveSize": 1510005,
+  "files": [
+    {
+      "path": "background.js",
+      "sha256": "3ed47578a5ec27b7a4abf6f99f4d8d91eb7552d13d95897bfa6d9a1fb30ba254",
+      "size": 1697665
+    },
+    {
+      "path": "content.js",
+      "sha256": "58cf033f0340d6f9fba36b417a531887790cfeeff96936fe5dc413316da644be",
+      "size": 855838
+    },
+    {
+      "path": "devtools-log-viewer.html",
+      "sha256": "e1ba13410049d154f9c2ccc60a80dc1b1119d85c9520d98c12aca8684ecb680c",
+      "size": 350
+    },
+    {
+      "path": "devtools-log-viewer.js",
+      "sha256": "948a56ca9375bef496942bb596bdd0391da47c1f58b954b9d13200c8800809d9",
+      "size": 900054
+    },
+    {
+      "path": "devtools-panel.html",
+      "sha256": "66f1aa734e5474672d59c5b0a9b436d0ba8ecc3c2a1c4fa634ee022f1595cf56",
+      "size": 303
+    },
+    {
+      "path": "devtools-panel.js",
+      "sha256": "edb0cc750cfdab28d09d944def092b08d4babbcafcf8184329f63763cccae706",
+      "size": 922112
+    },
+    {
+      "path": "devtools.css",
+      "sha256": "ffd4a86f64464780b734111874cbaa68561cf760bc5a975f126a9d40077d6c2a",
+      "size": 3024
+    },
+    {
+      "path": "devtools.html",
+      "sha256": "c86207ff7aed57bd3a346752f78d87f75e250e717fe6ee08a901da278c30e5c3",
+      "size": 165
+    },
+    {
+      "path": "devtools.js",
+      "sha256": "07fe10f26263d534806a7690a2fae38c8d18dcce49889df0ca992f1b85dfc27c",
+      "size": 162
+    },
+    {
+      "path": "factions/bmi_faction-96x96.png",
+      "sha256": "fec50792448fe45a8d8a62a52751a4fa9e85feec414c9ffd86445cea100d263f",
+      "size": 8924
+    },
+    {
+      "path": "factions/core_faction-96x96.png",
+      "sha256": "f70e81289628dfa368f33d23822c1dda1ae9ea955c6c692fda192555e0c09dc7",
+      "size": 4806
+    },
+    {
+      "path": "factions/soyuz_faction-96x96.png",
+      "sha256": "a88fd83b7ad369579c0dcfe26928dcfebeafda76a6ed43e20adb244d3eb377fd",
+      "size": 2625
+    },
+    {
+      "path": "factions/usol_faction-96x96.png",
+      "sha256": "0eda81731b6c59feb99f29142a1a3997742a7bfe176d06d6154fda345cfdff03",
+      "size": 5517
+    },
+    {
+      "path": "icon/favicon128.png",
+      "sha256": "8106c103a4bc31091d0f9c0575ae6f0315abbf91b6952aa8d08530ecb9df9334",
+      "size": 5070
+    },
+    {
+      "path": "icon/favicon16.png",
+      "sha256": "82e267215e1ad942eeb31922a840e5106028a1a918fc33819c4d40193db9d90e",
+      "size": 700
+    },
+    {
+      "path": "icon/favicon48.png",
+      "sha256": "75cf9de83a4e81b237056592edfe156d083107072693689395e269c70fdd171f",
+      "size": 1943
+    },
+    {
+      "path": "main-world.js",
+      "sha256": "8cf2b8c3e1f5b68917d01818346dbdc6d246083d95921d912ab2232dfae6f725",
+      "size": 962610
+    },
+    {
+      "path": "manifest.json",
+      "sha256": "ee409f579ad86624eaa8f9eb922000824cc9f0e18803af56cf0936cd06a40e17",
+      "size": 1854
+    },
+    {
+      "path": "msgpack-codec.js",
+      "sha256": "4fbff2bb76cc86aff1575a8e7e5ffdb2a94e14febbcc326ee505976ab085621a",
+      "size": 4456
+    },
+    {
+      "path": "notepack.min.js",
+      "sha256": "055e5a9d0d4b071c4f06b287dccb861089ae9ae0b4f30078a14a7baa9aded319",
+      "size": 7149
+    },
+    {
+      "path": "popup.css",
+      "sha256": "85d6fd64454830f7a0352db18c2f3124d91247487bba2d3c1a5e5faf084e35f1",
+      "size": 78442
+    },
+    {
+      "path": "popup.html",
+      "sha256": "a45e51a3a523bd4b2381c1307c342144b65647173aaa2300d911292aedbcc744",
+      "size": 325
+    },
+    {
+      "path": "popup.js",
+      "sha256": "b99098f28523fe310f3d22cd52e174c02876e1046fc33c42b25bee9bc6744527",
+      "size": 1033742
+    },
+    {
+      "path": "sidepanel.html",
+      "sha256": "92068c9159d103a14c904af3e78ee1c9af1628d4067830b42954bfa689cef182",
+      "size": 329
+    },
+    {
+      "path": "sidepanel.js",
+      "sha256": "66edc198b6832be8f1c46dcb629e39f3eed0feaf6da543cf8d6cbc43587b39ba",
+      "size": 1515652
+    },
+    {
+      "path": "update.html",
+      "sha256": "8665c7a63a94e39bc10edb891e7cbcf73173bc7f5c312a5eece5eabeb3eff361",
+      "size": 6714
+    },
+    {
+      "path": "update.js",
+      "sha256": "348382a47f9dd0a9f997ba298009242041daec2277155b464dd3030596eb9076",
+      "size": 990208
+    }
+  ]
+}
