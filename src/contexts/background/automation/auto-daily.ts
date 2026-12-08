@@ -1,4 +1,5 @@
 import type { SettingsV1 } from '../../../contracts/storage.js';
+import { autoDailyPayloadSchema } from '../../../contracts/automation-state.js';
 import type { AutomationStateStore } from '../../../infrastructure/storage/automation-state-store.js';
 import type { ChromeTabDailyOpsAdapter } from '../../../infrastructure/browser/chrome-tab-daily-ops-adapter.js';
 import type { NetworkOperationQueue } from '../../../application/network/operation-queue.js';
@@ -71,12 +72,9 @@ export class AutoDailyCoordinator {
     }
 
     restore(payload: Readonly<Record<string, unknown>>): void {
-        const stored = payload.last;
-        if (!stored || typeof stored !== 'object') return;
-        const entry = stored as Partial<{ at: number; solved: boolean; puzzle: string; message: string }>;
-        if (typeof entry.at === 'number' && typeof entry.solved === 'boolean' && typeof entry.puzzle === 'string' && typeof entry.message === 'string') {
-            this.last = { at: entry.at, solved: entry.solved, puzzle: entry.puzzle, message: entry.message };
-        }
+        const parsed = autoDailyPayloadSchema.safeParse(payload);
+        if (!parsed.success || !parsed.data.last) return;
+        this.last = parsed.data.last;
     }
 
     async status() {

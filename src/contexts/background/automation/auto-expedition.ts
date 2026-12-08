@@ -1,5 +1,11 @@
 import type { SettingsV1 } from '../../../contracts/storage.js';
 import { expeditionMysteryEggSchema } from '../../../contracts/expedition.js';
+import {
+    autoExpeditionPayloadSchema,
+    expeditionNoticeSchema,
+    expeditionPauseNoticeSchema,
+    expeditionPreparationSchema,
+} from '../../../contracts/automation-state.js';
 import type { ExpeditionPauseNotice } from '../../../application/expeditions/pause.js';
 import { mercDecisionAutoActive } from '../../../application/expeditions/decision-settings.js';
 import type { ActiveExpedition } from '../../../domains/expeditions/model.js';
@@ -11,7 +17,6 @@ import { AUTO_EXPEDITION_DISABLE_NOTICE_KEY, MYSTERY_EGG_STATE_KEY } from './exp
 import type {
     AutoExpeditionDeps,
     AutoExpeditionLast,
-    ExpeditionDecisionState,
     ExpeditionDisableNotice,
     ExpeditionPreparation,
     ExpeditionRunState,
@@ -105,56 +110,47 @@ export class AutoExpeditionCoordinator {
     }
 
     restore(state: AutomationState): void {
-        const storedLast = state.payload.last;
-        if (storedLast && typeof storedLast === 'object') {
-            const entry = storedLast as Partial<AutoExpeditionLast>;
-            if (typeof entry.at === 'number' && typeof entry.decisions === 'number' && typeof entry.launched === 'boolean') {
-                this.state.last = {
-                    at: entry.at,
-                    decisions: entry.decisions,
-                    launched: entry.launched,
-                    error: typeof entry.error === 'string' ? entry.error : null,
-                    ...(typeof entry.message === 'string' ? { message: entry.message } : {}),
-                    ...(typeof entry.paid === 'number' ? { paid: entry.paid } : {}),
-                    ...(typeof entry.selectedMerc === 'string' || entry.selectedMerc === null ? { selectedMerc: entry.selectedMerc } : {}),
-                };
-            }
+        const parsed = autoExpeditionPayloadSchema.safeParse(state.payload);
+        const payload = parsed.success ? parsed.data : null;
+        if (payload?.last) {
+            const last = payload.last;
+            this.state.last = {
+                at: last.at,
+                decisions: last.decisions,
+                launched: last.launched,
+                error: last.error,
+                ...(last.message !== undefined ? { message: last.message } : {}),
+                ...(last.paid !== undefined ? { paid: last.paid } : {}),
+                ...(last.selectedMerc !== undefined ? { selectedMerc: last.selectedMerc } : {}),
+                ...(last.marketKey !== undefined ? { marketKey: last.marketKey } : {}),
+            };
         }
-        const storedDecision = state.payload.decision;
-        if (storedDecision && typeof storedDecision === 'object') {
-            const entry = storedDecision as Partial<ExpeditionDecisionState>;
-            if (typeof entry.id === 'string' && typeof entry.expeditionId === 'string' && Array.isArray(entry.options)) {
-                this.state.lastDecision = entry as ExpeditionDecisionState;
-            }
-        }
+        if (payload?.decision) this.state.lastDecision = payload.decision;
         if (state.phase === 'preparing'
             && state.nextActionAt !== null
             && state.nextActionAt > this.deps.clock.now()) {
-            const payload = state.payload;
+            const prepared = expeditionPreparationSchema.safeParse(state.payload);
+            const value = prepared.success ? prepared.data : expeditionPreparationSchema.parse({});
             this.state.preparation = {
                 id: state.runId ?? `expedition-prep-${state.startedAt}`,
                 startedAt: state.startedAt || this.deps.clock.now(),
                 until: state.nextActionAt,
-                mercenaryName: typeof payload.mercenaryName === 'string' ? payload.mercenaryName : 'Mercenary',
-                marketKey: typeof payload.marketKey === 'string' ? payload.marketKey : 'core',
-                marketLabel: typeof payload.marketLabel === 'string' ? payload.marketLabel : 'CORE',
-                totalCost: typeof payload.totalCost === 'number' ? payload.totalCost : 0,
-                riskScore: typeof payload.riskScore === 'number' ? payload.riskScore : 0,
-                insurance: payload.insurance === true,
-                insuranceCost: typeof payload.insuranceCost === 'number' ? payload.insuranceCost : null,
-                locationName: typeof payload.locationName === 'string' ? payload.locationName : 'Unknown location',
+                mercenaryName: value.mercenaryName,
+                marketKey: value.marketKey,
+                marketLabel: value.marketLabel,
+                totalCost: value.totalCost,
+                riskScore: value.riskScore,
+                insurance: value.insurance,
+                insuranceCost: value.insuranceCost,
+                locationName: value.locationName,
             };
         }
     }
 
     private async readDisableNotice(): Promise<ExpeditionDisableNotice | null> {
         const stored = await this.deps.state.get(AUTO_EXPEDITION_DISABLE_NOTICE_KEY);
-        const notice = stored.payload.notice;
-        if (!notice || typeof notice !== 'object') return null;
-        const entry = notice as { at?: unknown; reason?: unknown };
-        return typeof entry.at === 'number' && typeof entry.reason === 'string'
-            ? { at: entry.at, reason: entry.reason }
-            : null;
+        const parsed = expeditionNoticeSchema.safeParse(stored.payload.notice);
+        return parsed.success ? parsed.data : null;
     }
 
     async dismissDisableNotice(): Promise<void> {
@@ -162,15 +158,8 @@ export class AutoExpeditionCoordinator {
     }
 
     private pauseOf(stored: { readonly payload: Readonly<Record<string, unknown>> }): ExpeditionPauseNotice | null {
-        const pause = stored.payload.pause;
-        if (!pause || typeof pause !== 'object') return null;
-        const entry = pause as { at?: unknown; reason?: unknown; nextAt?: unknown; attempt?: unknown };
-        return typeof entry.at === 'number'
-            && typeof entry.reason === 'string'
-            && typeof entry.nextAt === 'number'
-            && typeof entry.attempt === 'number'
-            ? { at: entry.at, reason: entry.reason, nextAt: entry.nextAt, attempt: entry.attempt }
-            : null;
+        const parsed = expeditionPauseNoticeSchema.safeParse(stored.payload.pause);
+        return parsed.success ? parsed.data : null;
     }
 
     async dismissPauseNotice(): Promise<void> {

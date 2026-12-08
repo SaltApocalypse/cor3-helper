@@ -8,6 +8,7 @@ import type { ValuableForceMaintenanceRequest, ValuableForceMaintenanceSummary, 
 import type { MaintenanceSignalPort } from '../../../application/valuable/maintenance-monitor.js';
 import { listMaintenanceServers, type ValuableMaintenanceServer } from '../../../application/valuable/maintenance.js';
 import type { AutomationLogger, EventPublisher, RunLogSink } from '../../../application/automation/ports.js';
+import { valuableStatsSchema } from '../../../contracts/automation-state.js';
 
 export type ValuableOperation = 'search' | 'sell' | 'force-maintenance';
 export type ValuableRunStatus = 'running' | 'done' | 'cancelled' | 'error';
@@ -51,10 +52,6 @@ export interface ValuableDeps {
     readonly events: EventPublisher;
     readonly runLogs: RunLogSink;
     readonly logger: Pick<AutomationLogger, 'debug' | 'info' | 'warn'>;
-}
-
-function numberFromPayload(value: unknown, fallback = 0): number {
-    return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
 
 function runView(state: ValuableRunState) {
@@ -325,18 +322,8 @@ export class ValuableCoordinator {
     private async loadStats(): Promise<ValuableStats> {
         if (this.stats) return this.stats;
         const state = await this.deps.state.get('valuable-stats');
-        const payload = state.payload;
-        this.stats = {
-            downloadedFiles: numberFromPayload(payload.downloadedFiles),
-            downloadedLogs: numberFromPayload(payload.downloadedLogs),
-            soldItems: numberFromPayload(payload.soldItems),
-            credits: numberFromPayload(payload.credits),
-            reputation: numberFromPayload(payload.reputation),
-            forcedServers: numberFromPayload(payload.forcedServers),
-            lastSearchAt: typeof payload.lastSearchAt === 'number' ? payload.lastSearchAt : null,
-            lastSellAt: typeof payload.lastSellAt === 'number' ? payload.lastSellAt : null,
-            lastForceAt: typeof payload.lastForceAt === 'number' ? payload.lastForceAt : null,
-        };
+        const parsed = valuableStatsSchema.safeParse(state.payload);
+        this.stats = parsed.success ? parsed.data : valuableStatsSchema.parse({});
         return this.stats;
     }
 

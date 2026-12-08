@@ -26,7 +26,12 @@ function logger() {
     };
 }
 
-function makeCoordinator(enabled = true, patch: Record<string, unknown> = {}, service: Record<string, unknown> = {}) {
+function makeCoordinator(
+    enabled = true,
+    patch: Record<string, unknown> = {},
+    service: Record<string, unknown> = {},
+    log: Record<string, unknown> = {},
+) {
     const state = new AutomationStateStore(new MemoryStorageArea(), () => NOW);
     const alarms: Array<{ alarm: string; when?: number }> = [];
     const deps = {
@@ -41,7 +46,7 @@ function makeCoordinator(enabled = true, patch: Record<string, unknown> = {}, se
             clear: async () => undefined,
             get: async () => null,
         },
-        logger: logger(),
+        logger: { ...logger(), ...log },
         clock: { now: () => NOW },
         events: { publish: () => undefined },
         state,
@@ -94,6 +99,7 @@ describe('AutoExpeditionCoordinator decision nudge', () => {
                     id: 'm1',
                     expeditionId: 'e1',
                     options: [],
+                    firstSeenAt: NOW,
                     autoRespondAt: NOW + 25_000,
                     chosenOptionId: null,
                     resolvedAt: null,

@@ -15,6 +15,7 @@ import {
 } from '../../../domains/specialists/renewal.js';
 import type { SpecialistPurchase } from '../../../domains/specialists/model.js';
 import type { StashRenewLast, StashRenewNotice, StashRenewStatus } from '../../../application/specialists/renewal-status.js';
+import { stashRenewPayloadSchema } from '../../../contracts/automation-state.js';
 import type { AutomationLogger, SchedulerPort, SettingsPort } from '../../../application/automation/ports.js';
 import type { AutomationStateStore } from '../../../infrastructure/storage/automation-state-store.js';
 import { AUTO_STASH_RENEW_ALARM } from './alarm-ids.js';
@@ -48,34 +49,14 @@ interface StashRenewStatePayload {
     readonly graceNoticeSent: boolean;
 }
 
-function parseNotice(value: unknown): StashRenewNotice | null {
-    if (!value || typeof value !== 'object') return null;
-    const entry = value as { at?: unknown; reason?: unknown; kind?: unknown };
-    return typeof entry.at === 'number'
-        && typeof entry.reason === 'string'
-        && (entry.kind === 'failure' || entry.kind === 'grace-ended')
-        ? { at: entry.at, reason: entry.reason, kind: entry.kind }
-        : null;
-}
-
-function parseLast(value: unknown): StashRenewLast | null {
-    if (!value || typeof value !== 'object') return null;
-    const entry = value as { at?: unknown; status?: unknown; message?: unknown };
-    return typeof entry.at === 'number'
-        && typeof entry.message === 'string'
-        && (entry.status === 'scheduled' || entry.status === 'renewed' || entry.status === 'failed' || entry.status === 'waiting' || entry.status === 'expired')
-        ? { at: entry.at, status: entry.status, message: entry.message }
-        : null;
-}
-
 function payloadOf(raw: Readonly<Record<string, unknown>>): StashRenewStatePayload {
+    const parsed = stashRenewPayloadSchema.safeParse(raw);
+    const value = parsed.success ? parsed.data : stashRenewPayloadSchema.parse({});
     return {
-        notice: parseNotice(raw.notice),
-        last: parseLast(raw.last),
-        failureAttempt: typeof raw.failureAttempt === 'number' && Number.isFinite(raw.failureAttempt)
-            ? Math.max(0, Math.floor(raw.failureAttempt))
-            : 0,
-        graceNoticeSent: raw.graceNoticeSent === true,
+        notice: value.notice,
+        last: value.last,
+        failureAttempt: Math.max(0, Math.floor(value.failureAttempt)),
+        graceNoticeSent: value.graceNoticeSent,
     };
 }
 
