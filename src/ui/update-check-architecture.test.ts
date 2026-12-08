@@ -14,7 +14,10 @@ function walk(directory: string): string[] {
 function uiSources(): Array<{ path: string; source: string }> {
     return walk(join(process.cwd(), 'src/ui'))
         .filter((path) => !path.endsWith('update-check-architecture.test.ts'))
-        .map((path) => ({ path, source: readFileSync(path, 'utf8') }));
+        // Normalize separators so the `endsWith('/file.ts')` lookups below work
+        // on Windows too; otherwise every lookup returns undefined and the
+        // assertions fail for the wrong reason.
+        .map((path) => ({ path: path.replaceAll('\\', '/'), source: readFileSync(path, 'utf8') }));
 }
 
 describe('update-check UI architecture', () => {
@@ -41,11 +44,13 @@ describe('update-check UI architecture', () => {
             || source.includes('new UpdateCheckService')
             || source.includes('new UpdateCheckStore'));
         expect(offenders).toEqual([]);
+        // One hook owns the portal calls; both shells must go through it.
+        const hook = uiSources().find(({ path }) => path.endsWith('/useUpdateStatus.ts'));
         const settings = uiSources().find(({ path }) => path.endsWith('/useSettings.ts'));
         const welcome = uiSources().find(({ path }) => path.endsWith('/WelcomeApp.tsx'));
-        expect(settings?.source).toContain('portal.updateStatus()');
-        expect(settings?.source).toContain('portal.updateCheck()');
-        expect(welcome?.source).toContain('portal.updateStatus()');
-        expect(welcome?.source).toContain('portal.updateCheck()');
+        expect(hook?.source).toContain('portal.updateStatus()');
+        expect(hook?.source).toContain('portal.updateCheck()');
+        expect(settings?.source).toContain('useUpdateStatus');
+        expect(welcome?.source).toContain('useUpdateStatus');
     });
 });
