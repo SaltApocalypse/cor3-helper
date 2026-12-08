@@ -8,6 +8,7 @@ import type { GameError } from '../game/ports.js';
 import { err, ok, type Result } from '../../kernel/result.js';
 import type { NetworkSnapshotService } from './snapshot-service.js';
 import type { RouteExecutor } from './route-executor.js';
+import { isTransientGameFailure } from '../automation/failure.js';
 
 export interface MarketSnapshotPort {
     fetchMarket(marketId: string): Promise<Result<RawMarketSnapshot, GameError>>;
@@ -49,9 +50,11 @@ export interface MarketSyncOptions {
 }
 
 function isTransientMarketFetchError(error: GameError): boolean {
-    return error.code === 'GAME_TIMEOUT'
+    // Transport failures (socket/tab/bridge/timeout) come from the shared
+    // classifier; the market-specific rejections stay local.
+    return isTransientGameFailure(error.code, error.message)
         || error.code === 'GAME_MARKET_FAILED'
-        || /market-not-reachable|not[-\s]?reachable|timeout|timed out|socket|websocket|busy|processing|rate[\s-]?limit/i.test(error.message);
+        || /market-not-reachable|busy|processing|rate[\s-]?limit/i.test(error.message);
 }
 
 export class MarketSyncService {

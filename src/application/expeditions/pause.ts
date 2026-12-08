@@ -6,6 +6,8 @@
  * hour, so the long backoff is capped at 20 minutes.
  */
 
+import { isTransientGameFailure } from '../automation/failure.js';
+
 export const EXPEDITION_PAUSE_DELAYS_MS = [
     5 * 60_000,
     10 * 60_000,
@@ -50,5 +52,6 @@ export function isExpeditionConnectionError(message: string | null | undefined):
 export function isTransientExpeditionFailure(message: string | null | undefined): boolean {
     if (!message) return false;
     return isExpeditionConnectionError(message)
-        || /timed? ?out|timeout|socket|network|not[-\s]?reachable|connection (?:reset|closed|refused)|econn|rate[\s-]?limit|too many requests|busy|processing|try again|dropped queued command/i.test(message);
+        || isTransientGameFailure('', message)
+        || /rate[\s-]?limit|too many requests|busy|processing|try again|dropped queued command/i.test(message);
 }

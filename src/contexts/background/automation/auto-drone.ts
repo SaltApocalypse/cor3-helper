@@ -8,7 +8,7 @@ import type { AutomationLogger, SchedulerPort, SettingsPort } from '../../../app
 import { AUTO_DRONE_ALARM, AUTO_DRONE_RETRY_ALARM } from './alarm-ids.js';
 import { droneDecisionAutoActive } from '../../../application/drone/decision-settings.js';
 import { isTransientGameFailure } from '../../../application/automation/failure.js';
-
+import { acquireAutomationLease } from './run-guard.js';
 export interface AutoDroneLast {
     readonly at: number;
     readonly status: string;
@@ -148,8 +148,7 @@ export class AutoDroneCoordinator {
         const initial = await this.deps.settings.get();
         if (initial.helperMode || initial.autoDroneEnabled || !droneDecisionAutoActive(initial)) return;
         this.running = true;
-        const owner = `auto-drone:${crypto.randomUUID()}`;
-        const lease = await this.deps.state.acquireLease('auto-drone', owner, 10 * 60_000);
+        const lease = await acquireAutomationLease(this.deps.state, 'auto-drone');
         if (!lease) {
             this.running = false;
             this.deps.scheduler.create(AUTO_DRONE_RETRY_ALARM, { when: this.deps.clock.now() + AUTO_DRONE_ACTIVE_RETRY_MS });
@@ -203,7 +202,7 @@ export class AutoDroneCoordinator {
             }
         } finally {
             this.running = false;
-            await this.deps.state.releaseLease('auto-drone', owner);
+            await lease.release();
         }
     }
 
@@ -215,8 +214,7 @@ export class AutoDroneCoordinator {
             return;
         }
         this.running = true;
-        const owner = `auto-drone:${crypto.randomUUID()}`;
-        const lease = await this.deps.state.acquireLease('auto-drone', owner, 10 * 60_000);
+        const lease = await acquireAutomationLease(this.deps.state, 'auto-drone');
         if (!lease) {
             this.running = false;
             this.deps.logger.info('auto-drone', 'Auto Drone skipped: lease held by another worker');
@@ -321,7 +319,7 @@ export class AutoDroneCoordinator {
             }
         } finally {
             this.running = false;
-            await this.deps.state.releaseLease('auto-drone', owner);
+            await lease.release();
         }
     }
 }

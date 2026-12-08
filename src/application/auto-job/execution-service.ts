@@ -42,6 +42,10 @@ const TRANSIENT_COMPLETE_HINTS = /market[-\s]?not[-\s]?reachable|not[-\s]?reacha
 const ALREADY_COMPLETED_HINTS = /already[-\s]?completed|already[-\s]?claimed|job[-\s]?completed|duplicate complete/i;
 
 function isTransientCompleteMessage(message: string): boolean {
+    // Deliberately NOT the shared classifier: for Complete, a timeout or socket
+    // drop is ambiguous (the command may have been applied), so those must
+    // become a durable barrier instead of a retry. Only the market-side
+    // rejections below are safe to retry.
     return TRANSIENT_COMPLETE_HINTS.test(message);
 }
 

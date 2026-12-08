@@ -1,8 +1,10 @@
 import type { SettingsV1 } from '../../../contracts/storage.js';
+import { autoMailPayloadSchema } from '../../../contracts/automation-state.js';
 import type { MailService } from '../../../application/mail/service.js';
 import type { AutomationStateStore } from '../../../infrastructure/storage/automation-state-store.js';
 import type { AutomationLogger, SchedulerPort, SettingsPort } from '../../../application/automation/ports.js';
 import { isTransientGameFailure } from '../../../application/automation/failure.js';
+import { acquireAutomationLease } from './run-guard.js';
 import { AUTO_MAIL_ALARM, AUTO_MAIL_RETRY_ALARM } from './alarm-ids.js';
 
 export interface AutoMailLast {
@@ -46,18 +48,9 @@ export class AutoMailCoordinator {
     }
 
     restore(payload: Readonly<Record<string, unknown>>): void {
-        const stored = payload.last;
-        if (!stored || typeof stored !== 'object') return;
-        const entry = stored as Partial<{ at: number; claimed: number; failed: number; stashFull: boolean; error: string | null }>;
-        if (typeof entry.at === 'number' && typeof entry.claimed === 'number' && typeof entry.failed === 'number' && typeof entry.stashFull === 'boolean') {
-            this.last = {
-                at: entry.at,
-                claimed: entry.claimed,
-                failed: entry.failed,
-                stashFull: entry.stashFull,
-                error: typeof entry.error === 'string' ? entry.error : null,
-            };
-        }
+        const parsed = autoMailPayloadSchema.safeParse(payload);
+        if (!parsed.success || !parsed.data.last) return;
+        this.last = parsed.data.last;
     }
 
     async status() {
@@ -91,8 +84,7 @@ export class AutoMailCoordinator {
 
     async run(): Promise<void> {
         if (this.running) return;
-        const owner = `auto-mail:${crypto.randomUUID()}`;
-        const lease = await this.deps.state.acquireLease('auto-mail', owner, 5 * 60_000);
+        const lease = await acquireAutomationLease(this.deps.state, 'auto-mail', 5 * 60_000);
         if (!lease) {
             this.deps.logger.info('auto-mail', 'Mailbox collect skipped: lease held by another worker');
             return;
@@ -144,7 +136,7 @@ export class AutoMailCoordinator {
             });
         } finally {
             this.running = false;
-            await this.deps.state.releaseLease('auto-mail', owner);
+            await lease.release();
         }
     }
 }

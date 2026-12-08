@@ -12,6 +12,7 @@ import type { SettingsV1 } from '../../../contracts/storage.js';
 import { isMysteryEggPayout } from '../../../application/expeditions/mystery-egg.js';
 import { mercDecisionAutoActive } from '../../../application/expeditions/decision-settings.js';
 import { isTransientGameFailure } from '../../../application/automation/failure.js';
+import { acquireAutomationLease } from './run-guard.js';
 import { autoExpeditionPayloadSchema } from '../../../contracts/automation-state.js';
 import {
     EXPEDITION_NETWORK_RETRY_DELAYS_MS,
@@ -62,8 +63,7 @@ export class ExpeditionCycle {
             return;
         }
         this.state.running = true;
-        const owner = `auto-expedition:${crypto.randomUUID()}`;
-        const lease = await this.deps.state.acquireLease('auto-expedition', owner, 10 * 60_000);
+        const lease = await acquireAutomationLease(this.deps.state, 'auto-expedition');
         if (!lease) {
             this.state.running = false;
             const now = this.deps.clock.now();
@@ -529,7 +529,7 @@ export class ExpeditionCycle {
             });
         } finally {
             this.state.running = false;
-            await this.deps.state.releaseLease('auto-expedition', owner);
+            await lease.release();
             if (expeditionConnectionError(this.state.last?.error)) {
                 this.deps.scheduler.create(AUTO_EXPEDITION_RETRY_ALARM, { when: this.deps.clock.now() + AUTO_EXPEDITION_CONNECTION_RETRY_MS });
             }
@@ -545,8 +545,7 @@ export class ExpeditionCycle {
         const initial = await this.deps.settings.get();
         if (initial.helperMode || initial.autoExpeditionEnabled || !mercDecisionAutoActive(initial)) return;
         this.state.running = true;
-        const owner = `auto-expedition:${crypto.randomUUID()}`;
-        const lease = await this.deps.state.acquireLease('auto-expedition', owner, 10 * 60_000);
+        const lease = await acquireAutomationLease(this.deps.state, 'auto-expedition');
         if (!lease) {
             this.state.running = false;
             const now = this.deps.clock.now();
@@ -610,7 +609,7 @@ export class ExpeditionCycle {
             this.deps.scheduler.create(AUTO_EXPEDITION_RETRY_ALARM, { when: nextAt });
         } finally {
             this.state.running = false;
-            await this.deps.state.releaseLease('auto-expedition', owner);
+            await lease.release();
         }
     }
 
