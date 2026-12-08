@@ -60,7 +60,6 @@ const settings: DroneAutomationSettings = {
     goalId: null,
     targetLocationConfigId: 'location-id',
     targetMissionConfigId: 'mission-config-id',
-    autoSendEnabled: true,
 };
 
 describe('DroneAutoService events', () => {
@@ -91,6 +90,55 @@ describe('DroneAutoService events', () => {
             optionId: 'option-1',
             missionId: '019f36e2-c220-7a04-9a73-a71e708ff23f',
         });
+    });
+});
+
+describe('DroneAutoService decision dedupe', () => {
+    function eventPort(missionId: string): DronePort & { readonly resolves: string[] } {
+        const resolves: string[] = [];
+        const port = fakePort();
+        port.getLatestEvent = async () => ({
+            ok: true,
+            value: {
+                missionId,
+                event: {
+                    eventId: 'event-1',
+                    type: 'DECISION',
+                    isResolvable: true,
+                    options: [{ id: 'option-1', label: 'Inspect', lootDelta: 10, riskDelta: 0 }],
+                },
+            },
+        });
+        port.resolve = async (eventId) => {
+            resolves.push(eventId);
+            return { ok: true, value: undefined };
+        };
+        return Object.assign(port, { resolves });
+    }
+
+    it('skips an event key that was already resolved for the same mission', async () => {
+        const port = eventPort('mission-1');
+        const service = new DroneAutoService(new DroneService(port));
+        const result = await service.runOnce({
+            ...settings,
+            decisionPolicy: 'loot',
+            resolvedEventKeys: new Set(['mission-1:event-1']),
+        }, { decisionsOnly: true });
+        expect(result.ok && result.value.status).toBe('idle');
+        expect(port.resolves).toEqual([]);
+    });
+
+    it('resolves the same event id again in a different mission', async () => {
+        const port = eventPort('mission-2');
+        const service = new DroneAutoService(new DroneService(port));
+        const result = await service.runOnce({
+            ...settings,
+            decisionPolicy: 'loot',
+            resolvedEventKeys: new Set(['mission-1:event-1']),
+        }, { decisionsOnly: true });
+        expect(result.ok && result.value.status).toBe('launched');
+        expect(port.resolves).toEqual(['event-1']);
+        expect(result.ok && result.value.eventKey).toBe('mission-2:event-1');
     });
 });
 

@@ -18,6 +18,15 @@ export interface DroneViewCache {
     set(value: DroneState): Promise<void>;
 }
 
+export interface DroneView {
+    readonly state: DroneState;
+    /**
+     * True when the live `get.options` read failed and the last cached state was
+     * served instead. Callers must not report this as a successful refresh.
+     */
+    readonly fromCache: boolean;
+}
+
 export class DroneService {
     constructor(
         private readonly drone: DronePort,
@@ -25,16 +34,23 @@ export class DroneService {
     ) {}
 
     async view(): Promise<Result<DroneState, { readonly code: string; readonly message: string }>> {
+        const detailed = await this.viewDetailed();
+        return detailed.ok ? ok(detailed.value.state) : detailed;
+    }
+
+    async viewDetailed(): Promise<Result<DroneView, { readonly code: string; readonly message: string }>> {
         const options = await this.drone.getOptions();
         if (!options.ok) {
             const cached = await this.cache?.get();
-            return cached ? ok(cached) : options;
+            return cached ? ok({ state: cached, fromCache: true }) : options;
         }
         const archived = await this.drone.getArchived();
         const state = mapDroneState(options.value, archived.ok ? archived.value : {});
         if (!state) {
             const cached = await this.cache?.get();
-            return cached ? ok(cached) : err({ code: 'DRONE_INVALID', message: 'Drone payload failed schema validation' });
+            return cached
+                ? ok({ state: cached, fromCache: true })
+                : err({ code: 'DRONE_INVALID', message: 'Drone payload failed schema validation' });
         }
         // The options payload may already carry the pending decision. The
         // socket push is still captured in lastDroneEvent; no synthetic
@@ -42,14 +58,24 @@ export class DroneService {
         if (state.drone) {
             try { await this.cache?.set(state); } catch { /* cache is best effort */ }
         }
-        return ok(state);
+        return ok({ state, fromCache: false });
+    }
+
+    /**
+     * The pending decision as last pushed by the game, without falling back to a
+     * `get.options` read. Pages call this to merge the push-only decision into
+     * their view; the background uses {@link latestEvent} instead.
+     */
+    async pushedEvent(): Promise<Result<DroneMissionEvent | null, { readonly code: string; readonly message: string }>> {
+        const raw = await this.drone.getLatestEvent();
+        if (!raw.ok) return raw;
+        return ok(mapDroneEvent(raw.value));
     }
 
     async latestEvent(): Promise<Result<DroneMissionEvent | null, { readonly code: string; readonly message: string }>> {
-        const raw = await this.drone.getLatestEvent();
-        const pushed = raw.ok ? mapDroneEvent(raw.value) : null;
-        if (pushed) return ok(pushed);
-        if (!raw.ok) return raw;
+        const pushed = await this.pushedEvent();
+        if (!pushed.ok) return pushed;
+        if (pushed.value) return ok(pushed.value);
         const view = await this.view();
         return view.ok ? ok(view.value.event ?? null) : view;
     }

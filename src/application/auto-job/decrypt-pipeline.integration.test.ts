@@ -141,7 +141,6 @@ function makeHarness(includeXvct: boolean): Harness {
             decrypted = true;
             return ok(undefined);
         },
-        getMinigameLock: async () => null,
     };
 
     const minigames: MinigamePort = {

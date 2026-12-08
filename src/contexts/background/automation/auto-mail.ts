@@ -2,6 +2,7 @@ import type { SettingsV1 } from '../../../contracts/storage.js';
 import type { MailService } from '../../../application/mail/service.js';
 import type { AutomationStateStore } from '../../../infrastructure/storage/automation-state-store.js';
 import type { AutomationLogger, SchedulerPort, SettingsPort } from '../../../application/automation/ports.js';
+import { isTransientGameFailure } from '../../../application/automation/failure.js';
 import { AUTO_MAIL_ALARM, AUTO_MAIL_RETRY_ALARM } from './alarm-ids.js';
 
 export interface AutoMailLast {
@@ -15,7 +16,9 @@ export interface AutoMailLast {
 const TRANSIENT_MAIL_FAILURE = /no cor3\.gg tab|no game websocket|socket|timed? ?out|timeout|connection|network|bridge|mail[_\s-]?(?:busy|timeout)|not[-\s]?reachable|temporary|try again/i;
 
 export function isTransientMailFailure(code: string, message: string): boolean {
-    return code === 'MAIL_TIMEOUT' || code === 'MAIL_BUSY' || TRANSIENT_MAIL_FAILURE.test(`${code} ${message}`);
+    // The shared classifier covers the transport codes/messages; keep the
+    // mail-specific hints (stash room, mail busy) as an additional layer.
+    return isTransientGameFailure(code, message) || TRANSIENT_MAIL_FAILURE.test(`${code} ${message}`);
 }
 
 export interface AutoMailDeps {

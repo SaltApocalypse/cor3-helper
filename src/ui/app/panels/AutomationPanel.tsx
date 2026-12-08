@@ -135,6 +135,7 @@ export function AutomationPanel({
                     settings={settings.settings}
                     expeditions={expeditions.expeditions}
                     drone={drone.drone}
+                    droneLoadError={drone.droneLoadError}
                     mercBusy={expeditions.expeditionBusy || (expeditions.autoExpedition?.running ?? false)}
                     droneBusy={drone.droneBusy || (drone.autoDrone?.running ?? false)}
                     expanded={panelOpen['auto-expedition'] ?? false}

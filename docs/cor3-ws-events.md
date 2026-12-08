@@ -351,14 +351,25 @@ Transient errors are detected by keyword matching (English and Chinese) and must
 
 | Action | Direction | Notes |
 |---|---|---|
-| `get.options` | request/response | Full drone state: `drone`, `battery`, `locations[].missions[]`, `activeMissionId`, etc. |
+| `get.options` | request/response | Full drone state: `drone`, `battery`, `locations[].missions[]`, `activeMissionId`, etc. **Does not carry the pending decision on current builds.** |
 | `launch` | request/response | `{ locationConfigId, missionConfigId }` |
 | `resolve.event` | request/response | `{ missionId, eventId, optionId }` |
 | `repair` | request/response | `{ targetDurability }`; response is the same full options shape |
 | `claim` | request/response | Legacy claim. New flow claims via the mailbox instead. |
+| `event` | server push | `{ missionId, event: { eventId, type, options[], isResolvable, isResolved } }`. **The only source of in-mission decisions.** An empty/unmappable payload means "nothing pending". |
 | `update` | server push | `{ droneId, durability, repaired }` after repair/durability changes |
 | `completed` | server push | Mission completion payload |
 | `get.archived` | request/response | `{ cursor, limit }` → `{ items, hasMore, nextCursor, totalCount }` |
+
+**`eventId` is not unique per occurrence.** The game derives it from the event
+definition, so the same id comes back for later missions and later occurrences
+(same UUIDv7 prefix, different mission). Never use `eventId` alone as a
+permanent dedupe key — scope it by `missionId` and keep a time window. Treating
+it as unique is what made Auto Drone skip every decision after the first one.
+
+**The decision is push-only.** The drone panel must merge the `event` push into
+the `get.options` view (`drone.view` does this in the background handler);
+reading `get.options` alone always reports "no event".
 
 ### 5.2 Drone options shape (relevant fields)
 

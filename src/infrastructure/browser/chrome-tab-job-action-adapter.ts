@@ -154,18 +154,6 @@ export class ChromeTabJobActionAdapter implements JobActionPort {
         return this.actionVoid('decryptFile', { fileId });
     }
 
-    async getMinigameLock(): Promise<number | null> {
-        const tabId = await this.tabs.findCor3Tab();
-        if (tabId === null) return null;
-        try {
-            const response = await this.tabs.send(tabId, { type: 'V2_MINIGAME_LOCK' });
-            const candidate = response as { ok?: unknown; value?: unknown } | null;
-            return candidate?.ok === true && typeof candidate.value === 'number' ? candidate.value : null;
-        } catch {
-            return null;
-        }
-    }
-
     private async action(kind: string, payload: Record<string, unknown>): Promise<Result<unknown, GameError>> {
         const tabId = await this.tabs.findCor3Tab();
         if (tabId === null) return err({ code: 'NO_COR3_TAB', message: 'No cor3.gg tab found' });

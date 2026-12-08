@@ -294,6 +294,7 @@ export const ZH_MESSAGES: Readonly<Record<string, string>> = {
     'Reward payment failed with insufficient credits': '奖励支付失败：信用点不足',
     'No available mercenary': '没有可用的雇佣兵',
     'Drone event: {type}': '无人机事件：{type}',
+    'Drone data could not be refreshed: {error}': '无人机数据刷新失败：{error}',
     'Risk {value}': '风险 {value}',
     'Options requiring a missing module cannot be auto-selected.': '需要缺失模块的选项不会被自动选择。',
     'In-mission decisions': '任务中决策',

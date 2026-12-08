@@ -54,7 +54,6 @@ export interface JobActionPort {
     openFolder(folderId: string): Promise<Result<readonly DownloadFile[], GameError>>;
     getFileAnalysis(fileId: string): Promise<Result<FileAnalysis, GameError>>;
     decryptFile(fileId: string): Promise<Result<void, GameError>>;
-    getMinigameLock?(): Promise<number | null>;
 }
 
 export function conditionsOf(job: JobOffer): readonly JobCondition[] {

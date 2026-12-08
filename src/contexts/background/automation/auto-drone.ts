@@ -1,4 +1,5 @@
 import type { SettingsV1 } from '../../../contracts/storage.js';
+import { autoDronePayloadSchema } from '../../../contracts/automation-state.js';
 import type { AutomationStateStore } from '../../../infrastructure/storage/automation-state-store.js';
 import type { FeatureAvailabilityStore } from '../../../infrastructure/storage/feature-availability-store.js';
 import type { DroneAutoService } from '../../../application/drone/auto.js';
@@ -6,6 +7,7 @@ import { DRONE_EXPEDITION_PROFILE } from '../../../domains/expeditions/profiles.
 import type { AutomationLogger, SchedulerPort, SettingsPort } from '../../../application/automation/ports.js';
 import { AUTO_DRONE_ALARM, AUTO_DRONE_RETRY_ALARM } from './alarm-ids.js';
 import { droneDecisionAutoActive } from '../../../application/drone/decision-settings.js';
+import { isTransientGameFailure } from '../../../application/automation/failure.js';
 
 export interface AutoDroneLast {
     readonly at: number;
@@ -26,8 +28,36 @@ export interface AutoDroneDeps {
 
 const AUTO_DRONE_ACTIVE_RETRY_MS = 60_000;
 const AUTO_DRONE_MAINTENANCE_RETRY_MS = 30 * 60_000;
+/**
+ * How long a resolved decision key suppresses the same decision.
+ *
+ * The key is `missionId:eventId`; the window keeps a resolved decision from
+ * being sent twice while still letting a decision that never actually cleared
+ * on the server be retried. Permanent suppression is what made Auto Drone skip
+ * every later occurrence of the same event definition.
+ */
+const DRONE_EVENT_KEY_TTL_MS = 15 * 60_000;
+const DRONE_RESOLVED_EVENT_LIMIT = 100;
 
-const TRANSIENT_DRONE_ERROR = /no game websocket|no cor3\.gg tab|not ready|socket|timed? ?out|timeout|connection|network|route|unreachable|not[-\s]?reachable|bridge|drone view/i;
+interface DroneResolvedEvent {
+    readonly key: string;
+    readonly at: number;
+}
+
+function dronePayloadOf(payload: Readonly<Record<string, unknown>>) {
+    const parsed = autoDronePayloadSchema.safeParse(payload);
+    return parsed.success ? parsed.data : autoDronePayloadSchema.parse({});
+}
+
+/** Resolved decision keys that are still inside the dedupe window. */
+function freshResolvedEvents(payload: Readonly<Record<string, unknown>>, now: number): DroneResolvedEvent[] {
+    return dronePayloadOf(payload).resolvedEvents.filter((entry) => now - entry.at < DRONE_EVENT_KEY_TTL_MS);
+}
+
+function withResolvedEvent(entries: readonly DroneResolvedEvent[], key: string, now: number): DroneResolvedEvent[] {
+    const kept = entries.filter((entry) => entry.key !== key);
+    return [...kept, { key, at: now }].slice(-DRONE_RESOLVED_EVENT_LIMIT);
+}
 
 /**
  * Startup and tab-switch races produce socket/bridge failures before the game
@@ -35,8 +65,7 @@ const TRANSIENT_DRONE_ERROR = /no game websocket|no cor3\.gg tab|not ready|socke
  * "waiting" instead of painting the Overview status red.
  */
 export function isTransientDroneFailure(code: string, message: string): boolean {
-    return /GAME_NO_SOCKET|GAME_TIMEOUT|BRIDGE_TIMEOUT|BRIDGE_TRANSPORT_ERROR|ENDPOINT_COMMAND_FAILED|GAME_SET_ENDPOINT_FAILED|NO_COR3_TAB/i.test(code)
-        || TRANSIENT_DRONE_ERROR.test(message);
+    return isTransientGameFailure(code, message);
 }
 
 export class AutoDroneCoordinator {
@@ -63,15 +92,12 @@ export class AutoDroneCoordinator {
     }
 
     restore(payload: Readonly<Record<string, unknown>>): void {
-        const stored = payload.last;
-        if (!stored || typeof stored !== 'object') return;
-        const entry = stored as { at?: unknown; status?: unknown; message?: unknown };
-        if (typeof entry.at === 'number' && typeof entry.status === 'string' && typeof entry.message === 'string') {
-            this.last = { at: entry.at, status: entry.status, message: entry.message };
-            // A restarted worker should not flash an error from the previous
-            // session before the drone panel has a chance to refresh.
-            this.lastViewAt = Math.max(this.lastViewAt, entry.at);
-        }
+        const last = dronePayloadOf(payload).last;
+        if (!last) return;
+        this.last = { at: last.at, status: last.status, message: last.message };
+        // A restarted worker should not flash an error from the previous
+        // session before the drone panel has a chance to refresh.
+        this.lastViewAt = Math.max(this.lastViewAt, last.at);
     }
 
     async status() {
@@ -134,9 +160,7 @@ export class AutoDroneCoordinator {
             const current = await this.deps.settings.get();
             if (current.helperMode || current.autoDroneEnabled || !droneDecisionAutoActive(current)) return;
             const storedState = await this.deps.state.get('auto-drone');
-            const storedEvents = Array.isArray(storedState.payload.processedEventIds)
-                ? storedState.payload.processedEventIds.filter((id): id is string => typeof id === 'string')
-                : [];
+            const resolvedEvents = freshResolvedEvents(storedState.payload, this.deps.clock.now());
             const result = await this.deps.droneAuto.runOnce({
                 repairEnabled: false,
                 repairThreshold: current.droneRepairThreshold,
@@ -149,8 +173,7 @@ export class AutoDroneCoordinator {
                 goalId: current.droneGoalId,
                 targetLocationConfigId: DRONE_EXPEDITION_PROFILE.locationConfigId,
                 targetMissionConfigId: DRONE_EXPEDITION_PROFILE.missionConfigId,
-                autoSendEnabled: false,
-                processedEventIds: new Set(storedEvents),
+                resolvedEventKeys: new Set(resolvedEvents.map((entry) => entry.key)),
             }, { decisionsOnly: true });
             const transient = !result.ok && isTransientDroneFailure(result.error.code, result.error.message);
             this.last = result.ok
@@ -161,15 +184,15 @@ export class AutoDroneCoordinator {
                 `Drone decision check finished: ${this.last.status} — ${this.last.message}`,
                 { status: this.last.status, message: this.last.message },
             );
-            const processedEvents = result.ok && result.value.eventId
-                ? [...new Set([...storedEvents, result.value.eventId])].slice(-100)
-                : storedEvents;
+            const nextResolved = result.ok && result.value.eventKey
+                ? withResolvedEvent(resolvedEvents, result.value.eventKey, this.deps.clock.now())
+                : resolvedEvents;
             await this.deps.state.set('auto-drone', {
                 phase: 'idle',
                 nextActionAt: this.deps.clock.now() + AUTO_DRONE_ACTIVE_RETRY_MS,
                 lastError: result.ok || transient ? null : result.error.message,
                 payload: {
-                    processedEventIds: processedEvents,
+                    resolvedEvents: nextResolved,
                     last: this.last,
                     activeMissionId: null,
                 },
@@ -203,9 +226,7 @@ export class AutoDroneCoordinator {
             const current = await this.deps.settings.get();
             if (!current.autoDroneEnabled || current.helperMode) return;
             const storedState = await this.deps.state.get('auto-drone');
-            const storedEvents = Array.isArray(storedState.payload.processedEventIds)
-                ? storedState.payload.processedEventIds.filter((id): id is string => typeof id === 'string')
-                : [];
+            const resolvedEvents = freshResolvedEvents(storedState.payload, this.deps.clock.now());
             this.deps.logger.info('auto-drone', 'Auto Drone run started', {
                 repairEnabled: current.droneRepairEnabled,
                 repairThreshold: current.droneRepairThreshold,
@@ -225,8 +246,7 @@ export class AutoDroneCoordinator {
                 goalId: current.droneGoalId,
                 targetLocationConfigId: DRONE_EXPEDITION_PROFILE.locationConfigId,
                 targetMissionConfigId: DRONE_EXPEDITION_PROFILE.missionConfigId,
-                autoSendEnabled: current.droneAutoSendEnabled,
-                processedEventIds: new Set(storedEvents),
+                resolvedEventKeys: new Set(resolvedEvents.map((entry) => entry.key)),
             });
             const transient = !result.ok && isTransientDroneFailure(result.error.code, result.error.message);
             this.last = result.ok
@@ -237,9 +257,9 @@ export class AutoDroneCoordinator {
                 `Auto Drone run finished: ${this.last.status} — ${this.last.message}`,
                 { status: this.last.status, message: this.last.message },
             );
-            const processedEvents = result.ok && result.value.eventId
-                ? [...new Set([...storedEvents, result.value.eventId])].slice(-100)
-                : storedEvents;
+            const nextResolved = result.ok && result.value.eventKey
+                ? withResolvedEvent(resolvedEvents, result.value.eventKey, this.deps.clock.now())
+                : resolvedEvents;
             const phase = result.ok
                 ? (result.value.status === 'launched' || result.value.status === 'repaired'
                     || result.value.blockedReason === 'active-mission' || result.value.blockedReason === 'repairing'
@@ -251,12 +271,14 @@ export class AutoDroneCoordinator {
                 nextActionAt: null,
                 lastError: result.ok || transient ? null : result.error.message,
                 payload: {
-                    processedEventIds: processedEvents,
+                    resolvedEvents: nextResolved,
                     last: this.last,
                     activeMissionId: result.ok ? result.value.missionId : null,
                 },
             });
-            if (result.ok && result.value.status === 'completed') void this.deps.runAutoMail();
+            // "Auto send rewards to mailbox" is a user-facing switch; the completed
+            // mission is only handed to Auto Mail when it is on.
+            if (result.ok && result.value.status === 'completed' && current.droneAutoSendEnabled) void this.deps.runAutoMail();
             if (result.ok && result.value.status === 'insufficient-credits') {
                 if (/repair/i.test(result.value.message)) {
                     await this.deps.settings.update({ droneRepairEnabled: false });

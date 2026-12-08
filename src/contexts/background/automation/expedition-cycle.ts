@@ -11,6 +11,8 @@ import {
 import type { SettingsV1 } from '../../../contracts/storage.js';
 import { isMysteryEggPayout } from '../../../application/expeditions/mystery-egg.js';
 import { mercDecisionAutoActive } from '../../../application/expeditions/decision-settings.js';
+import { isTransientGameFailure } from '../../../application/automation/failure.js';
+import { autoExpeditionPayloadSchema } from '../../../contracts/automation-state.js';
 import {
     EXPEDITION_NETWORK_RETRY_DELAYS_MS,
     isTransientExpeditionFailure,
@@ -41,6 +43,12 @@ export function expeditionConnectionError(message: string | null | undefined): b
 
 /** One Auto Expedition cycle. State is owned by the coordinator and mutated here. */
 export class ExpeditionCycle {
+    /**
+     * Consecutive decision-only read failures, used to back off when the game
+     * tab is closed instead of retrying every 30 seconds forever.
+     */
+    private decisionReadFailures = 0;
+
     constructor(
         private readonly deps: AutoExpeditionDeps,
         private readonly state: ExpeditionRunState,
@@ -557,13 +565,22 @@ export class ExpeditionCycle {
             );
             if (!overview.ok) {
                 const now = this.deps.clock.now();
-                this.deps.scheduler.create(AUTO_EXPEDITION_RETRY_ALARM, { when: now + AUTO_EXPEDITION_CONNECTION_RETRY_MS });
-                this.deps.logger.warn('auto-expedition', 'Decision check could not read expeditions', {
-                    code: overview.error.code,
-                    message: overview.error.message,
-                });
+                // A closed game tab or a sleeping socket is not actionable; back
+                // off and report it as "waiting" instead of a warning every cycle.
+                const transient = isTransientGameFailure(overview.error.code, overview.error.message);
+                this.decisionReadFailures = transient ? this.decisionReadFailures + 1 : 0;
+                const wait = transient
+                    ? Math.min(AUTO_EXPEDITION_CONNECTION_RETRY_MS * (2 ** Math.min(this.decisionReadFailures - 1, 3)), 5 * 60_000)
+                    : AUTO_EXPEDITION_CONNECTION_RETRY_MS;
+                this.deps.scheduler.create(AUTO_EXPEDITION_RETRY_ALARM, { when: now + wait });
+                this.deps.logger[transient ? 'info' : 'warn'](
+                    'auto-expedition',
+                    transient ? 'Decision check waiting for the game connection' : 'Decision check could not read expeditions',
+                    { code: overview.error.code, message: overview.error.message, retryInMs: wait },
+                );
                 return;
             }
+            this.decisionReadFailures = 0;
             this.state.lastViewAt = this.deps.clock.now();
             const handling = await this.handleDecisionState(home.marketId, overview.value.decisions, current);
             if (handling.waiting) return;
@@ -688,12 +705,12 @@ export class ExpeditionCycle {
     }
 
     private recentlyOpened(payload: Readonly<Record<string, unknown>>): Record<string, number> {
-        const raw = payload.opened;
-        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+        const parsed = autoExpeditionPayloadSchema.safeParse(payload);
+        const opened = parsed.success ? parsed.data.opened : {};
         const now = this.deps.clock.now();
         const result: Record<string, number> = {};
-        for (const [id, at] of Object.entries(raw)) {
-            if (typeof at === 'number' && now - at < EXPEDITION_OPENED_TTL_MS) result[id] = at;
+        for (const [id, at] of Object.entries(opened)) {
+            if (now - at < EXPEDITION_OPENED_TTL_MS) result[id] = at;
         }
         return result;
     }

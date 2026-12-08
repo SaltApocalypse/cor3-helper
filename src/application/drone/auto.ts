@@ -9,6 +9,7 @@ import {
     type DroneDecisionPolicy,
     type DroneDecisionWeights,
     type DroneMission,
+    type DroneMissionEvent,
 } from '../../domains/drone/model.js';
 import type { DroneService } from './service.js';
 
@@ -24,8 +25,23 @@ export interface DroneAutomationSettings {
     readonly goalId: string | null;
     readonly targetLocationConfigId?: string | null;
     readonly targetMissionConfigId?: string | null;
-    readonly autoSendEnabled: boolean;
-    readonly processedEventIds?: ReadonlySet<string>;
+    /**
+     * Event keys (`missionId:eventId`) already resolved inside the current
+     * dedupe window. Keys are scoped by mission because the game reuses an
+     * eventId for every occurrence of the same event definition.
+     */
+    readonly resolvedEventKeys?: ReadonlySet<string>;
+}
+
+/**
+ * Dedupe key for a resolved drone decision.
+ *
+ * `eventId` alone is not unique: the game derives it from the event definition,
+ * so the same id comes back for later missions and later occurrences. Scoping by
+ * mission keeps the key stable within one mission without blocking the next one.
+ */
+export function droneEventKey(event: Pick<DroneMissionEvent, 'missionId' | 'eventId'>): string {
+    return `${event.missionId}:${event.eventId}`;
 }
 
 export const DEFAULT_DRONE_AUTOMATION_SETTINGS: DroneAutomationSettings = {
@@ -40,7 +56,6 @@ export const DEFAULT_DRONE_AUTOMATION_SETTINGS: DroneAutomationSettings = {
     goalId: null,
     targetLocationConfigId: null,
     targetMissionConfigId: null,
-    autoSendEnabled: true,
 };
 
 export type DroneBlockedReason = 'no-drone' | 'destroyed' | 'repairing' | 'active-mission' | 'no-mission';
@@ -52,6 +67,8 @@ export interface DroneAutomationResult {
     readonly retryAfterMs?: number;
     readonly blockedReason?: DroneBlockedReason;
     readonly eventId?: string;
+    /** `missionId:eventId` key of the resolved decision, when one was resolved. */
+    readonly eventKey?: string;
 }
 
 export class DroneAutoService {
@@ -85,11 +102,12 @@ export class DroneAutoService {
         });
         const decisionAutoEnabled = settings.decisionAutoEnabled !== false
             && ((settings.decisionMode ?? 'simple') === 'score' || settings.decisionPolicy !== 'off');
-        if (decisionAutoEnabled && event.ok && event.value && !settings.processedEventIds?.has(event.value.eventId)) {
+        const eventKey = event.ok && event.value ? droneEventKey(event.value) : null;
+        if (decisionAutoEnabled && event.ok && event.value && eventKey !== null && !settings.resolvedEventKeys?.has(eventKey)) {
             const option = (settings.decisionMode ?? 'simple') === 'score'
                 ? chooseScoredDroneEventOption(event.value, settings.decisionWeights ?? { loot: 3, risk: -2 })
                 : chooseDroneEventOption(event.value, settings.decisionPolicy);
-            this.trace?.('Drone event option selected', { eventId: event.value.eventId, option: option?.id ?? null, label: option?.label ?? null });
+            this.trace?.('Drone event option selected', { eventId: event.value.eventId, eventKey, option: option?.id ?? null, label: option?.label ?? null });
             if (option) {
                 let missionId = event.value.missionId;
                 if (!missionId) {
@@ -98,7 +116,16 @@ export class DroneAutoService {
                 }
                 const resolved = await this.drone.resolve(event.value.eventId, option.id, missionId || undefined);
                 return resolved.ok
-                    ? { ok: true, value: { status: 'launched', message: `Resolved ${event.value.type}: ${option.label}`, missionId: event.value.missionId, eventId: event.value.eventId } }
+                    ? {
+                        ok: true,
+                        value: {
+                            status: 'launched',
+                            message: `Resolved ${event.value.type}: ${option.label}`,
+                            missionId: event.value.missionId,
+                            eventId: event.value.eventId,
+                            eventKey,
+                        },
+                    }
                     : { ok: false, error: resolved.error };
             }
         }

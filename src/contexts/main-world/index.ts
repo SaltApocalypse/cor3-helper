@@ -133,7 +133,6 @@ server.register('game.sendWsMessage', z.object({ message: z.string().min(1) }).s
     const result = hub.sendRawFrame(message);
     return result.ok ? ok(undefined) : { ok: false, error: result.error };
 });
-server.register('game.minigameLock', z.object({}).strict(), async () => ok(hub.latestMinigameLock()));
 server.register('game.setAutoSolvers', z.object({
     decrypt: z.boolean(),
     iceWall: z.boolean(),

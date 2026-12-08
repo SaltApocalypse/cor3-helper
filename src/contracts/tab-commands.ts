@@ -37,7 +37,6 @@ export const tabCommandSchemas = {
     V2_JOB_TAKE: jobCommand,
     V2_JOB_COMPLETE: jobCommand,
     V2_JOB_DISMISS: jobCommand,
-    V2_MINIGAME_LOCK: empty,
     V2_SOLVE_MINIGAME: z.object({ timeoutMs: z.number().int().positive().optional() }).strict(),
     V2_CANCEL_MINIGAME: empty,
     V2_MINIGAME_STATE: empty,

@@ -386,7 +386,6 @@ export class GameSocketHub {
     private joinedRooms = new Set<string>();
     private lastDroneEvent: unknown = null;
     private lastDroneCompleted: unknown = null;
-    private minigameLock: { readonly lockExpiresAt: number; readonly at: number } | null = null;
     private frameLog: WsLogEntry[] = [];
     private installed = false;
     private socketOpen = false;
@@ -811,19 +810,6 @@ export class GameSocketHub {
 
     clearDroneEvent(): void {
         this.lastDroneEvent = null;
-    }
-
-    latestMinigameLock(): number | null {
-        if (!this.minigameLock) return null;
-        if (this.minigameLock.lockExpiresAt <= Date.now()) {
-            this.minigameLock = null;
-            return null;
-        }
-        return this.minigameLock.lockExpiresAt;
-    }
-
-    clearMinigameLock(): void {
-        this.minigameLock = null;
     }
 
     latestDroneCompleted(): unknown {
@@ -1712,16 +1698,6 @@ export class GameSocketHub {
                         pending.resolve({ data: fallback.data, error: fallback.error });
                     }, 1_000);
                 }
-            }
-        }
-        if (eventName === 'minigames' && action === 'start.minigame') {
-            const data = payload.data as { lockExpiresAt?: unknown; token?: unknown } | null;
-            const lockValue = data?.lockExpiresAt;
-            const lockExpiresAt = typeof lockValue === 'number'
-                ? lockValue
-                : typeof lockValue === 'string' ? Date.parse(lockValue) : Number.NaN;
-            if (data && !data.token && Number.isFinite(lockExpiresAt)) {
-                this.minigameLock = { lockExpiresAt, at: Date.now() };
             }
         }
         if (eventName === 'drone-missions' && action === 'event') {

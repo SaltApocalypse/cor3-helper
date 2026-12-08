@@ -29,6 +29,8 @@ export interface AutoExpeditionCardProps {
     readonly settings: SettingsV1 | null;
     readonly expeditions: ExpeditionOverview | null;
     readonly drone: DroneState | null;
+    /** Last failed drone view refresh, shown instead of silently stale data. */
+    readonly droneLoadError?: string | null;
     readonly mercBusy: boolean;
     readonly droneBusy: boolean;
     readonly expanded: boolean;
@@ -283,6 +285,7 @@ export function AutoExpeditionCard({
     settings,
     expeditions,
     drone,
+    droneLoadError,
     mercBusy,
     droneBusy,
     expanded,
@@ -1084,6 +1087,11 @@ export function AutoExpeditionCard({
                             />
                         </div>
                         {droneError ? <p class="v2-muted v2-text-error">{droneError}</p> : null}
+                        {droneLoadError ? (
+                            <p class="v2-muted v2-text-error">
+                                {tr('Drone data could not be refreshed: {error}', { error: droneLoadError })}
+                            </p>
+                        ) : null}
 
                         <div class="v2-expedition-setting-row">
                             <div>

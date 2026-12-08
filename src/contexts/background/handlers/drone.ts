@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ok } from '../../../kernel/result.js';
+import { DRONE_EXPEDITION_PROFILE } from '../../../domains/expeditions/profiles.js';
 import type { CoreRuntime } from '../composition/core.js';
 import type { GameRuntime } from '../composition/game.js';
 import type { AutomationRuntime } from '../composition/automation.js';
@@ -14,27 +15,67 @@ export interface DroneHandlerDeps {
 export function registerDroneHandlers(server: CoreRuntime['server'], deps: DroneHandlerDeps): void {
     const { core, game, automation } = deps;
     server.register('drone.autoRun', z.object({}).strict(), async () => {
-        const result = await game.droneAuto.runOnce();
+        if (await core.helperModeEnabled()) return { ok: false, error: core.helperModeError };
+        // "Run once" must behave like one automatic cycle: use the user's saved
+        // settings and the same fixed expedition target. With the defaults it
+        // repaired nothing, resolved nothing and launched a different mission.
+        const current = await core.settings.get();
+        const result = await game.droneAuto.runOnce({
+            repairEnabled: current.droneRepairEnabled,
+            repairThreshold: current.droneRepairThreshold,
+            repairOnCharge: current.droneRepairOnCharge,
+            decisionPolicy: current.droneDecisionPolicy,
+            decisionAutoEnabled: current.droneDecisionAutoEnabled,
+            decisionMode: current.droneDecisionMode,
+            decisionWeights: { loot: current.droneDecisionScoreLoot, risk: current.droneDecisionScoreRisk },
+            locationId: current.droneLocationId,
+            goalId: current.droneGoalId,
+            targetLocationConfigId: DRONE_EXPEDITION_PROFILE.locationConfigId,
+            targetMissionConfigId: DRONE_EXPEDITION_PROFILE.missionConfigId,
+        });
         return result.ok ? ok(result.value) : { ok: false, error: { code: result.error.code, message: result.error.message } };
     });
     server.register('drone.view', z.object({}).strict(), async () => {
-        const result = await readWithRetry(() => game.droneService.view(), 3);
+        const result = await readWithRetry(() => game.droneService.viewDetailed(), 3);
         if (result.ok) {
             automation.drone.markViewSeen();
-            core.logger.info('drone', 'Drone view loaded', {
-                hasDrone: result.value.drone !== null,
-                missions: result.value.missions.length,
-                activeMissionId: result.value.activeMissionId,
-                hasEvent: result.value.event !== null,
-            });
-            await core.stores.featureAvailability.set({ droneExpedition: result.value.drone !== null });
-        } else {
-            core.logger.warn('drone', 'Drone view failed', { code: result.error.code, message: result.error.message });
-            if (/locked|unlock|not.*available|not.*unlocked/i.test(result.error.message)) {
-                await core.stores.featureAvailability.set({ droneExpedition: false });
+            const state = result.value.state;
+            // The pending decision is push-only on current game builds: it never
+            // appears in the `get.options` payload. Merge the pushed event so the
+            // panel and the background agree on what is pending. A decision the
+            // options payload already carries wins, because that read is live.
+            let event = state.event ?? null;
+            if (event === null) {
+                const pushed = await game.droneService.pushedEvent();
+                if (pushed.ok && pushed.value) event = pushed.value;
             }
+            // Some pushes omit missionId; the resolve call needs it, and the
+            // active mission is the only mission a pending decision can belong to.
+            if (event !== null && event.missionId.length === 0 && state.activeMissionId) {
+                event = { ...event, missionId: state.activeMissionId };
+            }
+            const merged = { ...state, event };
+            if (result.value.fromCache) {
+                core.logger.warn('drone', 'Drone view served from cache after a failed read', {
+                    hasDrone: merged.drone !== null,
+                    activeMissionId: merged.activeMissionId,
+                });
+            }
+            core.logger.info('drone', 'Drone view loaded', {
+                hasDrone: merged.drone !== null,
+                missions: merged.missions.length,
+                activeMissionId: merged.activeMissionId,
+                hasEvent: event !== null,
+                fromCache: result.value.fromCache,
+            });
+            await core.stores.featureAvailability.set({ droneExpedition: merged.drone !== null });
+            return ok(merged);
         }
-        return result.ok ? ok(result.value) : { ok: false, error: { code: result.error.code, message: result.error.message } };
+        core.logger.warn('drone', 'Drone view failed', { code: result.error.code, message: result.error.message });
+        if (/locked|unlock|not.*available|not.*unlocked/i.test(result.error.message)) {
+            await core.stores.featureAvailability.set({ droneExpedition: false });
+        }
+        return { ok: false, error: { code: result.error.code, message: result.error.message } };
     });
     server.register('drone.launch', z.object({
         locationConfigId: z.string().min(1),

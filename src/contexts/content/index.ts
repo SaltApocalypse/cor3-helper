@@ -466,10 +466,6 @@ chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) =
         void game.request(action, { marketId, jobId }, z.unknown(), 18000).then((result) => sendResponse(result));
         return true;
     }
-    if (type === 'V2_MINIGAME_LOCK') {
-        void game.request('game.minigameLock', {}, z.number().nullable(), 5000).then((result) => sendResponse(result));
-        return true;
-    }
     if (type === 'V2_LOADOUT_GET') {
         void game.request('game.getLoadout', {}, z.unknown(), 35_000).then((result) => sendResponse(result));
         return true;

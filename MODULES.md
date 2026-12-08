@@ -11,7 +11,7 @@ Statuses below mean “implementation exists”, not “v1 parity is verified”
 | Layer | Path | Responsibility | Status |
 |---|---|---|---|
 | Kernel | `src/kernel/` | `Result`, branded IDs, clocks, sleep, shared primitives | Implemented |
-| Contracts | `src/contracts/` | Zod boundary schemas: bridge, tab, storage, game, market, jobs, loadout, mail, expeditions, drone, inventory, catalog, update-install | Implemented |
+| Contracts | `src/contracts/` | Zod boundary schemas: bridge, tab, storage, game, market, jobs, loadout, mail, expeditions, drone, inventory, catalog, update-install, automation state | Implemented |
 | Domain | `src/domains/network/` | Network graph, route planning, maintenance filtering, snapshot model | Implemented |
 | Domain | `src/domains/loadout/` | Catalog model, calculator, optimizer, PSU policy | Implemented |
 | Domain | `src/domains/jobs/` | Job model, market definitions, selector, file types | Implemented |
@@ -21,7 +21,7 @@ Statuses below mean “implementation exists”, not “v1 parity is verified”
 | Application | `src/application/loadout/`, `inventory/`, `markets/`, `mail/`, `expeditions/`, `drone/`, `daily-ops/`, `specialists/`, `valuable/`, `game/` | Feature use cases and ports | Implemented |
 | Application | `src/application/automation/ports.ts` | `SchedulerPort`, `EventPublisher`, `SettingsPort`, clock and run-log ports | Implemented |
 | Application | `src/application/update/` | Install planning/path safety, staged/commit/rollback service, diagnostics, release and target ports | Implemented |
-| Application | `src/application/catalog/`, `popup/`, `devtools/`, `auth/` | Catalog tooling, UI portals, DevTools portal, auth ports | Implemented |
+| Application | `src/application/catalog/`, `popup/`, `devtools/`, `auth/`, `branch/` | Catalog tooling, UI portals, DevTools portal, auth ports, branch registry service | Implemented |
 | Infrastructure | `src/infrastructure/bridge/` | Bridge client/server, Chrome runtime transport, page-world transport | Implemented |
 | Infrastructure | `src/infrastructure/browser/` | Chrome tab adapters, popup/DevTools portals, readiness, plus FSA install target, handle store, OPFS rollback cache and file download | Implemented |
 | Infrastructure | `src/infrastructure/game-ws/` | Socket hub, map mapper, loadout mapper, game-ws adapter | Implemented |
@@ -147,8 +147,8 @@ The permission surface is frozen by `.github/permissions-baseline.json`; CI and 
 
 ## Current verification and known gaps
 
-- Last verified: 2026-12-08, build `2.2.0-salta.374`.
-- `npm run typecheck`, `npm run lint`, `npm test` (155 files / 1335 tests) and `npm run build` pass.
+- Last verified: 2026-12-08, build `2.2.0-salta.376`.
+- `npm run typecheck`, `npm run lint`, `npm test` (155 files / 1337 tests) and `npm run build` pass.
 - No domain/application imports of `chrome`, `window`, `document`, WebSocket, fetch or IndexedDB; an architecture-boundary test enforces this and the UI layer rules.
 - Persisted stores now use versioned envelopes with idempotent migrations (H9).
 - Release builds are tag-driven: `version` + `releaseLabel` determine the tag, and CI publishes `COR3 Helper v<version>-salta.zip`.
