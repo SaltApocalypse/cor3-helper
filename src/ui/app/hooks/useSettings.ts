@@ -39,7 +39,6 @@ export interface SettingsState {
     readonly updateStatusError: string | null;
     readonly updateChecking: boolean;
     readonly checkUpdates: () => Promise<void>;
-    readonly openUpdater: () => void;
     readonly loadSettings: () => Promise<void>;
     readonly loadAuth: () => Promise<void>;
     readonly changeHelperMode: (enabled: boolean) => Promise<void>;
@@ -124,12 +123,6 @@ export function useSettings(portal: PopupPortal, deps: SettingsDeps): SettingsSt
 
     const updateStatus = useUpdateStatus(portal);
     const { reload: loadUpdateStatus, cancel: cancelUpdateStatus } = updateStatus;
-
-    // The updater needs a focused document with real user activation for the
-    // folder picker, so it lives in its own tab rather than in the side panel.
-    const openUpdater = useCallback(() => {
-        void portal.openUpdater();
-    }, [portal]);
 
     useEffect(() => {
         if (activePage !== 'settings') {
@@ -257,7 +250,6 @@ export function useSettings(portal: PopupPortal, deps: SettingsDeps): SettingsSt
         updateStatusError: updateStatus.error,
         updateChecking: updateStatus.checking,
         checkUpdates: updateStatus.check,
-        openUpdater,
         loadSettings,
         loadAuth,
         changeHelperMode,

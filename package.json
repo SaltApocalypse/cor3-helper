@@ -5,7 +5,7 @@
     "description": "COR3 Helper 2.0 — Chrome extension for cor3.gg",
     "cor3Fork": {
         "releaseLabel": "salta",
-        "build": 382
+        "build": 383
     },
     "engines": {
         "node": ">=24"
@@ -16,16 +16,12 @@
         "typecheck": "tsc --noEmit",
         "lint": "oxlint src",
         "lint:fix": "oxlint src --fix",
-        "check:permissions": "node scripts/check-permissions.mjs",
         "format": "prettier --write \"src/**/*.{ts,tsx,css,html}\"",
         "format:check": "prettier --check \"src/**/*.{ts,tsx,css,html}\"",
         "test": "vitest run",
         "test:watch": "vitest",
         "clean": "node -e \"for (const d of ['dist','dist-tools']) require('fs').rmSync(d,{recursive:true,force:true})\"",
         "bump:build": "esbuild src/tools/release/bump.ts --bundle --platform=node --format=cjs --outfile=dist-tools/bump.cjs && node dist-tools/bump.cjs",
-        "release:bundle": "esbuild src/tools/release/bundle.ts --bundle --platform=node --format=cjs --outfile=dist-tools/bundle.cjs && node dist-tools/bundle.cjs",
-        "release:sign": "esbuild src/tools/release/sign.ts --bundle --platform=node --format=cjs --outfile=dist-tools/sign.cjs && node dist-tools/sign.cjs",
-        "release:rotate-key": "esbuild src/tools/release/sign.ts --bundle --platform=node --format=cjs --outfile=dist-tools/sign.cjs && node dist-tools/sign.cjs rotate",
         "catalog": "esbuild src/tools/catalog/cli.ts --bundle --platform=node --format=esm --outfile=dist-tools/catalog.mjs && node dist-tools/catalog.mjs",
         "branch:validate": "node scripts/branch/registry.ts validate branch/registry.json",
         "branch:test": "node --test scripts/branch/registry.test.ts"

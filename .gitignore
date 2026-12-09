@@ -1,7 +1,6 @@
 node_modules/
 dist/
 dist-tools/
-release-out/
 RELEASE_NOTES.md
 cor3-ws-export*.json
 *.zip

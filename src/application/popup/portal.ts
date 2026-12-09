@@ -589,8 +589,6 @@ export interface PopupPortal {
     ping(): Promise<BridgeResult<{ readonly version: string; readonly phase: string }>>;
     updateStatus(): Promise<BridgeResult<UpdateCheckResult | null>>;
     updateCheck(): Promise<BridgeResult<UpdateCheckResult>>;
-    /** Opens the dedicated updater tab; the picker needs a focused document. */
-    openUpdater(): Promise<BridgeResult<{ opened: boolean }>>;
     branchRegistry(): Promise<BridgeResult<BranchRegistryView>>;
     getSettings(): Promise<BridgeResult<SettingsV1>>;
     updateSettings(patch: SettingsPatch): Promise<BridgeResult<SettingsV1>>;

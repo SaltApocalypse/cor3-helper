@@ -6,8 +6,7 @@
 - **Current verification:** typecheck, lint, Vitest (159 files / 1373 tests) and build pass at this build (2026-12-09).
 - **Baseline:** `experimental` at `c7b69c7` (`v1.8.6-salta-exp.2`)
 - **Historical audit:** removed from the repository; a local copy is kept outside the project.
-- **Self-update design:** [`cor3-helper-2.0-self-update-design.md`](./cor3-helper-2.0-self-update-design.md)
-- **Scope:** architecture, technology selection, security, repository strategy, UI, loadout data, release identity, self-update
+- **Scope:** architecture, technology selection, security, repository strategy, UI, loadout data, release identity
 - **Rule:** this document records decisions. It does not start the rewrite.
 
 ---
@@ -26,7 +25,7 @@
 | D-008 | Support non-max accounts as a mandatory requirement | **Approved** |
 | D-009 | Deprecate Dev TC; do not migrate legacy implementations directly | **Approved** |
 | D-010 | Use a dedicated 2.0 extension identity shared by local and release builds; final migration remains open | **Approved** |
-| D-011 | Use a signed, user-driven File System Access self-update; publish signed bundles on `v2`; freeze the permission surface | **Approved** |
+| D-011 | ~~Signed self-update~~ | **Withdrawn** — replaced by manual updates from GitHub Releases |
 
 Open items are listed in section 11. They are not silently decided in this document.
 
@@ -311,22 +310,6 @@ Rules:
 - If the final identity differs, provide a settings export/import migration path.
 - The release workflow must verify which identity is being built.
 - **Implementation note (2.0.0):** the development phase is complete. Local and release builds use the same `COR3 Helper 2.0` identity and extension key; only `version_name` differs (local builds append the build counter). This supersedes the separate-dev-identity profile for 2.0. Migration from v1 remains O-002.
-
-### D-011 — Signed self-update
-
-**Decision:** Support user-driven updates for unpacked installs through the File System Access API. Updates are signed with Ed25519, installed only after explicit folder selection and write permission, and published as signed bundles under `bundles/<version>/` on `v2`.
-
-Rules:
-
-- The updater never runs silently and never installs without a user gesture.
-- The Ed25519 public key is compiled into the extension; the private key lives only in the `RELEASE_SIGNING_KEY` CI secret.
-- The signed `checksums.json` is the only file list; the archive is verified by archive SHA-256 and per-file SHA-256.
-- The install root is proved by a sentinel plus the `COR3 Helper 2.0` manifest name. Files are staged, `manifest.json` is committed last, and a rollback snapshot plus journal cover interrupted installs.
-- Release bundles live on `v2` because GitHub release assets redirect to a host that is not permitted and sends no CORS headers.
-- The manifest permission surface is frozen by `.github/permissions-baseline.json` and checked before every release. A permission increase disables existing installs and requires a bridge release.
-- The updater requires a Chromium browser with File System Access and a writable install folder. The current distribution is GitHub Releases + unpacked install, not the Chrome Web Store; Store policy is out of scope unless submission is planned.
-
-See [`cor3-helper-2.0-self-update-design.md`](./cor3-helper-2.0-self-update-design.md) for the full flow, rollback and rotation procedure.
 
 ---
 
@@ -732,7 +715,7 @@ Remaining focus:
 | O-014 | Static catalog artifact | **Partial:** the loader now merges; the artifact still needs a real module dump | Catalog owner (H4) |
 | O-015 | PSU policy post-processing | **Resolved in dev.230:** `MinPowerPsuPolicy` added; ranking goes through the policy and the cache key includes policy version | — |
 | O-016 | Settings-only sync | The [settings sync assessment](./cor3-helper-2.0-settings-sync-assessment.md) is a proposal; 2.0 remains local-only | Maintainer |
-| O-017 | Store policy for signed self-update | **Closed (not applicable):** distribution is GitHub Releases + unpacked install, not the Chrome Web Store; reopen if a Store submission is planned | — |
+| O-017 | ~~Store policy for signed self-update~~ | **Closed (not applicable):** the self-update flow was withdrawn | — |
 
 ---
 
@@ -781,6 +764,6 @@ Approved by maintainer on 2026-11-08:
 
 Approved by maintainer on 2026-12-08:
 
-- D-011 signed, user-driven self-update and frozen permission surface
+- D-011 self-update withdrawn; updates are manual from GitHub Releases
 
 This record does not authorize code rewrite. Implementation starts only after maintainer confirmation.

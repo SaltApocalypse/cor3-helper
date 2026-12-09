@@ -781,11 +781,6 @@ export class ChromePopupPortal implements PopupPortal {
             Promise<{ ok: true; value: UpdateCheckResult | null } | { ok: false; error: { code: string; message: string } }>;
     }
 
-    openUpdater(): Promise<{ ok: true; value: { opened: boolean } } | { ok: false; error: { code: string; message: string } }> {
-        return this.client.request('system.openUpdater', {}, z.object({ opened: z.boolean() }).strict(), 10_000) as
-            Promise<{ ok: true; value: { opened: boolean } } | { ok: false; error: { code: string; message: string } }>;
-    }
-
     branchRegistry(): Promise<{ ok: true; value: BranchRegistryView } | { ok: false; error: { code: string; message: string } }> {
         return this.client.request('branch.registry', {}, branchRegistryViewSchema, 15_000) as
             Promise<{ ok: true; value: BranchRegistryView } | { ok: false; error: { code: string; message: string } }>;

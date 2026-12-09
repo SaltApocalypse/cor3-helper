@@ -8,8 +8,6 @@ export interface UpdateStatusProps {
     readonly statusError: string | null;
     readonly checking: boolean;
     readonly onCheck: () => void | Promise<void>;
-    /** Opens the dedicated updater page; omitted on surfaces that cannot host it. */
-    readonly onOpenUpdater?: () => void;
 }
 
 const ERROR_KEYS = {
@@ -49,7 +47,7 @@ function lastSuccessText(
         });
 }
 
-export function UpdateStatus({ language, result, statusError, checking, onCheck, onOpenUpdater }: UpdateStatusProps) {
+export function UpdateStatus({ language, result, statusError, checking, onCheck }: UpdateStatusProps) {
     const currentVersion = result?.currentVersion ?? null;
     const latestVersion = result?.latestVersion ?? null;
     const checkedAt = result?.checkedAt ?? null;
@@ -72,18 +70,6 @@ export function UpdateStatus({ language, result, statusError, checking, onCheck,
                 source: 'cache',
             }
             : null);
-
-    // Same visual weight as the "check" button, but pinned to the right edge of
-    // the result row and vertically centred against the two-line status text.
-    const updaterButton = onOpenUpdater ? (
-        <button
-            type="button"
-            class="v2-update-button v2-update-state-action"
-            onClick={onOpenUpdater}
-        >
-            {t(language, 'settings.about.updateNow')}
-        </button>
-    ) : null;
 
     return (
         <div class="v2-update-status" data-state={state}>
@@ -116,7 +102,6 @@ export function UpdateStatus({ language, result, statusError, checking, onCheck,
                                 </span>
                             ) : null}
                         </div>
-                        {updaterButton}
                     </div>
                 ) : null}
 
@@ -131,7 +116,6 @@ export function UpdateStatus({ language, result, statusError, checking, onCheck,
                                 </span>
                             ) : null}
                         </div>
-                        {updaterButton}
                     </div>
                 ) : null}
 

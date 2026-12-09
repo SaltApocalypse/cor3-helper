@@ -17,9 +17,6 @@ npm run lint            # oxlint src
 npm run build           # build extension -> dist/
 npm run build:min       # minified build -> dist/
 npm run bump:build      # increment cor3Fork.build in package.json
-npm run check:permissions  # fail on manifest permission increases
-npm run release:bundle     # deterministic updater archive + checksums
-npm run release:sign       # sign/verify release checksums (private key required)
 ```
 
 ## Build number
@@ -43,9 +40,6 @@ Every change to extension source must increment `cor3Fork.build` in `package.jso
 9. Do not edit architecture decisions silently; add an ADR/open item instead.
 10. Do not recreate the v1 static path table in new code.
 11. Every change under `src/` bumps `cor3Fork.build` before the final build.
-12. Never commit the release private key. `RELEASE_SIGNING_KEY` is a CI secret; the public key is compiled into `src/infrastructure/update/release-public-key.ts`.
-13. Do not add a manifest permission without updating `.github/permissions-baseline.json` and shipping a bridge release. A permission increase disables existing self-updating installs.
-14. Self-update changes must keep the signed-bundle, path-safety, journal/rollback and diagnostics tests green.
 
 ## Architecture
 
@@ -54,7 +48,6 @@ See:
 - `ARCHITECTURE.md`
 - `MODULES.md`
 - `docs/architecture/cor3-helper-2.0-architecture-decision-record.md`
-- `docs/architecture/cor3-helper-2.0-self-update-design.md`
 - `docs/architecture/cor3-helper-2.0-h8-background-decomposition-design.md`
 - `docs/architecture/cor3-helper-2.0-settings-sync-assessment.md`
 
@@ -74,7 +67,5 @@ Background context composition and per-domain modules:
 - lint passes
 - build passes
 - `cor3Fork.build` bumped for any `src/` change, and `dist/manifest.json` rebuilt from it
-- `npm run check:permissions` passes for any manifest/release change
-- self-update changes pass the bundle/signature/path-safety/journal/diagnostics tests
 - behavior parity is checked for any replaced feature
 - docs/ADR updated for cross-cutting changes

@@ -69,7 +69,6 @@ async function build() {
     copyFile('src/html/devtools.html');
     copyFile('src/html/devtools-panel.html');
     copyFile('src/html/devtools-log-viewer.html');
-    copyFile('src/html/update.html');
     copyFile('src/html/devtools.css');
     copyRootFile('src/libs/notepack.min.js');
     copyRootFile('src/libs/msgpack-codec.js');
@@ -146,13 +145,6 @@ async function build() {
         ...common,
         entryPoints: [path.join(V2, 'src/contexts/devtools/log-viewer.tsx')],
         outfile: path.join(DIST, 'devtools-log-viewer.js'),
-        outdir: undefined,
-    });
-
-    await esbuild.build({
-        ...common,
-        entryPoints: [path.join(V2, 'src/contexts/update/index.tsx')],
-        outfile: path.join(DIST, 'update.js'),
         outdir: undefined,
     });
 

@@ -39,7 +39,6 @@ export function SettingsPanel({ settings, connection, network, gameStatus }: Set
             updateStatusError={settings.updateStatusError}
             updateChecking={settings.updateChecking}
             onCheckUpdates={settings.checkUpdates}
-            onOpenUpdater={settings.openUpdater}
         />
     );
 }

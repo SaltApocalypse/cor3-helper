@@ -18,7 +18,7 @@ This branch (`v2`) contains the **2.0 release line**. It is not the stable v1 ex
 - Architecture: typed, layered 2.0 rewrite (domain / application / infrastructure / contexts)
 - Build output: `dist/` (Manifest V3)
 - Verification: typecheck, lint, Vitest (159 files / 1373 tests) and build pass at `2.2.1-salta.382`; CI runs the same checks on pull requests
-- Known gaps: the static catalog artifact still needs a real module dump, background/content/portal plus UI rendering tests remain incomplete, and the signed self-update flow still needs live browser validation
+- Known gaps: the static catalog artifact still needs a real module dump, and background/content/portal plus UI rendering tests remain incomplete
 
 ## Requirements
 
@@ -46,19 +46,9 @@ Minified build:
 npm run build:min
 ```
 
-## Self-update
-
-For unpacked/developer installs, the extension includes a signed, user-driven updater:
-
-1. Open the updater from Settings or the welcome popup.
-2. Choose the extension install folder and grant write permission.
-3. The updater verifies an Ed25519-signed `checksums.json`, downloads `bundle.tar.gz` from the `v2` branch, stages the files and reloads.
-
-The updater never runs silently, never adds Chrome permissions and never uses GitHub release assets (their redirect host is not permitted). It requires a Chromium browser with File System Access support and a writable install folder. See [Self-update design](./docs/architecture/cor3-helper-2.0-self-update-design.md) for the trust chain, rollback and key rotation details.
-
 ## Release
 
-Releases are tag-driven. Set `package.json` `version`, push a matching tag, and GitHub Actions builds and publishes `COR3 Helper v<version>-salta.zip` plus `SHA256SUMS.txt`. The same workflow builds and signs the updater bundle and publishes it under `bundles/<version>/` on `v2`.
+Releases are tag-driven. Set `package.json` `version`, push a matching tag, and GitHub Actions builds and publishes `COR3 Helper v<version>-salta.zip` plus `SHA256SUMS.txt`. 
 
 ```bash
 # package.json: "version": "2.2.0"
@@ -70,8 +60,6 @@ git push origin v2.2.0-salta
 ```
 
 The tag must equal `<version>-<cor3Fork.releaseLabel>`. Local builds use `<version>-salta.<build>`; releases use `<version>-salta`. Both use the `COR3 Helper 2.0` identity and extension key.
-
-The updater bundle is signed with the `RELEASE_SIGNING_KEY` CI secret. If the secret is missing, the release workflow skips the updater bundle and the release is download-only.
 
 ## Scripts
 
@@ -85,10 +73,6 @@ The updater bundle is signed with the `RELEASE_SIGNING_KEY` CI secret. If the se
 | `npm run format` | Format source with Prettier |
 | `npm run clean` | Remove `dist/` and `dist-tools/` |
 | `npm run bump:build` | Increment `cor3Fork.build` for a functional update |
-| `npm run check:permissions` | Fail if `manifest.json` adds a permission not in the frozen baseline |
-| `npm run release:bundle` | Build the deterministic updater `bundle.tar.gz` + `checksums.json` |
-| `npm run release:sign` | Sign/verify release checksums with Ed25519 |
-| `npm run release:rotate-key` | Generate a release key pair and print rotation steps |
 | `npm run catalog` | Build/validate the static item catalog CLI |
 
 ## Project structure
@@ -115,7 +99,6 @@ manifest.json      Manifest V3 source (version injected at build time)
 - [Architecture](./ARCHITECTURE.md)
 - [Module status](./MODULES.md)
 - [Architecture decision record](./docs/architecture/cor3-helper-2.0-architecture-decision-record.md)
-- [Self-update design](./docs/architecture/cor3-helper-2.0-self-update-design.md)
 - [H8 background decomposition design](./docs/architecture/cor3-helper-2.0-h8-background-decomposition-design.md)
 - [Settings sync assessment](./docs/architecture/cor3-helper-2.0-settings-sync-assessment.md)
 - [Static catalog generation](./catalog/README.md)

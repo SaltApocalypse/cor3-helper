@@ -172,13 +172,6 @@ export function registerSystemHandlers(server: CoreRuntime['server'], deps: Syst
     server.register('system.updateCheck', z.object({}).strict(), async () => {
         return ok(await deps.core.updateCheck.check({ force: true }));
     });
-    // The updater needs a focused document with real user activation for the
-    // folder picker, so it is opened as its own tab instead of running in the
-    // side panel.
-    server.register('system.openUpdater', z.object({}).strict(), async () => {
-        await chrome.tabs.create({ url: chrome.runtime.getURL('update.html') });
-        return ok({ opened: true });
-    });
     server.register('automation.logs', z.object({
         runId: z.string().min(1),
         limit: z.number().int().positive().max(2000).default(300),
