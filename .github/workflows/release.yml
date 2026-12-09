@@ -86,10 +86,6 @@ jobs:
           files: |
             COR3 Helper ${{ github.ref_name }}.zip
             SHA256SUMS.txt
-          # Left as a draft on purpose: the maintainer writes the notes and
-          # publishes by hand, so a tag push never makes a release public on its
-          # own. Notes are not generated either — the body stays empty until it
-          # is filled in.
-          draft: true
+          draft: false
           prerelease: false
-          generate_release_notes: false
+          generate_release_notes: true
