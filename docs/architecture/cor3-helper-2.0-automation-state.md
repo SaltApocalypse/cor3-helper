@@ -1,6 +1,6 @@
 # cor3-helper 2.0 — Automation State Decisions
 
-- **Status:** Accepted; implementation on `v2` (build `2.2.2-salta.385`)
+- **Status:** Accepted; implementation on `v2` (build `2.2.2-salta.386`)
 - **Date:** 2026-12-08
 - **Scope:** how the background coordinators persist state, how they dedupe work, and what the UI is allowed to assume about pushed state
 - **Rule:** this document records decisions plus the evidence behind them. It does not start a refactor.

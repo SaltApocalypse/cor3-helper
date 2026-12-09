@@ -704,6 +704,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar,
 .v2-expedition-subsettings.v2-expedition-disabled { opacity: .62; }
 .v2-expedition-inline { display: flex; align-items: center; gap: 6px; }
 .v2-expedition-inline input { width: 92px; padding: 4px 6px; color: var(--v2-text); background: var(--v2-bg); border: 1px solid var(--v2-border); border-radius: 6px; }
+.v2-expedition-inline select.v2-expedition-strategy-select { max-width: 190px; padding: 5px 7px; color: var(--v2-text); background: var(--v2-bg); border: 1px solid var(--v2-border); border-radius: 6px; }
 .v2-expedition-order { margin-top: 9px; padding-top: 8px; border-top: 1px dashed var(--v2-border); }
 .v2-expedition-order-head { display: flex; align-items: center; gap: 5px; margin-bottom: 5px; }
 .v2-expedition-order-row { display: grid; grid-template-columns: 1fr 28px 28px; align-items: center; gap: 4px; margin-top: 4px; padding: 4px 6px; border: 1px solid var(--v2-border); border-radius: 6px; font-size: 10px; }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ExpeditionDecisionOption, ExpeditionMercenary } from './model.js';
 import { chooseDecisionOption, chooseScoredDecisionOption, decisionScore } from './model.js';
-import { selectMercenary, type MercenaryCandidate } from './selection.js';
+import { selectMercenary, visibleMarketOrder, type MercenaryCandidate } from './selection.js';
 
 function merc(id: string, overrides: Partial<ExpeditionMercenary> = {}): ExpeditionMercenary {
     return {
@@ -94,6 +94,55 @@ describe('selectMercenary', () => {
             candidate('usol-elite', 'usol-elite', 9000, { elite: true }),
         ];
         expect(selectMercenary(candidates, { mode: 'market', marketOrder: ['usol', 'usol-elite'], maxPrice: null })?.mercenary.id).toBe('usol-normal');
+    });
+});
+
+describe('selectMercenary highest price', () => {
+    it('walks the market order and picks the most expensive candidate in the first market', () => {
+        const candidates = [
+            candidate('core-cheap', 'core', 5000),
+            candidate('core-expensive', 'core', 12000),
+            candidate('usol-higher', 'usol', 18000),
+        ];
+        expect(selectMercenary(candidates, { mode: 'market-highest', marketOrder: ['core', 'usol'], maxPrice: null })?.mercenary.id)
+            .toBe('core-expensive');
+    });
+
+    it('still respects the maximum price and availability', () => {
+        const candidates = [
+            candidate('core-too-expensive', 'core', 20000),
+            candidate('core-resting', 'core', 16000, { status: 'RESTING' }),
+            candidate('core-ok', 'core', 12000),
+            candidate('usol-ok', 'usol', 14000),
+        ];
+        expect(selectMercenary(candidates, { mode: 'market-highest', marketOrder: ['core', 'usol'], maxPrice: 15000 })?.mercenary.id)
+            .toBe('core-ok');
+    });
+
+    it('excludes elite candidates even when the saved order still has the elite bucket', () => {
+        const candidates = [
+            candidate('normal', 'usol', 9000),
+            candidate('elite', 'usol-elite', 20000, { elite: true }),
+        ];
+        expect(selectMercenary(candidates, { mode: 'market-highest', marketOrder: ['usol', 'usol-elite'], maxPrice: null })?.mercenary.id)
+            .toBe('normal');
+    });
+
+    it('breaks a price tie by lower risk', () => {
+        const candidates = [
+            candidate('risky', 'core', 12000, { riskScore: 40 }),
+            candidate('safe', 'core', 12000, { riskScore: 5 }),
+        ];
+        expect(selectMercenary(candidates, { mode: 'market-highest', marketOrder: ['core'], maxPrice: null })?.mercenary.id)
+            .toBe('safe');
+    });
+});
+
+describe('visibleMarketOrder', () => {
+    it('hides the elite bucket only in the highest-price mode', () => {
+        expect(visibleMarketOrder('market-highest', ['core', 'usol', 'usol-elite'])).toEqual(['core', 'usol']);
+        expect(visibleMarketOrder('market', ['core', 'usol', 'usol-elite'])).toEqual(['core', 'usol', 'usol-elite']);
+        expect(visibleMarketOrder('global', ['usol-elite', 'core'])).toEqual(['usol-elite', 'core']);
     });
 });
 

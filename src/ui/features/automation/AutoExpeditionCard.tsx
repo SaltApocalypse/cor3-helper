@@ -14,6 +14,7 @@ import {
     chooseScoredDecisionOption,
     decisionScore,
 } from '../../../domains/expeditions/model.js';
+import { visibleMarketOrder } from '../../../domains/expeditions/selection.js';
 import { DRONE_EXPEDITION_PROFILE, MERC_EXPEDITION_PROFILES, buildDroneCardState, mercProfileKeyForMarket, partitionExpeditions } from '../../../application/expeditions/view.js';
 import { AutomationCard } from '../../components/AutomationCard.js';
 import { InfoTip } from '../../components/InfoTip.js';
@@ -329,10 +330,12 @@ export function AutoExpeditionCard({
         return true;
     };
 
-    const mercGlobalMode = settings?.mercSelectionMode === 'global';
+    const mercSelectionMode: SettingsV1['mercSelectionMode'] = settings?.mercSelectionMode ?? 'market';
+    const mercGlobalMode = mercSelectionMode === 'global';
     const mercMaxPrice = settings?.mercMaxPrice ?? null;
     const mercMinCredits = settings?.mercMinCredits ?? 50000;
     const mercOrder = settings?.mercMarketOrder ?? ['core', 'usol', 'usol-elite'];
+    const visibleMercOrder = visibleMarketOrder(mercSelectionMode, mercOrder);
     const decisionMode = settings?.mercDecisionMode ?? 'simple';
     const decisionLoot = settings?.mercDecisionScoreLoot ?? 1;
     const decisionRisk = settings?.mercDecisionScoreRisk ?? -5;
@@ -341,12 +344,15 @@ export function AutoExpeditionCard({
     const droneDecisionRisk = settings?.droneDecisionScoreRisk ?? -2;
 
     const moveMarket = (index: number, direction: -1 | 1) => {
-        const next = [...mercOrder];
         const target = index + direction;
-        if (target < 0 || target >= next.length) return;
-        const value = next[index]!;
-        next[index] = next[target]!;
-        next[target] = value;
+        if (target < 0 || target >= visibleMercOrder.length) return;
+        const next = [...mercOrder];
+        const currentIndex = next.indexOf(visibleMercOrder[index]!);
+        const targetIndex = next.indexOf(visibleMercOrder[target]!);
+        if (currentIndex < 0 || targetIndex < 0) return;
+        const value = next[currentIndex]!;
+        next[currentIndex] = next[targetIndex]!;
+        next[targetIndex] = value;
         void updateSettings({ mercMarketOrder: next });
     };
 
@@ -706,24 +712,31 @@ export function AutoExpeditionCard({
                                 </div>
                             </div>
 
-                            <label class="v2-field">
-                                <span>{tr('Cheapest mercenary strategy')}</span>
-                                <select
-                                    value={settings?.mercSelectionMode ?? 'market'}
-                                    onInput={(event) => void updateSettings({ mercSelectionMode: (event.currentTarget as HTMLSelectElement).value as 'market' | 'global' })}
-                                >
-                                    <option value="market">{tr('Lowest price within market order')}</option>
-                                    <option value="global">{tr('Lowest price globally')}</option>
-                                </select>
-                            </label>
+                            <div class="v2-expedition-setting-row">
+                                <div>
+                                    <strong>{tr('Mercenary selection strategy')}</strong>
+                                    <p class="v2-muted">{tr('Choose an available mercenary under the rules below.')}</p>
+                                </div>
+                                <div class="v2-expedition-inline">
+                                    <select
+                                        class="v2-expedition-strategy-select"
+                                        value={mercSelectionMode}
+                                        onInput={(event) => void updateSettings({ mercSelectionMode: (event.currentTarget as HTMLSelectElement).value as SettingsV1['mercSelectionMode'] })}
+                                    >
+                                        <option value="market">{tr('Lowest price within market order')}</option>
+                                        <option value="market-highest">{tr('Highest price within market order')}</option>
+                                        <option value="global">{tr('Lowest price globally')}</option>
+                                    </select>
+                                </div>
+                            </div>
 
                             {!mercGlobalMode ? (
                             <div class="v2-expedition-order">
                                 <div class="v2-expedition-order-head">
                                     <strong>{tr('Mercenary market order')}</strong>
-                                    <InfoTip text={tr('In market order mode, the first market with an available mercenary wins. Global mode ignores this order.')} />
+                                    <InfoTip text={tr('In market order modes, the first market with an available mercenary wins. The highest-price mode excludes elite mercenaries. Global mode ignores this order.')} />
                                 </div>
-                                {mercOrder.map((key, index) => (
+                                {visibleMercOrder.map((key, index) => (
                                     <div class="v2-expedition-order-row" key={key}>
                                         <span>{MERC_MARKET_LABEL[key] ?? key}</span>
                                         <button
@@ -735,7 +748,7 @@ export function AutoExpeditionCard({
                                         </button>
                                         <button
                                             type="button"
-                                            disabled={index === mercOrder.length - 1}
+                                            disabled={index === visibleMercOrder.length - 1}
                                             onClick={() => moveMarket(index, 1)}
                                         >
                                             ↓

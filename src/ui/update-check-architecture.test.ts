@@ -11,13 +11,19 @@ function walk(directory: string): string[] {
     });
 }
 
+let cachedSources: Array<{ path: string; source: string }> | null = null;
+
 function uiSources(): Array<{ path: string; source: string }> {
-    return walk(join(process.cwd(), 'src/ui'))
+    // The walk is called by several assertions; cache it so this suite does not
+    // depend on filesystem speed (the repeated walk used to approach the 5 s
+    // timeout as the UI grew).
+    cachedSources ??= walk(join(process.cwd(), 'src/ui'))
         .filter((path) => !path.endsWith('update-check-architecture.test.ts'))
         // Normalize separators so the `endsWith('/file.ts')` lookups below work
         // on Windows too; otherwise every lookup returns undefined and the
         // assertions fail for the wrong reason.
         .map((path) => ({ path: path.replaceAll('\\', '/'), source: readFileSync(path, 'utf8') }));
+    return cachedSources;
 }
 
 describe('update-check UI architecture', () => {

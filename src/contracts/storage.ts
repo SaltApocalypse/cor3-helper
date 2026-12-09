@@ -3,7 +3,7 @@ import { JOB_TYPES } from '../kernel/job-types.js';
 
 export const DECISION_POLICIES = ['off', 'veterans', 'loot', 'risk'] as const;
 export const MERC_DECISION_MODES = ['simple', 'score'] as const;
-export const MERC_SELECTION_MODES = ['market', 'global'] as const;
+export const MERC_SELECTION_MODES = ['market', 'market-highest', 'global'] as const;
 export const MERC_MARKET_KEYS = ['core', 'usol', 'usol-elite'] as const;
 
 /**
