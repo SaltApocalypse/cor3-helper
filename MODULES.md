@@ -151,8 +151,8 @@ The permission surface is frozen by `.github/permissions-baseline.json`; CI and 
 
 ## Current verification and known gaps
 
-- Last verified: 2026-12-09, build `2.2.1-salta.381`.
-- `npm run typecheck`, `npm run lint`, `npm test` (159 files / 1369 tests) and `npm run build` pass.
+- Last verified: 2026-12-09, build `2.2.1-salta.382`.
+- `npm run typecheck`, `npm run lint`, `npm test` (159 files / 1373 tests) and `npm run build` pass.
 - No domain/application imports of `chrome`, `window`, `document`, WebSocket, fetch or IndexedDB; an architecture-boundary test enforces this and the UI layer rules.
 - Persisted stores now use versioned envelopes with idempotent migrations (H9).
 - Release builds are tag-driven: `version` + `releaseLabel` determine the tag, and CI publishes `COR3 Helper v<version>-salta.zip`.

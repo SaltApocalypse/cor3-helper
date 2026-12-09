@@ -204,15 +204,49 @@ export function isExpeditionLive(expedition: ActiveExpedition): boolean {
 }
 
 /**
+ * Why a row does or does not keep the game's single expedition slot.
+ *
+ * The names are intentionally about evidence, not about "is historical": the
+ * only statuses that count as live are the explicit whitelist above, and
+ * `ARCHIVED` is not one of them.
+ */
+export type ExpeditionSlotReason =
+    | 'ready-unclaimed'
+    | 'live'
+    | 'opened'
+    | 'failed-or-expired'
+    | 'not-live';
+
+export function expeditionSlotReason(expedition: ActiveExpedition): ExpeditionSlotReason {
+    if (isExpeditionFailedOrExpired(expedition)) return 'failed-or-expired';
+    if (expedition.containerOpenedAt !== null) return 'opened';
+    if (isExpeditionReady(expedition)) return 'ready-unclaimed';
+    if (isExpeditionLive(expedition)) return 'live';
+    return 'not-live';
+}
+
+/**
  * The game allows a single expedition at a time. A completed row keeps that
  * slot until its container is collected, so an unopened expedition occupies
- * the slot even when it is already "ready". Opened rows and failed/expired
- * rows do not.
+ * the slot even when it is already "ready". Opened rows, failed/expired rows
+ * and archived history do not.
  */
 export function occupiesExpeditionSlot(expedition: ActiveExpedition): boolean {
-    if (isExpeditionFailedOrExpired(expedition)) return false;
-    if (expedition.containerOpenedAt !== null) return false;
-    // A ready row is still claimable and keeps the game's single slot until
-    // its container is opened. Anything else must be explicitly live.
-    return isExpeditionReady(expedition) || isExpeditionLive(expedition);
+    const reason = expeditionSlotReason(expedition);
+    return reason === 'ready-unclaimed' || reason === 'live';
+}
+
+/**
+ * Rows that currently keep the game's single slot.
+ *
+ * Only `active` is scanned. The overview mapper already promotes a genuinely
+ * live row from `archived` into `active` (`mapExpeditionOverview`), using the
+ * same live whitelist. Scanning `archived` again here would re-admit terminal
+ * rows such as `ARCHIVED`, which do not hold the slot and would block every
+ * launch.
+ */
+export function occupyingExpeditions(
+    overview: Pick<ExpeditionOverview, 'active' | 'archived'>,
+): ActiveExpedition[] {
+    return overview.active.filter((entry) => occupiesExpeditionSlot(entry));
 }

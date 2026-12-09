@@ -4,7 +4,7 @@ import { selectMercenary } from '../../../domains/expeditions/selection.js';
 import { MERC_EXPEDITION_PROFILES, mercProfileKeyForMarket } from '../../../domains/expeditions/profiles.js';
 import { totalCostInfo } from '../../../application/expeditions/service.js';
 import { expeditionCreditBudget } from '../../../application/expeditions/credits.js';
-import { isExpeditionFailedOrExpired, isExpeditionReady, occupiesExpeditionSlot } from '../../../domains/expeditions/model.js';
+import { expeditionSlotReason, isExpeditionReady, occupyingExpeditions } from '../../../domains/expeditions/model.js';
 import { AUTO_EXPEDITION_RETRY_ALARM } from './alarm-ids.js';
 import { humanDelay, readWithRetry } from './delay.js';
 import { MYSTERY_EGG_STATE_KEY } from './expedition-types.js';
@@ -236,11 +236,11 @@ export async function launchExpedition(ctx: ExpeditionLaunchContext): Promise<vo
     }
     state.lastViewAt = deps.clock.now();
     // A completed-but-unclaimed row keeps the game's single expedition slot
-    // until its container is collected. Archived ready rows are stale rewards.
-    const stillActive = [
-        ...activeCheck.value.active.filter((entry) => occupiesExpeditionSlot(entry)),
-        ...activeCheck.value.archived.filter((entry) => !isExpeditionReady(entry) && !isExpeditionFailedOrExpired(entry)),
-    ];
+    // until its container is collected. Archived rows are not re-scanned here:
+    // the overview mapper only promotes a genuinely live archived row into
+    // `active`, so re-scanning `archived` would count terminal rows such as
+    // `ARCHIVED` and block every launch.
+    const stillActive = occupyingExpeditions(activeCheck.value);
     const stillDecisionActive = activeCheck.value.decisions.length > 0;
     if (stillActive.length > 0 || stillDecisionActive) {
         state.last = {
@@ -260,6 +260,11 @@ export async function launchExpedition(ctx: ExpeditionLaunchContext): Promise<vo
         // countdown just ended with nothing dispatched and no explanation.
         deps.logger.warn('auto-expedition', 'Expedition launch cancelled: the slot is occupied', {
             expeditions: stillActive.map((entry) => `${entry.id}:${entry.status}`),
+            occupying: stillActive.map((entry) => ({
+                id: entry.id,
+                status: entry.status,
+                reason: expeditionSlotReason(entry),
+            })),
             readyUnclaimed: stillActive.filter((entry) => isExpeditionReady(entry) && entry.containerOpenedAt === null).length,
             decisions: activeCheck.value.decisions.length,
         });

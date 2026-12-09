@@ -47,7 +47,7 @@ describe('expedition mapping', () => {
     });
 
     it('does not promote unknown or terminal archived rows to active', () => {
-        for (const status of ['UNKNOWN', 'IDLE', 'FAILURE', 'DEATH', 'EXPIRED']) {
+        for (const status of ['ARCHIVED', 'UNKNOWN', 'IDLE', 'FAILURE', 'DEATH', 'EXPIRED']) {
             const overview = mapExpeditionOverview({}, { expeditions: [{ ...expedition, status }] }, {}, {});
             expect(overview.active).toHaveLength(0);
             expect(overview.archived).toHaveLength(1);

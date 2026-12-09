@@ -4,7 +4,7 @@ import { MERC_EXPEDITION_PROFILES, mercProfileKeyForMarket, mercProfileMatchesLo
 import {
     chooseDecisionOption,
     chooseScoredDecisionOption,
-    occupiesExpeditionSlot,
+    occupyingExpeditions,
     type ExpeditionDecision,
     type DecisionPolicy,
 } from '../../../domains/expeditions/model.js';
@@ -334,9 +334,9 @@ export class ExpeditionCycle {
             // A completed-but-unclaimed expedition still occupies the game's
             // single slot. Archived rows are only promoted by the mapper when
             // they are explicitly live and not finished; do not re-add every
-            // non-ready archive row here (UNKNOWN/FAILURE rows used to block
-            // launches forever).
-            let active = overview.value.active.filter((entry) => occupiesExpeditionSlot(entry));
+            // non-ready archive row here (ARCHIVED/UNKNOWN/FAILURE rows used to
+            // block launches forever).
+            let active = occupyingExpeditions(overview.value);
             // A pending decision always belongs to an in-progress expedition. If the
             // active list is temporarily empty or an entry was dropped by schema
             // validation, this still prevents a duplicate launch.
@@ -378,7 +378,7 @@ export class ExpeditionCycle {
                     this.deps.scheduler.create(AUTO_EXPEDITION_RETRY_ALARM, { when: this.deps.clock.now() + AUTO_EXPEDITION_CONNECTION_RETRY_MS });
                     return;
                 }
-                const confirmed = confirm.value.active.filter((entry) => occupiesExpeditionSlot(entry));
+                const confirmed = occupyingExpeditions(confirm.value);
                 if (confirmed.length > 0) {
                     this.deps.logger.warn('auto-expedition', 'Active expedition list was empty on the first read; launch postponed', {
                         confirmed: confirmed.map((entry) => `${entry.id}:${entry.status}`),

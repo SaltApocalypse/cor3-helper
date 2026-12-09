@@ -1,6 +1,6 @@
 # cor3-helper 2.0 — Automation State Decisions
 
-- **Status:** Accepted; implementation on `v2` (build `2.2.1-salta.381`)
+- **Status:** Accepted; implementation on `v2` (build `2.2.1-salta.382`)
 - **Date:** 2026-12-08
 - **Scope:** how the background coordinators persist state, how they dedupe work, and what the UI is allowed to assume about pushed state
 - **Rule:** this document records decisions plus the evidence behind them. It does not start a refactor.
@@ -135,6 +135,25 @@ start a second preparation while the first expedition was paused on an event.
 - The precheck no longer relies on the pending decision alone to avoid a second launch.
 - A slot check that reads the active room must still confirm an empty answer before launch;
   see `expedition-cycle`'s second read.
+
+### D-109 — Slot occupancy scans `active`, never raw `archived`
+
+`occupyingExpeditions` is the only slot query used by the cycle and the launch recheck. It
+scans `overview.active`, because `mapExpeditionOverview` has already promoted a genuinely
+live archived row into that list through the explicit whitelist.
+
+**Why the launch used to fail**: its recheck added every archived row that was not ready and
+not failed/expired. `ARCHIVED` matches none of the terminal hints, so an old history row
+counted as an occupying expedition forever, while the active room stayed empty. The fix
+does not ignore history: the mapper still promotes `RUNNING`/`IN_PROGRESS`/`EVENT`/
+`DECISION_PENDING` rows from the archive and excludes terminal ones.
+
+**Consequences**
+
+- The cancel log keeps `expeditions` and adds `occupying: [{ id, status, reason }]` so the
+  evidence for the decision is visible.
+- Do not add a second archived scan in a caller; extend the mapper whitelist or the slot
+  reason function instead.
 
 ---
 
