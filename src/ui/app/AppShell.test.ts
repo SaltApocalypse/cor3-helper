@@ -6,7 +6,7 @@ function pages(helperMode: boolean, developerMode: boolean): string[] {
 }
 
 describe('AppShell navigation', () => {
-    it('puts FAQ after Settings and Branch before Developer', () => {
+    it('puts FAQ after Settings and Branch last', () => {
         expect(pages(false, true)).toEqual([
             'overview',
             'progress',
@@ -14,8 +14,8 @@ describe('AppShell navigation', () => {
             'game',
             'settings',
             'faq',
-            'branch',
             'developer',
+            'branch',
         ]);
     });
 

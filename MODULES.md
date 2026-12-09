@@ -11,7 +11,7 @@ Statuses below mean “implementation exists”, not “v1 parity is verified”
 | Layer | Path | Responsibility | Status |
 |---|---|---|---|
 | Kernel | `src/kernel/` | `Result`, branded IDs, clocks, sleep, shared primitives | Implemented |
-| Contracts | `src/contracts/` | Zod boundary schemas: bridge, tab, storage, game, market, jobs, loadout, mail, expeditions, drone, inventory, catalog, update-install, automation state | Implemented |
+| Contracts | `src/contracts/` | Zod boundary schemas: bridge, tab, storage, game, market, jobs, loadout, mail, expeditions, drone, inventory, catalog, update-check, automation state | Implemented |
 | Domain | `src/domains/network/` | Network graph, route planning, maintenance filtering, snapshot model | Implemented |
 | Domain | `src/domains/loadout/` | Catalog model, calculator, optimizer, PSU policy | Implemented |
 | Domain | `src/domains/jobs/` | Job model, market definitions, selector, file types | Implemented |
@@ -116,7 +116,7 @@ Behavior note: a known decrypt file type (for example `.xvct`) is planned exactl
 
 ## Current verification and known gaps
 
-- Last verified: 2026-12-09, build `2.2.2-salta.384`.
+- Last verified: 2026-12-09, build `2.2.2-salta.385`.
 - `npm run typecheck`, `npm run lint`, `npm test` (153 files / 1315 tests) and `npm run build` pass.
 - No domain/application imports of `chrome`, `window`, `document`, WebSocket, fetch or IndexedDB; an architecture-boundary test enforces this and the UI layer rules.
 - Persisted stores now use versioned envelopes with idempotent migrations (H9).

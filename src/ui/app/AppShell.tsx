@@ -31,8 +31,8 @@ export function buildNavigationPages(
         ['game', t(language, 'nav.game')],
         ['settings', t(language, 'nav.settings')],
         ['faq', t(language, 'nav.faq')],
-        ['branch', t(language, 'nav.branch')],
         ...(developerMode ? [['developer', t(language, 'nav.developer')] as const] : []),
+        ['branch', t(language, 'nav.branch')],
     ];
 }
 
