@@ -860,6 +860,7 @@ button.v2-icon-button:hover { color: var(--v2-accent); border-color: var(--v2-ac
 .v2-stash-card-foot button { padding: 2px 6px; font-size: 9px; }
 .v2-market-summary-title { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .v2-market-summary-symbol { font-size: 14px; line-height: 1; }
+.v2-stash-filter { margin-top: 0; margin-bottom: 8px; }
 .v2-stash-rows { display: grid; gap: 4px; max-height: 460px; overflow: auto; }
 .v2-stash-row { display: flex; align-items: stretch; gap: 8px; min-width: 0; padding: 6px 8px; border: 1px solid var(--v2-border); border-left-width: 3px; border-radius: 6px; color: var(--v2-muted); font-size: 10px; }
 .v2-stash-row.v2-tier-common { border-left-color: #a0a0a0; }

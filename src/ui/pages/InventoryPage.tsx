@@ -189,7 +189,7 @@ export function InventoryPage({
                 <summary class="v2-loadout-section-head">{tr('Stock')}</summary>
                 <div class="v2-loadout-section-body">
                     <input
-                        class="v2-wide-input"
+                        class="v2-wide-input v2-stash-filter"
                         placeholder={tr('Filter items by name / tier / tag')}
                         value={inventoryFilter}
                         onInput={(event) => onInventoryFilterChange((event.currentTarget as HTMLInputElement).value)}
