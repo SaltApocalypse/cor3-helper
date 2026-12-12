@@ -122,6 +122,15 @@ button:hover { filter: brightness(1.08); }
 .v2-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .v2-actions button { margin-top: 8px; }
 button:disabled { opacity: .5; cursor: default; }
+
+/* Secondary action button with pending/success/error feedback */
+.v2-action-button { margin:0; padding:5px 10px; color:var(--v2-text); background:transparent; border:1px solid var(--v2-border); border-radius:6px; font-size:10px; font-weight:600; line-height:1.2; white-space:nowrap; }
+.v2-action-button:hover:not(:disabled) { color:var(--v2-accent); border-color:var(--v2-accent); filter:none; }
+.v2-action-button:disabled:hover { filter:none; }
+.v2-action-button.is-loading { color:var(--v2-muted); }
+.v2-action-button.is-success { color:var(--v2-ok); border-color:var(--v2-ok); background:rgba(67,209,122,.1); }
+.v2-action-button.is-error { color:var(--v2-error); border-color:var(--v2-error); background:rgba(255,107,107,.08); }
+.v2-action-button.is-success:disabled, .v2-action-button.is-error:disabled { opacity:1; }
 .v2-job-list, .v2-card .v2-job-list { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .v2-job-list li { display: flex; align-items: center; gap: 6px; padding: 7px; border: 1px solid var(--v2-border); border-radius: 7px; color: var(--v2-text); }
 .v2-job-list li.v2-job-selected { border-color: var(--v2-accent); }
@@ -809,6 +818,16 @@ button.v2-icon-button:hover { color: var(--v2-accent); border-color: var(--v2-ac
 
 /* Warehouse cards and compact controls */
 .v2-stash-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; color: var(--v2-muted); font-size: 10px; }
+.v2-stash-overview { display:flex; flex-direction:column; gap:4px; padding:8px 10px; border:1px solid var(--v2-border); border-radius:8px; background:rgba(255,255,255,.02); }
+.v2-stash-overview-head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.v2-stash-overview-head strong { color:var(--v2-text); font-size:12px; }
+.v2-stash-overview-line { margin:0; color:var(--v2-muted); font-size:10px; }
+.v2-stash-total-value { color:#00CDAB; font-weight:700; font-variant-numeric:tabular-nums; }
+.v2-stash-setting-row { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:10px; padding-top:10px; border-top:1px dashed var(--v2-border); }
+.v2-stash-setting-row:first-child { margin-top:0; padding-top:0; border-top:0; }
+.v2-stash-setting-row strong { color:var(--v2-text); font-size:11px; }
+.v2-stash-setting-row p { margin:2px 0 0; }
+.v2-stash-sell-row { margin-bottom:8px; }
 .v2-stash-value { color: var(--v2-ok); font-weight: 700; }
 .v2-stash-status { margin: 0; }
 .v2-stash-fold-title { display: inline-flex; align-items: center; gap: 6px; margin-left: 0 !important; }
@@ -1170,6 +1189,8 @@ select:not([multiple]) {
 }
 .v2-expansion-auto-renew strong { display: block; font-size: 11px; }
 .v2-expansion-auto-renew p { margin: 2px 0 0; font-size: 9px; }
+.v2-expansion-divider { margin-top:10px; border-top:1px dashed var(--v2-border); }
+.v2-expansion-auto-renew.is-plain { margin-top:8px; padding:0; border:0; border-radius:0; background:transparent; }
 .v2-overview-card.v2-overview-expansion.is-renewal-due {
     border-color: #e5b567;
     box-shadow: inset 0 0 0 1px rgba(229, 181, 103, .35);

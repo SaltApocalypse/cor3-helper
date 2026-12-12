@@ -85,7 +85,6 @@ export function SidePanelApp({ portal, windowMode = false }: SidePanelAppProps) 
     });
     const inventory = useInventory(portal, settings.tt);
     const mail = useMail(portal, {
-        tt: settings.tt,
         setInventoryStatus: inventory.setInventoryStatus,
         loadInventory: inventory.loadInventory,
     });

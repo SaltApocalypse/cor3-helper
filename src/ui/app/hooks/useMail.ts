@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useState } from 'preact/hooks';
 import type { AutoMailStatus, PopupPortal } from '../../../application/popup/portal.js';
-import type { TranslateSource } from '../../i18n-context.js';
 
 /**
  * Auto Mail switch and mailbox collection (H8 phase 7).
- * Collection results surface through the inventory status line, as before.
+ * Collection feedback is shown by the action button that triggered it.
  */
 
 export interface MailDeps {
-    readonly tt: TranslateSource;
     readonly setInventoryStatus: (value: string) => void;
     readonly loadInventory: () => Promise<void>;
 }
@@ -19,11 +17,11 @@ export interface MailState {
     readonly mailClaimBusy: boolean;
     readonly loadAutoMail: () => Promise<void>;
     readonly toggleAutoMail: () => Promise<void>;
-    readonly claimMailboxNow: () => Promise<void>;
+    readonly claimMailboxNow: () => Promise<boolean>;
 }
 
 export function useMail(portal: PopupPortal, deps: MailDeps): MailState {
-    const { tt, setInventoryStatus, loadInventory } = deps;
+    const { setInventoryStatus, loadInventory } = deps;
     const [autoMail, setAutoMail] = useState<AutoMailStatus | null>(null);
     const [autoMailBusy, setAutoMailBusy] = useState(false);
     const [mailClaimBusy, setMailClaimBusy] = useState(false);
@@ -43,9 +41,7 @@ export function useMail(portal: PopupPortal, deps: MailDeps): MailState {
         if (autoMailBusy) return;
         setAutoMailBusy(true);
         try {
-            const response = autoMail?.enabled
-                ? await portal.disableAutoMail()
-                : await portal.enableAutoMail(45);
+            const response = autoMail?.enabled ? await portal.disableAutoMail() : await portal.enableAutoMail(45);
             if (!response.ok) setInventoryStatus(response.error.message);
         } finally {
             setAutoMailBusy(false);
@@ -53,21 +49,21 @@ export function useMail(portal: PopupPortal, deps: MailDeps): MailState {
         await loadAutoMail();
     }, [portal, autoMail, autoMailBusy, loadAutoMail, setInventoryStatus]);
 
-    const claimMailboxNow = useCallback(async () => {
-        if (mailClaimBusy) return;
+    const claimMailboxNow = useCallback(async (): Promise<boolean> => {
+        if (mailClaimBusy) return false;
         setMailClaimBusy(true);
         try {
             const response = await portal.claimPendingMail();
-            if (response.ok) {
-                setInventoryStatus(`${tt('Claimed {count} mail message(s)', { count: response.value.claimed })}${response.value.failed.length > 0 ? tt(' · {count} failed', { count: response.value.failed.length }) : ''}${response.value.stashFull ? tt(' · stash full') : ''}`);
-                await loadInventory();
-            } else {
+            if (!response.ok) {
                 setInventoryStatus(response.error.message);
+                return false;
             }
+            await loadInventory();
+            return true;
         } finally {
             setMailClaimBusy(false);
         }
-    }, [portal, mailClaimBusy, loadInventory, setInventoryStatus, tt]);
+    }, [portal, mailClaimBusy, loadInventory, setInventoryStatus]);
 
     return {
         autoMail,

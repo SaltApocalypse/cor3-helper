@@ -79,7 +79,7 @@ export function GamePanel({ portal, inventory, loadout, mail, settings, now }: G
             id: 'game.inventory',
             node: (
                 <GameSection
-                    title={tt('Inventory')}
+                    title={tt('Warehouse')}
                     description={tt('Inspect warehouse contents, bulk sell, sort, and collect mail.')}
                     expanded={settings.panelOpen['game.inventory'] ?? false}
                     onOpenChange={(open) => settings.updatePanelOpen('game.inventory', open)}
@@ -95,8 +95,6 @@ export function GamePanel({ portal, inventory, loadout, mail, settings, now }: G
                         inventory={inventory.inventory}
                         inventoryStatus={inventory.inventoryStatus}
                         busy={inventory.inventoryBusy}
-                        sorting={inventory.inventorySorting}
-                        sortingTableItems={inventory.sortingTableItems}
                         onSort={inventory.sortInventory}
                         items={inventory.inventoryItems}
                         inventoryFilter={inventory.inventoryFilter}
@@ -109,7 +107,6 @@ export function GamePanel({ portal, inventory, loadout, mail, settings, now }: G
                         onSellTagChange={inventory.changeSellTag}
                         sellPreview={inventory.sellPreview}
                         onSellFilter={inventory.sellInventoryFilter}
-                        sellConfirm={inventory.sellConfirm}
                         autoMail={mail.autoMail}
                         autoMailBusy={mail.autoMailBusy}
                         onToggleAutoMail={mail.toggleAutoMail}

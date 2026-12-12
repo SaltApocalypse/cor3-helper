@@ -175,14 +175,15 @@ export function StashExpansionPanel({
                 </div>
             ) : null}
 
-            {!specialistError && specialists && !specialists.available ? (
+            {!specialistError && specialists && !specialists.available && !current ? (
                 <p class="v2-muted">{tr('Warehouse expansion service is not available.')}</p>
             ) : null}
             {!specialistError && specialists === null ? (
                 <p class="v2-muted">{tr('Warehouse expansion data is not loaded.')}</p>
             ) : null}
 
-            <div class="v2-expansion-auto-renew">
+            {!compact ? <div class="v2-expansion-divider" aria-hidden="true" /> : null}
+            <div class={`v2-expansion-auto-renew${compact ? '' : ' is-plain'}`}>
                 <div>
                     <strong>{tr('Auto renew warehouse expansion')}</strong>
                     <p class="v2-muted">{tr('Renews the current level during its grace period.')}</p>
