@@ -40,7 +40,7 @@ export interface InventoryState {
     readonly sellInventoryFilter: () => Promise<void>;
     readonly sellInventoryItem: (itemId: string) => Promise<void>;
     readonly purchaseSpecialist: (purchase: SpecialistPurchase) => Promise<void>;
-    readonly sortInventory: (mode: 'smart' | 'compact') => Promise<void>;
+    readonly sortInventory: () => Promise<void>;
 }
 
 export function useInventory(portal: PopupPortal, tt: TranslateSource): InventoryState {
@@ -201,14 +201,14 @@ export function useInventory(portal: PopupPortal, tt: TranslateSource): Inventor
         }
     }, [portal, loadInventory, tt]);
 
-    const sortInventory = useCallback(async (mode: 'smart' | 'compact') => {
+    const sortInventory = useCallback(async () => {
         setInventoryBusy(true);
         setInventorySorting(true);
-        setInventoryStatus(tt('Planning {mode} layout...', { mode: mode === 'smart' ? tt('smart') : tt('compact') }));
+        setInventoryStatus(tt('Sorting warehouse...'));
         try {
-            const response = await portal.sortInventory(mode);
+            const response = await portal.sortOfficialInventory();
             if (response.ok) {
-                setInventoryStatus(`${response.value.mode}: ${response.value.moves}${response.value.fallback ? ` ${tt('(compact fallback)')}` : ''}${response.value.notice ? ` — ${response.value.notice}` : ''}`);
+                setInventoryStatus(tt('Warehouse sorted.'));
                 await loadInventory();
             } else {
                 setInventoryStatus(response.error.message);

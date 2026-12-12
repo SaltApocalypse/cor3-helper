@@ -32,7 +32,7 @@ export interface InventoryPageProps {
     readonly busy: boolean;
     readonly sorting: boolean;
     readonly sortingTableItems: number;
-    readonly onSort: (mode: 'smart' | 'compact') => void | Promise<void>;
+    readonly onSort: () => void | Promise<void>;
     readonly items: readonly InventoryItemView[];
     readonly inventoryFilter: string;
     readonly onInventoryFilterChange: (value: string) => void;
@@ -141,7 +141,7 @@ export function InventoryPage({
 }: InventoryPageProps) {
     const tr = useT();
     const [visibleLimit, setVisibleLimit] = useState(200);
-    const [sortConfirm, setSortConfirm] = useState<'smart' | 'compact' | null>(null);
+    const [sortConfirm, setSortConfirm] = useState(false);
 
     const autoMailEnabled = autoMail?.enabled ?? false;
     const autoMailLast = autoMail?.last ?? null;
@@ -158,13 +158,13 @@ export function InventoryPage({
     const rental = inventory?.rental ?? null;
     const rentalStatus = (rental?.status ?? '').trim().toUpperCase();
     const rentalActive = Boolean(rental && (rental.expiresAt || rentalStatus === 'ACTIVE' || rentalStatus === 'IN_GRACE'));
-    const requestSort = (mode: 'smart' | 'compact') => {
-        if (sortConfirm !== mode) {
-            setSortConfirm(mode);
+    const requestSort = () => {
+        if (!sortConfirm) {
+            setSortConfirm(true);
             return;
         }
-        setSortConfirm(null);
-        void onSort(mode);
+        setSortConfirm(false);
+        void onSort();
     };
     return (
         <div class="v2-stash">
@@ -218,21 +218,18 @@ export function InventoryPage({
                 <summary class="v2-loadout-section-head">
                     <span class="v2-stash-fold-title">
                         {tr('Sort')}
-                        <InfoTip text={tr('Smart keeps rarity sections and packs short items into spare space. Compact packs everything as tightly as possible. Sorting is server-driven and can take a long time; do not refresh or close the page.')} />
+                        <InfoTip text={tr("Uses the game's official server-side sort. Open the warehouse page first; the game decides the final layout.")} />
                     </span>
                 </summary>
                 <div class="v2-loadout-section-body">
                     <div class="v2-stash-sort-actions">
-                        <button type="button" disabled={busy || sortingTableItems > 0} onClick={() => requestSort('smart')}>
-                            {sortConfirm === 'smart' ? tr('Confirm') : tr('Smart')}
-                        </button>
-                        <button type="button" disabled={busy || sortingTableItems > 0} onClick={() => requestSort('compact')}>
-                            {sortConfirm === 'compact' ? tr('Confirm') : tr('Compact')}
+                        <button type="button" disabled={busy || sortingTableItems > 0} onClick={requestSort}>
+                            {sortConfirm ? tr('Confirm') : tr('Sort')}
                         </button>
                     </div>
                     {sorting ? (
                         <p class="v2-text-warn v2-stash-status" role="status">
-                            {tr('Sorting can take a long time. Please wait and do not close the page.')}
+                            {tr('The game server is sorting the warehouse. Keep the page open.')}
                         </p>
                     ) : null}
                 </div>

@@ -70,6 +70,7 @@ export const tabCommandSchemas = {
         y: z.number(),
         rotated: z.boolean(),
     }).strict(),
+    V2_STASH_SORT: empty,
     V2_REQUEST_MARKET_JOBS: marketId,
     V2_MARKET_OPTIONS: marketId,
     V2_FETCH_MARKET: marketId,

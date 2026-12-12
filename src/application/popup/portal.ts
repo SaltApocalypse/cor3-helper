@@ -364,6 +364,10 @@ export interface InventorySortResult {
     readonly notice: string | null;
 }
 
+export interface InventoryOfficialSortResult {
+    readonly sorted: true;
+}
+
 export interface AutoFinishLiveRun {
     readonly runId: string;
     readonly startedAt: number;
@@ -647,6 +651,7 @@ export interface PopupPortal {
     disableStashRenew(): Promise<BridgeResult<unknown>>;
     dismissStashRenewNotice(): Promise<BridgeResult<void>>;
     sortInventory(mode: 'smart' | 'compact'): Promise<BridgeResult<InventorySortResult>>;
+    sortOfficialInventory(): Promise<BridgeResult<InventoryOfficialSortResult>>;
     sellInventoryFilter(tiers: readonly string[], tag: 'any' | 'none' | 'craft'): Promise<BridgeResult<InventoryFilterResult>>;
     previewInventoryFilter(tiers: readonly string[], tag: 'any' | 'none' | 'craft'): Promise<BridgeResult<InventoryPreviewResult>>;
     sellInventoryItem(itemId: string, quantity?: number): Promise<BridgeResult<InventoryItemSellResult>>;

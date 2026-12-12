@@ -6,6 +6,7 @@ describe('InventorySortService', () => {
         const moves: unknown[] = [];
         const progress: number[] = [];
         const service = new InventorySortService({
+            sortStash: async () => ({ ok: true, value: undefined }),
             getStash: async () => ({ ok: true, value: {
                 gridWidth: 2,
                 usableRows: 2,
@@ -26,6 +27,7 @@ describe('InventorySortService', () => {
 
     it('refuses to sort when the sorting table is occupied', async () => {
         const service = new InventorySortService({
+            sortStash: async () => ({ ok: true, value: undefined }),
             getStash: async () => ({ ok: true, value: {
                 gridWidth: 4,
                 usableRows: 4,
@@ -44,6 +46,7 @@ describe('InventorySortService', () => {
         const moves: unknown[] = [];
         let count = 0;
         const service = new InventorySortService({
+            sortStash: async () => ({ ok: true, value: undefined }),
             getStash: async () => ({ ok: true, value: {
                 gridWidth: 2,
                 usableRows: 2,
@@ -67,6 +70,7 @@ describe('InventorySortService', () => {
 
     it('returns a layout error without moving items', async () => {
         const service = new InventorySortService({
+            sortStash: async () => ({ ok: true, value: undefined }),
             getStash: async () => ({ ok: true, value: {
                 gridWidth: 2,
                 usableRows: 2,
@@ -78,5 +82,30 @@ describe('InventorySortService', () => {
         const result = await service.sort('compact');
         expect(result.ok).toBe(false);
         if (!result.ok) expect(result.error.code).toBe('LAYOUT_INFEASIBLE');
+    });
+
+    it('uses the official server sort', async () => {
+        let calls = 0;
+        const service = new InventorySortService({
+            sortStash: async () => { calls += 1; return { ok: true, value: undefined }; },
+            getStash: async () => { throw new Error('official sort must not plan a layout'); },
+            moveItem: async () => { throw new Error('official sort must not move items'); },
+            sellItem: async () => ({ ok: true, value: undefined }),
+        });
+        const result = await service.sortOfficial();
+        expect(result.ok).toBe(true);
+        expect(calls).toBe(1);
+    });
+
+    it('propagates official sort errors', async () => {
+        const service = new InventorySortService({
+            sortStash: async () => ({ ok: false, error: { code: 'STASH_SORT_FAILED', message: 'rejected' } }),
+            getStash: async () => { throw new Error('unused'); },
+            moveItem: async () => { throw new Error('unused'); },
+            sellItem: async () => ({ ok: true, value: undefined }),
+        });
+        const result = await service.sortOfficial();
+        expect(result.ok).toBe(false);
+        if (!result.ok) expect(result.error.code).toBe('STASH_SORT_FAILED');
     });
 });

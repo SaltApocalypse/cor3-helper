@@ -352,6 +352,10 @@ chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) =
         void game.request('game.moveStashItem', { itemId, location, x, y, rotated }, z.unknown(), 15000).then((result) => sendResponse(result));
         return true;
     }
+    if (type === 'V2_STASH_SORT') {
+        void game.request('game.sortStash', {}, z.unknown(), 130000).then((result) => sendResponse(result));
+        return true;
+    }
     if (type === 'V2_GET_MAP') {
         void requestMap().then((result) => sendResponse(result));
         return true;

@@ -5,6 +5,7 @@ import { planInventorySort, type InventoryMove, type InventoryStash } from '../.
 
 export interface InventoryRuntimePort {
     getStash(): Promise<Result<InventoryStash, { readonly code: string; readonly message: string }>>;
+    sortStash(): Promise<Result<void, { readonly code: string; readonly message: string }>>;
     moveItem(move: InventoryMove): Promise<Result<void, { readonly code: string; readonly message: string }>>;
     sellItem(itemId: string, quantity: number): Promise<Result<void, { readonly code: string; readonly message: string }>>;
 }
@@ -31,6 +32,16 @@ export class InventorySortService {
         private readonly sleep: (ms: number) => Promise<void> = defaultSleep,
         private readonly moveGapMs = 0,
     ) {}
+
+    /**
+     * Uses the game's server-side stash sort. The manual planner below stays
+     * available for one release as a fallback while the official action is
+     * validated against live game builds.
+     */
+    async sortOfficial(): Promise<Result<void, InventorySortError>> {
+        const result = await this.runtime.sortStash();
+        return result.ok ? ok(undefined) : err(result.error);
+    }
 
     async sort(
         mode: 'smart' | 'compact',

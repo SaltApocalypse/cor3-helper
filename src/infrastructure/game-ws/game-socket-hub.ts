@@ -924,6 +924,23 @@ export class GameSocketHub {
         return ok(undefined);
     }
 
+    /**
+     * Asks the game server to sort the stash container.
+     *
+     * The official action takes no parameters and the server returns the full
+     * stash state. `getStash` first so the stash room is joined and the current
+     * state is loaded before the irreversible request, matching the game client
+     * (which sorts from the warehouse page).
+     */
+    async sortStash(timeoutMs = 120_000): Promise<Result<unknown, GameError>> {
+        const stash = await this.getStash();
+        if (!stash.ok) return stash;
+        const response = await this.request('stash', 'sort', {}, timeoutMs).catch((error) => error);
+        if (response instanceof Error) return err({ code: 'STASH_SORT_TIMEOUT', message: response.message });
+        if (response.error) return err(gameError(response.error, 'GAME_STASH_SORT_FAILED'));
+        return ok(response.data);
+    }
+
     private joinRoom(room: string): Result<void, GameError> {
         const token = this.token;
         if (!token) return err({ code: 'AUTH_REQUIRED', message: 'No game bearer token captured yet' });

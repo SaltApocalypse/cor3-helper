@@ -57,6 +57,17 @@ export class ChromeTabInventoryAdapter implements InventoryRuntimePort {
         }
     }
 
+    async sortStash(): Promise<Result<void, GameError>> {
+        const tabId = await this.tabs.findCor3Tab();
+        if (tabId === null) return err({ code: 'NO_COR3_TAB', message: 'No cor3.gg tab found' });
+        try {
+            const result = unwrapTabResult(await this.tabs.send(tabId, { type: 'V2_STASH_SORT' }), { code: 'STASH_SORT_FAILED', message: 'Stash sort failed' });
+            return result.ok ? ok(undefined) : result;
+        } catch (error) {
+            return err({ code: 'STASH_SORT_FAILED', message: error instanceof Error ? error.message : String(error) });
+        }
+    }
+
     async moveItem(move: InventoryMove): Promise<Result<void, GameError>> {
         const tabId = await this.tabs.findCor3Tab();
         if (tabId === null) return err({ code: 'NO_COR3_TAB', message: 'No cor3.gg tab found' });

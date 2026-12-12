@@ -108,4 +108,17 @@ export function registerInventoryHandlers(server: CoreRuntime['server'], deps: I
             ? ok(result.value)
             : { ok: false, error: { code: result.error.code, message: result.error.message } };
     });
+    server.register('inventory.sortOfficial', z.object({}).strict(), async () => {
+        const result = await automation.inventoryLock.run(() => game.inventorySorter.sortOfficial());
+        if (result === null) return { ok: false, error: { code: 'SORT_BUSY', message: 'A warehouse sort is already running' } };
+        if (!result.ok) {
+            core.logger.warn('inventory', 'Official stash sort failed', {
+                code: result.error.code,
+                message: result.error.message,
+            });
+            return { ok: false, error: { code: result.error.code, message: result.error.message } };
+        }
+        core.logger.info('inventory', 'Official stash sort completed');
+        return ok({ sorted: true as const });
+    });
 }

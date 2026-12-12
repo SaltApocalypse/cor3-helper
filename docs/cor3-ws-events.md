@@ -243,7 +243,20 @@ Request:
 
 - Quantity is per request; the helper sends one request per item (batch sell skips the per-sale stash refresh and does one refresh at the end).
 
-### 3.4 `gameplay update.state`
+### 3.4 `stash sort`
+
+The official warehouse sort is a single stash-room action; the server rearranges the containers and returns the full state.
+
+```json
+42["event",{"event":{"name":"stash","action":"sort"},"data":{}}]
+```
+
+- No parameters: there is no smart/compact mode.
+- Response: full stash state with `action: "sort"`, followed by `stash update.state`.
+- Requires the `stash` room (the game joins it when the warehouse page opens). The helper calls `getStash` before the action for the same reason.
+- The server decides the final layout; the official path sends no `move.item` commands.
+
+### 3.5 `gameplay update.state`
 
 ```json
 42["gameplay",{"event":{"name":"gameplay","action":"update.state"},"data":{
@@ -539,17 +552,12 @@ Notes:
 
 ## 10. Warehouse sorting notes / limitations
 
-- If `sortingTable.items` is non-empty, the sorter refuses to start (close the warehouse window to let the game return those items first).
-- **Smart Sort** groups by rarity, then by item height (tallest first), keeps identical item types together, and packs multiple types onto the same shelf. Items stay upright unless their base width exceeds the grid.
-- **Compact Sort** is the old first-fit layout, kept as a fallback for nearly full warehouses.
-- If Smart Sort exceeds `usableRows`, the sorter automatically falls back to Compact Sort and stores a notice in `stashSortNotice`.
-- The sorter computes the full target layout before sending any command. If both layouts exceed the row limit, the sort is rejected.
-- Already-correct items are skipped.
-- Only items blocking a target are parked in the sorting table; they are moved back to their targets afterwards.
-- Every move is serialized and waits for the `stash move.item` response (9 s timeout, ~220 ms gap).
-- If a move fails, the sorter stops and tries to return items still in the sorting table to their original cells. Items already placed stay in the stash.
-- The sorting table width is 15; if a staged item is wider, the sorter rotates it when allowed.
-- `stashSorting` is set while running, so mailbox auto-claim pauses; it is cleared on success, failure, or exception.
+- The UI uses the game's official `stash sort` action: one request, server-side layout.
+- The action is sent in the `stash` room; keep the warehouse page open, matching the game client.
+- If `sortingTable.items` is non-empty, the UI still refuses to start. This guard stays until the official action is verified with a non-empty sorting table.
+- The server chooses the final layout; the helper does not control rarity sections or compactness.
+- The legacy client-side Smart/Compact planner (`planInventorySort`, `stash move.item` series) remains in the codebase for one release as a fallback while the official action is validated, but it is no longer exposed in the UI. It will be removed afterwards.
+- Legacy details, kept for that fallback: Smart groups by rarity/height/type, Compact is first-fit; the planner computes the layout before moving, parks blockers in the sorting table, serializes `stash move.item` calls and rolls staged items back on failure.
 
 ---
 

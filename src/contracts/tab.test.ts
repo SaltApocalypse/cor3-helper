@@ -26,6 +26,7 @@ describe('tab protocol envelope', () => {
 
     it('validates command payloads by type', () => {
         expect(parseTabCommand('V2_STASH_GET', {})).toEqual({});
+        expect(parseTabCommand('V2_STASH_SORT', {})).toEqual({});
         expect(parseTabCommand('V2_STASH_SELL', { itemId: 'a', quantity: 1 })).toEqual({ itemId: 'a', quantity: 1 });
         expect(parseTabCommand('V2_STASH_SELL', { itemId: 'a', quantity: 'one' })).toBeNull();
         expect(parseTabCommand('V2_UNKNOWN', {})).toBeNull();

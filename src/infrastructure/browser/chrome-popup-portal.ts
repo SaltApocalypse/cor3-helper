@@ -6,7 +6,7 @@ import { networkMapSummarySchema } from '../../application/network/summary.js';
 import type { BridgeClient } from '../bridge/bridge-client.js';
 import { updateCheckResultSchema, type UpdateCheckResult } from '../../contracts/update-check.js';
 import { branchRegistryViewSchema, type BranchRegistryView } from '../../contracts/branch-registry.js';
-import type { AutoDailyStatus, AutoDroneStatus, AutoExpeditionStatus, AutoFinishRunResult, AutoFinishStatus, AutoJobsSnapshot, AutoJobsStatus, AutoMailStatus, BackgroundEvent, CachedMarketView, DailyHackResult, DebugLogLine, DismissFailedSummary, DroneAutoResult, InventoryFilterResult, InventoryItemSellResult, InventoryPreviewResult, InventorySortResult, InventoryView, JobAllMarketsResult, JobHistoryEntry, JobMarketSyncResult, JobQueueResult, JobQueueState, LoadoutApplyResult, LoadoutView, MailClaimResult, MarketOptionsView, ActivityState, NetworkDiagnostics, NetworkServerSummary, OverviewState, PopupPortal, ValuableForceMaintenanceStart, ValuableMaintenanceServer, ValuableReport, ValuableRunState, ValuableSaleResult, ValuableSearchResult, ValuableSellOptions } from '../../application/popup/portal.js';
+import type { AutoDailyStatus, AutoDroneStatus, AutoExpeditionStatus, AutoFinishRunResult, AutoFinishStatus, AutoJobsSnapshot, AutoJobsStatus, AutoMailStatus, BackgroundEvent, CachedMarketView, DailyHackResult, DebugLogLine, DismissFailedSummary, DroneAutoResult, InventoryFilterResult, InventoryItemSellResult, InventoryOfficialSortResult, InventoryPreviewResult, InventorySortResult, InventoryView, JobAllMarketsResult, JobHistoryEntry, JobMarketSyncResult, JobQueueResult, JobQueueState, LoadoutApplyResult, LoadoutView, MailClaimResult, MarketOptionsView, ActivityState, NetworkDiagnostics, NetworkServerSummary, OverviewState, PopupPortal, ValuableForceMaintenanceStart, ValuableMaintenanceServer, ValuableReport, ValuableRunState, ValuableSaleResult, ValuableSearchResult, ValuableSellOptions } from '../../application/popup/portal.js';
 import type { NetworkOperationQueueStatus } from '../../application/network/operation-queue.js';
 import { gameReadinessSchema } from '../../application/game/readiness.js';
 import type { JobOffer } from '../../domains/jobs/model.js';
@@ -440,6 +440,9 @@ const inventorySortSchema = z.object({
     moves: z.number().int().nonnegative(),
     fallback: z.boolean(),
     notice: z.string().nullable(),
+}).strict();
+const inventoryOfficialSortSchema = z.object({
+    sorted: z.literal(true),
 }).strict();
 const autoFinishProgressSchema = z.object({
     index: z.number().int().nonnegative(),
@@ -1124,6 +1127,10 @@ export class ChromePopupPortal implements PopupPortal {
 
     sortInventory(mode: 'smart' | 'compact'): Promise<{ ok: true; value: InventorySortResult } | { ok: false; error: { code: string; message: string } }> {
         return this.client.request('inventory.sort', { mode }, inventorySortSchema, 600000) as Promise<{ ok: true; value: InventorySortResult } | { ok: false; error: { code: string; message: string } }>;
+    }
+
+    sortOfficialInventory(): Promise<{ ok: true; value: InventoryOfficialSortResult } | { ok: false; error: { code: string; message: string } }> {
+        return this.client.request('inventory.sortOfficial', {}, inventoryOfficialSortSchema, 130000) as Promise<{ ok: true; value: InventoryOfficialSortResult } | { ok: false; error: { code: string; message: string } }>;
     }
 
     autoJobsStatus(): Promise<{ ok: true; value: AutoJobsStatus } | { ok: false; error: { code: string; message: string } }> {

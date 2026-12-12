@@ -28,4 +28,14 @@ describe('ChromeTabInventoryAdapter', () => {
         expect(await adapter.moveItem({ itemId: 'a', location: 'stash', x: 1, y: 2, rotated: false })).toEqual({ ok: true, value: undefined });
         expect(sent[0]).toEqual({ type: 'V2_STASH_MOVE', itemId: 'a', location: 'stash', x: 1, y: 2, rotated: false });
     });
+
+    it('sends the official stash sort command', async () => {
+        const sent: unknown[] = [];
+        const adapter = new ChromeTabInventoryAdapter({
+            findCor3Tab: async () => 1,
+            send: async (_tab, message) => { sent.push(message); return { ok: true }; },
+        });
+        expect(await adapter.sortStash()).toEqual({ ok: true, value: undefined });
+        expect(sent[0]).toEqual({ type: 'V2_STASH_SORT' });
+    });
 });

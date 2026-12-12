@@ -216,6 +216,10 @@ server.register('game.moveStashItem', z.object({
     const result = await hub.moveStashItem(move);
     return result.ok ? ok(undefined) : err(result.error);
 });
+server.register('game.sortStash', z.object({}).strict(), async () => {
+    const result = await hub.sortStash();
+    return result.ok ? ok(result.value) : err(result.error);
+});
 server.register('game.getMap', z.object({}).strict(), async () => {
     try {
         return ok(await hub.requestMap(10000));
