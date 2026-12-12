@@ -255,8 +255,18 @@ The official warehouse sort is a single stash-room action; the server rearranges
 - Response: full stash state with `action: "sort"`, followed by `stash update.state`.
 - Requires the `stash` room (the game joins it when the warehouse page opens). The helper calls `getStash` before the action for the same reason.
 - The server decides the final layout; the official path sends no `move.item` commands.
+- If the sorting table is open, the helper sends `close.sorting-table` first and waits 5 seconds before sorting.
 
-### 3.5 `gameplay update.state`
+### 3.5 `stash close.sorting-table`
+
+```json
+42["event",{"event":{"name":"stash","action":"close.sorting-table"},"data":{}}]
+```
+
+- Returns the full stash state; the sorting table is emptied and its items are returned to the stash.
+- Used by the official sort path when `sortingTable.height > 0` or it still contains items.
+
+### 3.6 `gameplay update.state`
 
 ```json
 42["gameplay",{"event":{"name":"gameplay","action":"update.state"},"data":{
@@ -553,8 +563,8 @@ Notes:
 ## 10. Warehouse sorting notes / limitations
 
 - The UI uses the game's official `stash sort` action: one request, server-side layout.
-- The action is sent in the `stash` room; keep the warehouse page open, matching the game client.
-- If `sortingTable.items` is non-empty, the UI still refuses to start. This guard stays until the official action is verified with a non-empty sorting table.
+- The action is sent in the `stash` room; the helper joins it explicitly, so the game page does not have to be on the warehouse tab.
+- If the sorting table is open (`height > 0` or items present), the helper sends `stash close.sorting-table`, waits 5 seconds for `gameplayBlockReason` to clear, then sorts.
 - The server chooses the final layout; the helper does not control rarity sections or compactness.
 - The legacy client-side Smart/Compact planner (`planInventorySort`, `stash move.item` series) remains in the codebase for one release as a fallback while the official action is validated, but it is no longer exposed in the UI. It will be removed afterwards.
 - Legacy details, kept for that fallback: Smart groups by rarity/height/type, Compact is first-fit; the planner computes the layout before moving, parks blockers in the sorting table, serializes `stash move.item` calls and rolls staged items back on failure.

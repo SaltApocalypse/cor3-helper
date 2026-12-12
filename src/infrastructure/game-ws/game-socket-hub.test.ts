@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { GameSocketHub, gameError, interpretJobCommandResponse, parseGameFrame, collectDecisionObjects, collectExpeditionObjects, isMinigameSocketUrl, looksLikeExpeditionData, looksLikeSpecialistState, parseOutgoingMarketRequest, pickActiveSocket } from './game-socket-hub.js';
+import { GameSocketHub, gameError, interpretJobCommandResponse, parseGameFrame, collectDecisionObjects, collectExpeditionObjects, isMinigameSocketUrl, looksLikeExpeditionData, looksLikeSpecialistState, parseOutgoingMarketRequest, pickActiveSocket, stashSortingTableState } from './game-socket-hub.js';
 
 describe('isMinigameSocketUrl', () => {
     it('excludes minigame sockets from active selection', () => {
@@ -44,6 +44,20 @@ describe('pickActiveSocket', () => {
             socket('wss://cor3.gg/ice-wall-break', true, 900),
             socket('wss://cor3.gg/socket.io/', false, 100, 3),
         ])).toBeNull();
+    });
+});
+
+describe('stashSortingTableState', () => {
+    it('treats a non-zero table height or items as open', () => {
+        expect(stashSortingTableState({ sortingTable: { height: 5, items: [{ id: 'a' }] } })).toEqual({ open: true, items: 1 });
+        expect(stashSortingTableState({ sortingTable: { height: 5, items: [] } })).toEqual({ open: true, items: 0 });
+        expect(stashSortingTableState({ sortingTable: { height: 0, items: [{ id: 'a' }] } })).toEqual({ open: true, items: 1 });
+    });
+
+    it('reads the nested stash payload and closed tables', () => {
+        expect(stashSortingTableState({ stash: { sortingTable: { height: 0, items: [{ id: 'a' }] } } })).toEqual({ open: true, items: 1 });
+        expect(stashSortingTableState({ sortingTable: { height: 0, items: [] } })).toEqual({ open: false, items: 0 });
+        expect(stashSortingTableState(null)).toEqual({ open: false, items: 0 });
     });
 });
 

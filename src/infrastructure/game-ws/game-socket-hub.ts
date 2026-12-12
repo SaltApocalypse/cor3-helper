@@ -120,6 +120,22 @@ function looksLikeStash(value: unknown): boolean {
     return Boolean(entry.stash && typeof entry.stash === 'object' && Array.isArray((entry.stash as { items?: unknown }).items));
 }
 
+/**
+ * A sorting table with a non-zero height or items is open. Sorting while it is
+ * open can fail on current game builds, so the hub closes it first.
+ */
+export function stashSortingTableState(value: unknown): { readonly open: boolean; readonly items: number } {
+    if (!value || typeof value !== 'object') return { open: false, items: 0 };
+    const root = value as { sortingTable?: unknown; stash?: unknown };
+    const nested = root.stash && typeof root.stash === 'object' ? root.stash as { sortingTable?: unknown } : null;
+    const table = root.sortingTable ?? nested?.sortingTable;
+    if (!table || typeof table !== 'object') return { open: false, items: 0 };
+    const entry = table as { height?: unknown; items?: unknown };
+    const items = Array.isArray(entry.items) ? entry.items.length : 0;
+    const height = typeof entry.height === 'number' ? entry.height : 0;
+    return { open: height > 0 || items > 0, items };
+}
+
 function looksLikeMailState(value: unknown): boolean {
     if (Array.isArray(value)) return true;
     if (!value || typeof value !== 'object') return false;
@@ -930,11 +946,20 @@ export class GameSocketHub {
      * The official action takes no parameters and the server returns the full
      * stash state. `getStash` first so the stash room is joined and the current
      * state is loaded before the irreversible request, matching the game client
-     * (which sorts from the warehouse page).
+     * (which sorts from the warehouse page). If the sorting table is open, close
+     * it through the official action and wait for the gameplay block to clear.
      */
     async sortStash(timeoutMs = 120_000): Promise<Result<unknown, GameError>> {
         const stash = await this.getStash();
         if (!stash.ok) return stash;
+        const table = stashSortingTableState(stash.value);
+        if (table.open) {
+            this.notifyHost('info', 'Closing the game sorting table before stash sort', { items: table.items });
+            const closed = await this.request('stash', 'close.sorting-table', {}, 15000).catch((error) => error);
+            if (closed instanceof Error) return err({ code: 'STASH_CLOSE_TABLE_TIMEOUT', message: closed.message });
+            if (closed.error) return err(gameError(closed.error, 'GAME_STASH_CLOSE_TABLE_FAILED'));
+            await new Promise((resolve) => window.setTimeout(resolve, 5000));
+        }
         const response = await this.request('stash', 'sort', {}, timeoutMs).catch((error) => error);
         if (response instanceof Error) return err({ code: 'STASH_SORT_TIMEOUT', message: response.message });
         if (response.error) return err(gameError(response.error, 'GAME_STASH_SORT_FAILED'));
