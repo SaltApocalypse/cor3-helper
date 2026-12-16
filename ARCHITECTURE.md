@@ -4,7 +4,7 @@
 
 The project is on the `v2` branch and contains the 2.0 rewrite. v1 is no longer in the working tree; it remains available in git history as a behavior reference.
 
-Last verified: 2026-12-16 at build `2.2.4-salta.394`. Typecheck, lint, Vitest (153 files / 1332 tests) and build pass. Known gaps: H4 (static catalog dump), H10 (background/content/portal and UI rendering tests), M7 (unused/reserved settings) and O-016 (settings sync decision).
+Last verified: 2026-12-16 at build `2.2.4-salta.395`. Typecheck, lint, Vitest (153 files / 1332 tests) and build pass. Known gaps: H4 (static catalog dump), H10 (background/content/portal and UI rendering tests), M7 (unused/reserved settings) and O-016 (settings sync decision).
 
 Authoritative decisions:
 

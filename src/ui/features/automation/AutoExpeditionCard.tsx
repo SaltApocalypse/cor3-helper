@@ -312,6 +312,7 @@ export function AutoExpeditionCard({
     const [droneError, setDroneError] = useState<string | null>(null);
     const [droneRepairTargetInput, setDroneRepairTargetInput] = useState('100');
     const [droneRepairTargetError, setDroneRepairTargetError] = useState<string | null>(null);
+    const [droneRepairWarning, setDroneRepairWarning] = useState<string | null>(null);
 
     const mercOptionsOpen = panelOpen['auto-expedition.merc.options'] ?? true;
     const mercSelectionOpen = panelOpen['auto-expedition.merc.selection'] ?? true;
@@ -1138,14 +1139,17 @@ export function AutoExpeditionCard({
                                         onInput={(event) => {
                                             const value = Number((event.currentTarget as HTMLInputElement).value);
                                             if (!Number.isFinite(value) || value < 0 || value > 100) {
+                                                setDroneRepairWarning(null);
                                                 setDroneError(tr('Durability threshold must be between 0 and 100.'));
                                                 return;
                                             }
                                             const threshold = Math.floor(value);
                                             if (threshold >= droneRepairTarget) {
-                                                setDroneError(tr('Repair threshold must be less than the repair target.'));
+                                                setDroneError(null);
+                                                setDroneRepairWarning(tr('Repair threshold must be less than the repair target.'));
                                                 return;
                                             }
+                                            setDroneRepairWarning(null);
                                             setDroneError(null);
                                             void updateSettings({ droneRepairThreshold: threshold });
                                         }}
@@ -1162,6 +1166,7 @@ export function AutoExpeditionCard({
                                         onInput={(event) => {
                                             setDroneRepairTargetInput((event.currentTarget as HTMLInputElement).value);
                                             if (droneRepairTargetError) setDroneRepairTargetError(null);
+                                            if (droneRepairWarning) setDroneRepairWarning(null);
                                         }}
                                         onBlur={() => {
                                             const raw = droneRepairTargetInput.trim();
@@ -1176,6 +1181,7 @@ export function AutoExpeditionCard({
                                                 return;
                                             }
                                             setDroneRepairTargetError(null);
+                                            setDroneRepairWarning(null);
                                             if (target === droneRepairTarget) {
                                                 setDroneRepairTargetInput(String(target));
                                                 return;
@@ -1190,6 +1196,9 @@ export function AutoExpeditionCard({
                                         }}
                                     />
                                 </label>
+                                {droneRepairWarning ? (
+                                    <p class="v2-muted v2-text-warn v2-expedition-field-error">{droneRepairWarning}</p>
+                                ) : null}
                                 {droneRepairTargetError ? (
                                     <p class="v2-muted v2-text-error v2-expedition-field-error">{droneRepairTargetError}</p>
                                 ) : null}
