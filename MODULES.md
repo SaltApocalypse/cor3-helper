@@ -116,7 +116,7 @@ Behavior note: a known decrypt file type (for example `.xvct`) is planned exactl
 
 ## Current verification and known gaps
 
-- Last verified: 2026-12-16, build `2.2.4-salta.395`.
+- Last verified: 2026-12-16, build `2.2.5-salta.396`.
 - `npm run typecheck`, `npm run lint`, `npm test` (153 files / 1332 tests) and `npm run build` pass.
 - No domain/application imports of `chrome`, `window`, `document`, WebSocket, fetch or IndexedDB; an architecture-boundary test enforces this and the UI layer rules.
 - Persisted stores now use versioned envelopes with idempotent migrations (H9).
