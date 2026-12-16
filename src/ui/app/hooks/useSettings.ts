@@ -38,7 +38,7 @@ export interface SettingsState {
     readonly updateResult: UpdateCheckResult | null;
     readonly updateStatusError: string | null;
     readonly updateChecking: boolean;
-    readonly checkUpdates: () => Promise<void>;
+    readonly checkUpdates: () => Promise<boolean>;
     readonly loadSettings: () => Promise<void>;
     readonly loadAuth: () => Promise<void>;
     readonly changeHelperMode: (enabled: boolean) => Promise<void>;

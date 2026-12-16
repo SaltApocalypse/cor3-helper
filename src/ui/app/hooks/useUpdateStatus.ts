@@ -17,7 +17,7 @@ export interface UpdateStatusState {
     /** Load the cached status (no network check). */
     readonly reload: () => Promise<void>;
     /** Ask the background to check for a new release. */
-    readonly check: () => Promise<void>;
+    readonly check: () => Promise<boolean>;
     /** Drop an in-flight response, for example when the page changes. */
     readonly cancel: () => void;
 }
@@ -59,26 +59,28 @@ export function useUpdateStatus(portal: PopupPortal): UpdateStatusState {
         }
     }, [portal]);
 
-    const check = useCallback(async () => {
+    const check = useCallback(async (): Promise<boolean> => {
         // A ref, not the state value, so `check` keeps a stable identity and the
         // shells can depend on it without re-running their effects.
-        if (checkingRef.current) return;
+        if (checkingRef.current) return false;
         checkingRef.current = true;
         setChecking(true);
         setError(null);
         const request = ++requestId.current;
         try {
             const response = await portal.updateCheck();
-            if (!mountedRef.current || request !== requestId.current) return;
+            if (!mountedRef.current || request !== requestId.current) return false;
             if (response.ok) {
                 setResult(response.value);
                 setError(null);
-            } else {
-                setError(response.error.message);
+                return response.value.status !== 'failed';
             }
+            setError(response.error.message);
+            return false;
         } catch (caught) {
-            if (!mountedRef.current || request !== requestId.current) return;
+            if (!mountedRef.current || request !== requestId.current) return false;
             setError(caught instanceof Error ? caught.message : String(caught));
+            return false;
         } finally {
             checkingRef.current = false;
             if (mountedRef.current) setChecking(false);

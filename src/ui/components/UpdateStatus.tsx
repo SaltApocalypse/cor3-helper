@@ -1,5 +1,6 @@
 import type { UpdateCheckErrorCode, UpdateCheckResult } from '../../contracts/update-check.js';
 import { t, type UiLanguage } from '../i18n.js';
+import { ActionButton } from './ActionButton.js';
 import { formatDateTime } from '../../kernel/time-format.js';
 
 export interface UpdateStatusProps {
@@ -7,7 +8,7 @@ export interface UpdateStatusProps {
     readonly result: UpdateCheckResult | null;
     readonly statusError: string | null;
     readonly checking: boolean;
-    readonly onCheck: () => void | Promise<void>;
+    readonly onCheck: () => boolean | Promise<boolean>;
 }
 
 const ERROR_KEYS = {
@@ -80,14 +81,16 @@ export function UpdateStatus({ language, result, statusError, checking, onCheck 
                         ? t(language, 'settings.about.lastChecked', { time: formatCheckedAt(language, checkedAt) })
                         : t(language, 'settings.about.notChecked')}
                 </span>
-                <button
-                    type="button"
-                    class="v2-update-button"
+                <ActionButton
+                    className="v2-update-button"
+                    onAction={onCheck}
                     disabled={checking}
-                    onClick={() => void onCheck()}
+                    loadingLabel={t(language, 'settings.about.checking')}
+                    successLabel={t(language, 'settings.about.checked')}
+                    errorLabel={t(language, 'settings.about.checkButtonFailed')}
                 >
                     {checking ? t(language, 'settings.about.checking') : t(language, 'settings.about.check')}
-                </button>
+                </ActionButton>
             </div>
 
             <div class="v2-update-results" aria-live="polite">

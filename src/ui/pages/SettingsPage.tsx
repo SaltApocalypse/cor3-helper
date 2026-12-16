@@ -1,6 +1,7 @@
 import { useRef, useState } from 'preact/hooks';
 import type { AuthStatus, SettingsV1 } from '../../contracts/storage.js';
 import type { UpdateCheckResult } from '../../contracts/update-check.js';
+import { ActionButton } from '../components/ActionButton.js';
 import { GameSection } from '../components/GameSection.js';
 import { InfoTip } from '../components/InfoTip.js';
 import { Modal } from '../components/Modal.js';
@@ -39,7 +40,7 @@ export interface SettingsPageProps {
     readonly updateResult: UpdateCheckResult | null;
     readonly updateStatusError: string | null;
     readonly updateChecking: boolean;
-    readonly onCheckUpdates: () => void | Promise<void>;
+    readonly onCheckUpdates: () => boolean | Promise<boolean>;
 }
 
 function formatAge(language: UiLanguage, ageMs: number | null): string {
@@ -86,8 +87,6 @@ export function SettingsPage({
     const [confirmError, setConfirmError] = useState(false);
     const [dataStatus, setDataStatus] = useState<string | null>(null);
     const [dataBusy, setDataBusy] = useState(false);
-    const [resetArmed, setResetArmed] = useState(false);
-    const [orderResetArmed, setOrderResetArmed] = useState(false);
     const fileInput = useRef<HTMLInputElement | null>(null);
 
     const helperMode = settings?.helperMode ?? false;
@@ -118,28 +117,16 @@ export function SettingsPage({
         void onChangeHelperMode(false);
     };
 
-    const runDataAction = async (action: 'export' | 'import' | 'reset' | 'reset-order', payload?: string) => {
+    const runDataAction = async (action: () => Promise<string | null>): Promise<boolean> => {
         setDataBusy(true);
-        setDataStatus(t(language, 'settings.data.busy'));
         try {
-            const error =
-                action === 'export'
-                    ? await onExportSettings()
-                    : action === 'import'
-                      ? await onImportSettings(payload ?? '')
-                      : action === 'reset'
-                        ? await onResetSettings()
-                        : await onResetPanelOrder();
-            setDataStatus(
-                error ??
-                    (action === 'export'
-                        ? t(language, 'settings.data.exported')
-                        : action === 'import'
-                          ? t(language, 'settings.data.imported')
-                          : action === 'reset'
-                            ? t(language, 'settings.data.resetDone')
-                            : t(language, 'settings.data.panelOrderResetDone')),
-            );
+            const error = await action();
+            if (error) {
+                setDataStatus(error);
+                return false;
+            }
+            setDataStatus(null);
+            return true;
         } finally {
             setDataBusy(false);
         }
@@ -251,53 +238,48 @@ export function SettingsPage({
                         <strong>{t(language, 'settings.data.title')}</strong>
                         <p class="v2-muted">{t(language, 'settings.data.description')}</p>
                         <div class="v2-actions v2-settings-data-actions">
-                            <button
-                                type="button"
+                            <ActionButton
+                                onAction={() => runDataAction(onExportSettings)}
                                 disabled={dataBusy || !settings}
-                                onClick={() => void runDataAction('export')}
+                                loadingLabel={t(language, 'settings.data.busy')}
+                                successLabel={t(language, 'settings.data.actionDone')}
+                                errorLabel={t(language, 'settings.data.actionFailed')}
                             >
                                 {t(language, 'settings.data.export')}
-                            </button>
-                            <button type="button" disabled={dataBusy || !settings} onClick={pickImport}>
-                                {t(language, 'settings.data.import')}
-                            </button>
-                            <button
-                                type="button"
-                                class={resetArmed ? 'v2-danger' : ''}
+                            </ActionButton>
+                            <ActionButton
+                                onClick={pickImport}
                                 disabled={dataBusy || !settings}
-                                onClick={() => {
-                                    if (!resetArmed) {
-                                        setResetArmed(true);
-                                        return;
-                                    }
-                                    setResetArmed(false);
-                                    void runDataAction('reset');
-                                }}
                             >
-                                {resetArmed
-                                    ? t(language, 'settings.data.resetConfirm')
-                                    : t(language, 'settings.data.reset')}
-                            </button>
+                                {t(language, 'settings.data.import')}
+                            </ActionButton>
+                            <ActionButton
+                                tone="warning"
+                                onAction={() => runDataAction(onResetSettings)}
+                                disabled={dataBusy || !settings}
+                                confirmLabel={t(language, 'settings.data.resetConfirm')}
+                                loadingLabel={t(language, 'settings.data.busy')}
+                                successLabel={t(language, 'settings.data.actionDone')}
+                                errorLabel={t(language, 'settings.data.actionFailed')}
+                            >
+                                {t(language, 'settings.data.reset')}
+                            </ActionButton>
                         </div>
                         <div class="v2-divider" />
-                        <div class="v2-actions v2-settings-data-actions v2-settings-order-actions">
-                            <button
-                                type="button"
-                                class={orderResetArmed ? 'v2-danger' : ''}
+                        <div class="v2-settings-row">
+                            <div class="v2-settings-copy">
+                                <strong>{t(language, 'settings.data.resetPanelOrder')}</strong>
+                            </div>
+                            <ActionButton
+                                onAction={() => runDataAction(onResetPanelOrder)}
                                 disabled={dataBusy || !settings}
-                                onClick={() => {
-                                    if (!orderResetArmed) {
-                                        setOrderResetArmed(true);
-                                        return;
-                                    }
-                                    setOrderResetArmed(false);
-                                    void runDataAction('reset-order');
-                                }}
+                                confirmLabel={t(language, 'settings.data.resetPanelOrderConfirm')}
+                                loadingLabel={t(language, 'settings.data.busy')}
+                                successLabel={t(language, 'settings.data.actionDone')}
+                                errorLabel={t(language, 'settings.data.actionFailed')}
                             >
-                                {orderResetArmed
-                                    ? t(language, 'settings.data.resetPanelOrderConfirm')
-                                    : t(language, 'settings.data.resetPanelOrder')}
-                            </button>
+                                {t(language, 'settings.data.resetPanelOrderAction')}
+                            </ActionButton>
                         </div>
                         <input
                             ref={fileInput}

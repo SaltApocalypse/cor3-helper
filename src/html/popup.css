@@ -127,6 +127,8 @@ button:disabled { opacity: .5; cursor: default; }
 .v2-action-button { margin:0; padding:5px 10px; color:var(--v2-text); background:transparent; border:1px solid var(--v2-border); border-radius:6px; font-size:10px; font-weight:600; line-height:1.2; white-space:nowrap; }
 .v2-action-button:hover:not(:disabled) { color:var(--v2-accent); border-color:var(--v2-accent); filter:none; }
 .v2-action-button:disabled:hover { filter:none; }
+.v2-action-button.is-warning { color:#e5b567; border-color:#e5b567; background:rgba(229,181,103,.1); }
+.v2-action-button.is-warning:hover:not(:disabled) { color:#e5b567; border-color:#e5b567; }
 .v2-action-button.is-loading { color:var(--v2-muted); }
 .v2-action-button.is-success { color:var(--v2-ok); border-color:var(--v2-ok); background:rgba(67,209,122,.1); }
 .v2-action-button.is-error { color:var(--v2-error); border-color:var(--v2-error); background:rgba(255,107,107,.08); }

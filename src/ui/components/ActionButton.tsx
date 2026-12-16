@@ -3,10 +3,15 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 
 export interface ActionButtonProps {
     readonly children: ComponentChildren;
-    readonly onAction: () => boolean | Promise<boolean>;
+    /** Async action with pending/success/error feedback. */
+    readonly onAction?: () => boolean | Promise<boolean>;
+    /** Simple click handler when no async feedback is wanted. */
+    readonly onClick?: () => void;
     readonly disabled?: boolean;
     readonly className?: string;
     readonly title?: string;
+    /** `warning` colors the button for destructive actions without the danger red. */
+    readonly tone?: 'default' | 'warning';
     /** When set, the first click asks for confirmation before running `onAction`. */
     readonly confirmLabel?: ComponentChildren;
     readonly loadingLabel?: ComponentChildren;
@@ -29,9 +34,11 @@ const FEEDBACK_MS = 5000;
 export function ActionButton({
     children,
     onAction,
+    onClick,
     disabled = false,
     className,
     title,
+    tone = 'default',
     confirmLabel,
     loadingLabel,
     successLabel,
@@ -61,6 +68,10 @@ export function ActionButton({
 
     const run = async (): Promise<void> => {
         if (disabled || busy) return;
+        if (!onAction) {
+            onClick?.();
+            return;
+        }
         if (confirmLabel !== undefined && phase !== 'confirm') {
             setPhase('confirm');
             return;
@@ -81,12 +92,13 @@ export function ActionButton({
     };
 
     const stateClass = phase === 'idle' ? '' : ` is-${phase}`;
+    const toneClass = tone === 'warning' ? ' is-warning' : '';
     return (
         <button
             type="button"
-            class={`v2-action-button${stateClass}${className ? ` ${className}` : ''}`}
+            class={`v2-action-button${toneClass}${stateClass}${className ? ` ${className}` : ''}`}
             disabled={disabled || busy}
-            aria-busy={phase === 'loading'}
+            aria-busy={onAction ? phase === 'loading' : false}
             aria-live="polite"
             title={title}
             onClick={() => void run()}
