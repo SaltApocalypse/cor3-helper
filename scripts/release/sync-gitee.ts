@@ -37,7 +37,7 @@ function repoName(variable: string): string {
     return value;
 }
 
-async function request(url: string, token: string | undefined, init: RequestInit = {}): Promise<Response> {
+async function request(url: string, token: string | undefined, init: RequestInit = {}, timeoutMs = 60_000): Promise<Response> {
     const headers = new Headers(init.headers);
     if (token) headers.set('Authorization', `Bearer ${token}`);
     if (!headers.has('Accept')) headers.set('Accept', 'application/json');
@@ -46,10 +46,12 @@ async function request(url: string, token: string | undefined, init: RequestInit
             ...init,
             headers,
             redirect: init.redirect ?? 'error',
-            signal: AbortSignal.timeout(60_000),
+            signal: AbortSignal.timeout(timeoutMs),
         });
-    } catch {
-        throw new Error(`${init.method ?? 'GET'} request to ${new URL(url).host} failed.`);
+    } catch (error) {
+        const failure = error instanceof Error && error.name === 'TimeoutError'
+            ? `timed out after ${timeoutMs / 1000} seconds` : 'failed';
+        throw new Error(`${init.method ?? 'GET'} request to ${new URL(url).host} ${failure}.`);
     }
 }
 
@@ -156,8 +158,10 @@ async function sync(): Promise<void> {
         }
     } else {
         const form = new FormData();
+        form.set('access_token', giteeToken);
         form.set('file', blob, asset.name);
-        requireSuccess(await request(attachmentsUrl, giteeToken, { method: 'POST', body: form }), 'Uploading the Gitee ZIP');
+        console.log(`Uploading ${asset.name} to Gitee release ${release.id}.`);
+        requireSuccess(await request(attachmentsUrl, undefined, { method: 'POST', body: form }, 180_000), 'Uploading the Gitee ZIP');
     }
     console.log(`Synced ${tag}: https://gitee.com/${giteeRepo}/releases/tag/${tag}`);
 }
