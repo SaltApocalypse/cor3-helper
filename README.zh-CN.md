@@ -48,11 +48,11 @@ npm run build:min
 
 ## 发布
 
-发布由 tag 驱动：修改 `package.json` 的 `version`，推送匹配的 tag，GitHub Actions 会自动构建并发布 `COR3 Helper v<version>-salta.zip` 和 `SHA256SUMS.txt`。
+发布由 tag 驱动。修改 `package.json` 的 `version` 并推送匹配的 tag 后，GitHub Actions 会构建 `COR3 Helper v<version>-salta.zip` 并上传到 Release 草稿，由维护者在 GitHub Releases 手动发布。
 
 ```bash
 # package.json: "version": "2.2.0"
-git add package.json
+git add package.json package-lock.json
 git commit -m "chore(release): v2.2.0-salta"
 git tag v2.2.0-salta
 git push origin v2

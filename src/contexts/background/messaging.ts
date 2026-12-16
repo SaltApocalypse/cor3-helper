@@ -5,9 +5,12 @@ import { rawMarketSnapshotSchema } from '../../contracts/market.js';
 import type { CoreRuntime } from './composition/core.js';
 import type { AutomationRuntime } from './composition/automation.js';
 import { VERSION } from './composition/core.js';
+import { gameContentTab } from '../../infrastructure/bridge/chrome-message-sender.js';
 
 export function registerMessaging(core: CoreRuntime, automation: AutomationRuntime): void {
     chrome.runtime.onMessage.addListener((message: unknown, sender) => {
+        const tabId = gameContentTab(sender, chrome.runtime.id);
+        if (tabId === null) return false;
         const request = tabRequestSchema.safeParse(message);
         if (!request.success) return false;
         const payload = parseContentNotice(request.data.type, request.data.payload);
@@ -15,8 +18,6 @@ export function registerMessaging(core: CoreRuntime, automation: AutomationRunti
         message = { type: request.data.type, ...payload };
         const type = (message as { type?: unknown }).type;
         if (type === 'V2_GAME_READY') {
-            const tabId = sender.tab?.id;
-            if (typeof tabId !== 'number') return false;
             const parsed = gameReadinessSchema.safeParse((message as { readiness?: unknown }).readiness);
             if (parsed.success) void automation.readiness.handle(tabId, parsed.data);
             return false;

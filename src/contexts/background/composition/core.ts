@@ -1,6 +1,7 @@
 import type { BridgeResult } from '../../../contracts/bridge.js';
 import { ok } from '../../../kernel/result.js';
 import { ChromeRuntimeBridgeTransport } from '../../../infrastructure/bridge/chrome-runtime-transport.js';
+import { extensionPageContext } from '../../../infrastructure/bridge/chrome-message-sender.js';
 import { BridgeServer, type BridgeAuditEvent } from '../../../infrastructure/bridge/bridge-server.js';
 import { BufferedLogger, ConsoleLogger, redact, type LogEvent } from '../../../infrastructure/logging/logger.js';
 import { RunLogStore } from '../../../infrastructure/logging/run-log-store.js';
@@ -198,6 +199,10 @@ export function createCoreRuntime(): CoreRuntime {
     const eventPorts = new Set<chrome.runtime.Port>();
     chrome.runtime.onConnect.addListener((port) => {
         if (port.name !== 'v2-events') return;
+        if (extensionPageContext(port.sender, chrome.runtime.id) !== 'popup') {
+            port.disconnect();
+            return;
+        }
         eventPorts.add(port);
         port.onDisconnect.addListener(() => eventPorts.delete(port));
         try {

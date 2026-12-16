@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { PopupPortal } from '../../application/popup/portal.js';
 import type { AuthStatus, SettingsV1 } from '../../contracts/storage.js';
 import { BrandHeader } from '../components/BrandHeader.js';
+import { ActionButton } from '../components/ActionButton.js';
 import { InfoTip } from '../components/InfoTip.js';
 import { Modal } from '../components/Modal.js';
 import { ToggleSwitch } from '../components/ToggleSwitch.js';
@@ -120,9 +121,9 @@ export function WelcomeApp({ portal }: WelcomeAppProps) {
                     <button type="button" class="v2-primary" onClick={() => void openSidePanel()}>
                         {t(language, 'welcome.open')}
                     </button>
-                    <button type="button" onClick={() => void openWindow()}>
+                    <ActionButton onClick={() => void openWindow()}>
                         {t(language, 'welcome.openWindow')}
-                    </button>
+                    </ActionButton>
                 </div>
             </section>
 
@@ -185,12 +186,12 @@ export function WelcomeApp({ portal }: WelcomeAppProps) {
                     />
                     {confirmError ? <p class="v2-text-error">{t(language, 'settings.helperMode.mismatch')}</p> : null}
                     <div class="v2-actions">
-                        <button type="button" class="v2-danger" onClick={confirmDisable}>
+                        <ActionButton tone="danger" onClick={confirmDisable}>
                             {t(language, 'settings.helperMode.confirmButton')}
-                        </button>
-                        <button type="button" onClick={() => setConfirmOpen(false)}>
+                        </ActionButton>
+                        <ActionButton onClick={() => setConfirmOpen(false)}>
                             {t(language, 'settings.helperMode.cancel')}
-                        </button>
+                        </ActionButton>
                     </div>
                 </div>
             </Modal>

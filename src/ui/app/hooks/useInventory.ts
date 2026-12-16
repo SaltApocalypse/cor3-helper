@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'preact/hooks';
 import type {
     InventoryItemView,
-    InventoryPreviewResult,
     InventorySummary,
     PopupPortal,
 } from '../../../application/popup/portal.js';
@@ -29,13 +28,13 @@ export interface InventoryState {
     readonly stashRenew: StashRenewState;
     readonly sellTier: InventorySellTier;
     readonly sellTag: InventorySellTag;
-    readonly sellPreview: InventoryPreviewResult | null;
     readonly sellingItemId: string | null;
     readonly loadInventory: () => Promise<void>;
     readonly refreshSpecialists: () => Promise<void>;
     readonly changeSellTier: (tier: InventorySellTier) => void;
     readonly changeSellTag: (tag: InventorySellTag) => void;
-    readonly sellInventoryFilter: () => Promise<boolean>;
+    readonly previewInventoryFilter: (tier: InventorySellTier, tag: InventorySellTag) => ReturnType<PopupPortal['previewInventoryFilter']>;
+    readonly sellInventoryFilter: (tier: InventorySellTier, tag: InventorySellTag, planKey: string) => Promise<string | null>;
     readonly sellInventoryItem: (itemId: string) => Promise<void>;
     readonly purchaseSpecialist: (purchase: SpecialistPurchase) => Promise<void>;
     readonly sortInventory: () => Promise<boolean>;
@@ -54,7 +53,6 @@ export function useInventory(portal: PopupPortal, tt: TranslateSource): Inventor
     const [specialistBusy, setSpecialistBusy] = useState(false);
     const [sellTier, setSellTier] = useState<InventorySellTier>('COMMON');
     const [sellTag, setSellTag] = useState<InventorySellTag>('none');
-    const [sellPreview, setSellPreview] = useState<InventoryPreviewResult | null>(null);
     // The backend owns the renewal alarm; the panel only polls its status.
     const stashRenew = useStashRenew(portal, true);
 
@@ -102,63 +100,22 @@ export function useInventory(portal: PopupPortal, tt: TranslateSource): Inventor
         void loadInventory();
     }, [loadInventory]);
 
-    const refreshSellPreview = useCallback(async (tier: InventorySellTier, tag: InventorySellTag) => {
-        const response = await portal.previewInventoryFilter([tier], tag);
-        if (response.ok) {
-            setSellPreview(response.value);
-        } else {
-            setInventoryStatus(response.error.message);
-        }
-    }, [portal]);
+    const previewInventoryFilter = useCallback((tier: InventorySellTier, tag: InventorySellTag) =>
+        portal.previewInventoryFilter([tier], tag), [portal]);
 
-    useEffect(() => {
-        if (inventoryItems.length === 0) {
-            setSellPreview(null);
-            return;
-        }
-        const timer = setTimeout(() => { void refreshSellPreview(sellTier, sellTag); }, 150);
-        return () => clearTimeout(timer);
-    }, [inventoryItems, sellTier, sellTag, refreshSellPreview]);
-
-    const changeSellTier = useCallback((tier: InventorySellTier) => {
-        setSellTier(tier);
-    }, []);
-
-    const changeSellTag = useCallback((tag: InventorySellTag) => {
-        setSellTag(tag);
-    }, []);
-
-    const sellInventoryFilter = useCallback(async (): Promise<boolean> => {
+    const sellInventoryFilter = useCallback(async (tier: InventorySellTier, tag: InventorySellTag, planKey: string): Promise<string | null> => {
         setInventoryBusy(true);
         try {
-            let previewValue = sellPreview;
-            if (!previewValue) {
-                const preview = await portal.previewInventoryFilter([sellTier], sellTag);
-                if (!preview.ok) {
-                    setInventoryStatus(preview.error.message);
-                    return false;
-                }
-                previewValue = preview.value;
-                setSellPreview(previewValue);
-            }
-            if (previewValue.stacks === 0) {
-                setInventoryStatus(tt('No sellable items match the selected filters'));
-                return false;
-            }
-            setInventoryStatus(tt('Selling filtered items...'));
-            const response = await portal.sellInventoryFilter([sellTier], sellTag);
-            if (response.ok) {
-                setInventoryStatus(`${tt('Sold {stacks} stack(s), {quantity} item(s)', { stacks: response.value.soldStacks, quantity: response.value.soldQuantity })}: ${response.value.sellValue} cr${response.value.protectedStacks > 0 ? tt(' · {count} protected item(s) kept', { count: response.value.protectedStacks }) : ''}${response.value.failed.length > 0 ? tt(' · {count} failed', { count: response.value.failed.length }) : ''}${response.value.mailClaimed ? tt(' · mail claimed {count}', { count: response.value.mailClaimed }) : ''}`);
-                setSellPreview(null);
-                await loadInventory();
-                return true;
-            }
-            setInventoryStatus(response.error.message);
-            return false;
+            const response = await portal.sellInventoryFilter([tier], tag, planKey);
+            if (!response.ok) return response.error.message;
+            const result = response.value;
+            await loadInventory();
+            setInventoryStatus(`${tt('Sold {stacks} stack(s), {quantity} item(s)', { stacks: result.soldStacks, quantity: result.soldQuantity })}: ${result.sellValue} cr${result.protectedStacks > 0 ? tt(' · {count} protected item(s) kept', { count: result.protectedStacks }) : ''}${result.failed.length > 0 ? tt(' · {count} failed', { count: result.failed.length }) : ''}${result.mailClaimed ? tt(' · mail claimed {count}', { count: result.mailClaimed }) : ''}`);
+            return null;
         } finally {
             setInventoryBusy(false);
         }
-    }, [portal, sellTier, sellTag, sellPreview, loadInventory, tt]);
+    }, [portal, loadInventory, tt]);
 
     const sellInventoryItem = useCallback(async (itemId: string) => {
         if (sellingItemId !== null) return;
@@ -216,12 +173,12 @@ export function useInventory(portal: PopupPortal, tt: TranslateSource): Inventor
         stashRenew,
         sellTier,
         sellTag,
-        sellPreview,
         sellingItemId,
         loadInventory,
         refreshSpecialists,
-        changeSellTier,
-        changeSellTag,
+        changeSellTier: setSellTier,
+        changeSellTag: setSellTag,
+        previewInventoryFilter,
         sellInventoryFilter,
         sellInventoryItem,
         purchaseSpecialist,

@@ -83,6 +83,7 @@ export function UpdateStatus({ language, result, statusError, checking, onCheck 
                 </span>
                 <ActionButton
                     className="v2-update-button"
+                    size="compact"
                     onAction={onCheck}
                     disabled={checking}
                     loadingLabel={t(language, 'settings.about.checking')}

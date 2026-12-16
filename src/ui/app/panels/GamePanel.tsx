@@ -105,7 +105,7 @@ export function GamePanel({ portal, inventory, loadout, mail, settings, now }: G
                         onSellTierChange={inventory.changeSellTier}
                         sellTag={inventory.sellTag}
                         onSellTagChange={inventory.changeSellTag}
-                        sellPreview={inventory.sellPreview}
+                        onPreviewSellFilter={inventory.previewInventoryFilter}
                         onSellFilter={inventory.sellInventoryFilter}
                         autoMail={mail.autoMail}
                         autoMailBusy={mail.autoMailBusy}

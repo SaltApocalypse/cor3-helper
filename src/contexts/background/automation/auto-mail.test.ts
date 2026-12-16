@@ -45,7 +45,7 @@ describe('AutoMailCoordinator', () => {
             mail: {
                 claimPending: async () => ({ ok: false, error: { code: 'MAIL_TIMEOUT', message: 'timed out' } }),
             },
-            isInventorySorting: () => false,
+            isInventoryBusy: () => false,
         });
 
         await coordinator.run();

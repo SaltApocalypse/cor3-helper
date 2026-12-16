@@ -3,6 +3,7 @@ import type { ValuableMaintenanceServer, ValuableProgress, ValuableReport, Valua
 import { formatRemaining } from '../../format.js';
 import { formatTime } from '../../../kernel/time-format.js';
 import { InfoTip } from '../../components/InfoTip.js';
+import { ActionButton } from '../../components/ActionButton.js';
 import { AutomationCard } from '../../components/AutomationCard.js';
 import { useT, type TranslateSource } from '../../i18n-context.js';
 
@@ -210,12 +211,12 @@ export function ValuableSellerCard({
                 {forceMaintenanceEnabled ? (
                     <div class="v2-status-body">
                         <div class="v2-actions">
-                            <button type="button" disabled={maintenanceLoading || running} onClick={() => void onRefreshMaintenance()}>
+                            <ActionButton disabled={maintenanceLoading || running} onClick={() => void onRefreshMaintenance()}>
                                 {maintenanceLoading ? tr('Refreshing...') : tr('Refresh maintenance')}
-                            </button>
-                            <button type="button" disabled={upcoming.length === 0 || running} onClick={onSelectAllUpcoming}>
+                            </ActionButton>
+                            <ActionButton disabled={upcoming.length === 0 || running} onClick={onSelectAllUpcoming}>
                                 {tr('Select all upcoming')}
-                            </button>
+                            </ActionButton>
                         </div>
                         {maintenanceLoading && maintenanceServers.length === 0 ? (
                             <p class="v2-muted">{tr('Loading maintenance...')}</p>
@@ -241,19 +242,18 @@ export function ValuableSellerCard({
                             </div>
                         )}
                         <div class="v2-actions">
-                            <button
-                                type="button"
+                            <ActionButton
                                 disabled={selectedUpcoming.length === 0 || running}
                                 onClick={() => void onForceSelected()}
                             >
                                 {forceRunning
                                     ? tr('Forcing maintenance...')
                                     : tr('Force selected ({count})', { count: selectedUpcoming.length })}
-                            </button>
+                            </ActionButton>
                             {forceRunning ? (
-                                <button type="button" class="v2-danger" disabled={canceling} onClick={() => void onCancel()}>
+                                <ActionButton tone="danger" disabled={canceling} onClick={() => void onCancel()}>
                                     {canceling ? tr('Cancelling…') : tr('Cancel force maintenance')}
-                                </button>
+                                </ActionButton>
                             ) : null}
                         </div>
                     </div>
@@ -262,40 +262,36 @@ export function ValuableSellerCard({
 
             <div class="v2-valuable-actions">
                 {searchRunning ? (
-                    <button
-                        type="button"
-                        class="v2-danger"
+                    <ActionButton
+                        tone="danger"
                         disabled={canceling}
                         onClick={() => void onCancel()}
                     >
                         {canceling ? tr('Cancelling…') : tr('Cancel search')}
-                    </button>
+                    </ActionButton>
                 ) : (
-                    <button
-                        type="button"
+                    <ActionButton
                         disabled={running}
                         onClick={() => void onSearch()}
                     >
                         {tr('Search all servers')}
-                    </button>
+                    </ActionButton>
                 )}
                 {sellRunning ? (
-                    <button
-                        type="button"
-                        class="v2-danger"
+                    <ActionButton
+                        tone="danger"
                         disabled={canceling}
                         onClick={() => void onCancel()}
                     >
                         {canceling ? tr('Cancelling…') : tr('Cancel sale')}
-                    </button>
+                    </ActionButton>
                 ) : (
-                    <button
-                        type="button"
+                    <ActionButton
                         disabled={running}
                         onClick={() => void onSell(sellOptions)}
                     >
                         {tr('Sell downloads')}
-                    </button>
+                    </ActionButton>
                 )}
             </div>
 

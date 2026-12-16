@@ -113,6 +113,7 @@ const EXPECTED_BRIDGE_TYPES = [
     'settings.import',
     'settings.reset',
     'settings.update',
+    'settings.updatePanelLayout',
     'specialists.autoRenewDisable',
     'specialists.autoRenewEnable',
     'specialists.autoRenewStatus',

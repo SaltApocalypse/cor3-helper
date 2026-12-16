@@ -1,0 +1,24 @@
+:root {
+    --v2-space-2: 2px;
+    --v2-space-4: 4px;
+    --v2-space-6: 6px;
+    --v2-space-8: 8px;
+    --v2-space-12: 12px;
+    --v2-space-16: 16px;
+    --v2-space-24: 24px;
+
+    --v2-control-height: 32px;
+    --v2-control-height-compact: 28px;
+    --v2-control-height-inline: 24px;
+    --v2-control-font-size: 11px;
+    --v2-action-basis: 120px;
+
+    --v2-radius-control: 6px;
+    --v2-radius-section: 8px;
+    --v2-radius-card: 10px;
+    --v2-radius-dialog: 12px;
+    --v2-panel-inset: var(--v2-space-12);
+    --v2-panel-gap: var(--v2-space-12);
+    --v2-dialog-width: 440px;
+    --v2-window-width: 760px;
+}

@@ -1,6 +1,7 @@
 import type { AutoDailyStatus } from '../../../application/popup/portal.js';
 import type { DailyOpsState } from '../../../domains/daily-ops/model.js';
 import { formatRemaining } from '../../format.js';
+import { ActionButton } from '../../components/ActionButton.js';
 import { AutomationCard } from '../../components/AutomationCard.js';
 import { useT, type TranslateSource } from '../../i18n-context.js';
 
@@ -71,7 +72,7 @@ export function AutoDailyCard({ status, enabled, daily, now, busy, expanded, onO
                 </article>
             </div>
             <div class="v2-actions">
-                <button type="button" disabled={busy || (status?.running ?? false)} onClick={() => void onRun()}>{tr('Run once')}</button>
+                <ActionButton disabled={busy || (status?.running ?? false)} onClick={() => void onRun()}>{tr('Run once')}</ActionButton>
             </div>
         </AutomationCard>
     );

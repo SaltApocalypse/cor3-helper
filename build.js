@@ -65,6 +65,7 @@ async function build() {
     writeManifest();
     copyFile('src/html/popup.html');
     copyFile('src/html/sidepanel.html');
+    copyFile('src/html/ui-metrics.css');
     copyFile('src/html/popup.css');
     copyFile('src/html/devtools.html');
     copyFile('src/html/devtools-panel.html');

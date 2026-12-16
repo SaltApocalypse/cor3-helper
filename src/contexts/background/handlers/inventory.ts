@@ -67,8 +67,9 @@ export function registerInventoryHandlers(server: CoreRuntime['server'], deps: I
         const result = await game.inventoryFilterSell.previewFilter(tiers, tag);
         return result.ok ? ok(result.value) : { ok: false, error: { code: result.error.code, message: result.error.message } };
     });
-    server.register('inventory.sellFilter', inventoryBatchSellSchema, async ({ tiers, tag }) => {
-        const result = await game.inventoryFilterSell.sellByFilter(tiers, tag);
+    server.register('inventory.sellFilter', inventoryBatchSellSchema.extend({ planKey: z.string().min(1) }), async ({ tiers, tag, planKey }) => {
+        const result = await automation.inventoryLock.run(() => game.inventoryFilterSell.sellByFilter(tiers, tag, planKey));
+        if (result === null) return { ok: false, error: { code: 'INVENTORY_BUSY', message: 'Another warehouse operation is in progress.' } };
         if (!result.ok) {
             core.logger.warn('inventory', 'Filtered sell failed', { code: result.error.code, message: result.error.message, tiers, tag });
             return { ok: false, error: { code: result.error.code, message: result.error.message } };
@@ -93,7 +94,8 @@ export function registerInventoryHandlers(server: CoreRuntime['server'], deps: I
         itemId: z.string().min(1),
         quantity: z.number().int().positive().optional(),
     }).strict(), async ({ itemId, quantity }) => {
-        const result = await game.inventoryItemSell.sell(itemId, quantity);
+        const result = await automation.inventoryLock.run(() => game.inventoryItemSell.sell(itemId, quantity));
+        if (result === null) return { ok: false, error: { code: 'INVENTORY_BUSY', message: 'Another warehouse operation is in progress.' } };
         if (!result.ok) {
             core.logger.warn('inventory', 'Single item sell rejected', { itemId, quantity, code: result.error.code, message: result.error.message });
             return { ok: false, error: { code: result.error.code, message: result.error.message } };
@@ -103,14 +105,14 @@ export function registerInventoryHandlers(server: CoreRuntime['server'], deps: I
     });
     server.register('inventory.sort', inventorySortSchema, async ({ mode }) => {
         const result = await automation.inventoryLock.run(() => game.inventorySorter.sort(mode));
-        if (result === null) return { ok: false, error: { code: 'SORT_BUSY', message: 'A warehouse sort is already running' } };
+        if (result === null) return { ok: false, error: { code: 'SORT_BUSY', message: 'Another warehouse operation is in progress.' } };
         return result.ok
             ? ok(result.value)
             : { ok: false, error: { code: result.error.code, message: result.error.message } };
     });
     server.register('inventory.sortOfficial', z.object({}).strict(), async () => {
         const result = await automation.inventoryLock.run(() => game.inventorySorter.sortOfficial());
-        if (result === null) return { ok: false, error: { code: 'SORT_BUSY', message: 'A warehouse sort is already running' } };
+        if (result === null) return { ok: false, error: { code: 'SORT_BUSY', message: 'Another warehouse operation is in progress.' } };
         if (!result.ok) {
             core.logger.warn('inventory', 'Official stash sort failed', {
                 code: result.error.code,

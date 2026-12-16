@@ -19,6 +19,9 @@ import { DRONE_EXPEDITION_PROFILE, MERC_EXPEDITION_PROFILES, buildDroneCardState
 import { AutomationCard } from '../../components/AutomationCard.js';
 import { InfoTip } from '../../components/InfoTip.js';
 import { MysteryEggBanner } from '../../components/MysteryEggBanner.js';
+import { DroneRepairFields } from './DroneRepairFields.js';
+import { ActionButton } from '../../components/ActionButton.js';
+import { ToggleSwitch } from '../../components/ToggleSwitch.js';
 import { RefreshButton } from '../../components/RefreshButton.js';
 import { formatRemaining } from '../../format.js';
 import { formatDateTime } from '../../../kernel/time-format.js';
@@ -234,28 +237,6 @@ function StatBar({ label, value, max }: {
     );
 }
 
-function Switch({ checked, disabled, label, onClick }: {
-    readonly checked: boolean;
-    readonly disabled?: boolean | undefined;
-    readonly label: string;
-    readonly onClick: () => void;
-}) {
-    return (
-        <button
-            type="button"
-            class="v2-switch"
-            role="switch"
-            aria-checked={checked}
-            aria-label={label}
-            title={label}
-            disabled={disabled}
-            onClick={onClick}
-        >
-            <span />
-        </button>
-    );
-}
-
 function Fold({ title, titleExtra, open, onToggle, children }: {
     readonly title: string;
     readonly titleExtra?: ComponentChildren;
@@ -310,10 +291,6 @@ export function AutoExpeditionCard({
     const [tab, setTab] = useState<TabKey>('merc');
     const [mercError, setMercError] = useState<string | null>(null);
     const [droneError, setDroneError] = useState<string | null>(null);
-    const [droneRepairTargetInput, setDroneRepairTargetInput] = useState('100');
-    const [droneRepairTargetError, setDroneRepairTargetError] = useState<string | null>(null);
-    const [droneRepairWarning, setDroneRepairWarning] = useState<string | null>(null);
-
     const mercOptionsOpen = panelOpen['auto-expedition.merc.options'] ?? true;
     const mercSelectionOpen = panelOpen['auto-expedition.merc.selection'] ?? true;
     const mercDecisionOpen = panelOpen['auto-expedition.merc.decision'] ?? true;
@@ -347,10 +324,6 @@ export function AutoExpeditionCard({
     const droneDecisionRisk = settings?.droneDecisionScoreRisk ?? -2;
     const droneRepairThreshold = settings?.droneRepairThreshold ?? 60;
     const droneRepairTarget = settings?.droneRepairTarget ?? 100;
-
-    useEffect(() => {
-        setDroneRepairTargetInput(String(droneRepairTarget));
-    }, [droneRepairTarget]);
 
     const moveMarket = (index: number, direction: -1 | 1) => {
         const target = index + direction;
@@ -519,7 +492,7 @@ export function AutoExpeditionCard({
                                         ) : null}
                                     </div>
                                     <div class="v2-stage-actions">
-                                        <button type="button" class="v2-danger" onClick={() => void onCancelMercPreparation()}>{tr('Cancel')}</button>
+                                        <ActionButton tone="danger" onClick={() => void onCancelMercPreparation()}>{tr('Cancel')}</ActionButton>
                                     </div>
                                 </article>
                             ) : null}
@@ -638,11 +611,11 @@ export function AutoExpeditionCard({
                                 <strong>{tr('Auto start mercenary expedition')}</strong>
                                 <p class="v2-muted">{tr('Automatically select a mercenary, launch, and pay for completed expeditions.')}</p>
                             </div>
-                            <Switch
+                            <ToggleSwitch
                                 checked={mercStatus?.enabled ?? settings?.autoExpeditionEnabled ?? false}
                                 disabled={mercBusy || mercStatus?.running}
                                 label={tr('Auto start mercenary expedition')}
-                                onClick={() => void setMercSwitch()}
+                                onChange={() => void setMercSwitch()}
                             />
                         </div>
                         {mercStatus?.pauseNotice ? (
@@ -706,10 +679,10 @@ export function AutoExpeditionCard({
                                             void updateSettings({ mercMaxPrice: value === '' ? null : Math.max(0, Math.floor(Number(value) || 0)) });
                                         }}
                                     />
-                                    <Switch
+                                    <ToggleSwitch
                                         checked={settings?.mercMaxPriceEnabled ?? false}
                                         label={tr('Maximum mercenary price')}
-                                        onClick={() => {
+                                        onChange={() => {
                                             if (!settings?.mercMaxPriceEnabled && mercMaxPrice === null) {
                                                 setMercError(tr('Enter a maximum price before enabling the cap.'));
                                                 return;
@@ -772,10 +745,10 @@ export function AutoExpeditionCard({
                                     <strong>{tr('Include insurance')}</strong>
                                     <p class="v2-muted">{tr('Adds the insurance cost when configuring and launching the expedition.')}</p>
                                 </div>
-                                <Switch
+                                <ToggleSwitch
                                     checked={settings?.mercInsuranceEnabled ?? false}
                                     label={tr('Include insurance')}
-                                    onClick={() => void updateSettings({ mercInsuranceEnabled: !settings?.mercInsuranceEnabled })}
+                                    onChange={() => void updateSettings({ mercInsuranceEnabled: !settings?.mercInsuranceEnabled })}
                                 />
                             </div>
                         </Fold>
@@ -797,10 +770,10 @@ export function AutoExpeditionCard({
                                         void updateSettings({ mercMinCredits: value });
                                     }}
                                 />
-                                <Switch
+                                <ToggleSwitch
                                     checked={settings?.mercMinCreditsEnabled ?? false}
                                     label={tr('Stop below credits')}
-                                    onClick={() => void updateSettings({ mercMinCreditsEnabled: !settings?.mercMinCreditsEnabled })}
+                                    onChange={() => void updateSettings({ mercMinCreditsEnabled: !settings?.mercMinCreditsEnabled })}
                                 />
                             </div>
                         </div>
@@ -836,11 +809,11 @@ export function AutoExpeditionCard({
                                     text={tr('The switch controls automatic responses to mercenary decisions. It works even when Auto Expedition is disabled and still uses the selected decision mode and policy; set the policy to Off to keep manual control.')}
                                 />
                             </div>
-                            <Switch
+                            <ToggleSwitch
                                 checked={decisionAutoSwitch}
                                 disabled={settings?.helperMode === true}
                                 label={tr('Auto-respond to in-mission decisions')}
-                                onClick={() => void updateSettings({ mercDecisionAutoEnabled: !decisionAutoSwitch })}
+                                onChange={() => void updateSettings({ mercDecisionAutoEnabled: !decisionAutoSwitch })}
                             />
                         </div>
                         <label class="v2-field">
@@ -912,10 +885,10 @@ export function AutoExpeditionCard({
                         <div>
                             <strong>{tr('Auto pay and send rewards to mailbox')}</strong>
                         </div>
-                        <Switch
+                        <ToggleSwitch
                             checked={settings?.mercAutoPayEnabled ?? true}
                             label={tr('Auto pay and send rewards to mailbox')}
-                            onClick={() => void updateSettings({ mercAutoPayEnabled: !(settings?.mercAutoPayEnabled ?? true) })}
+                            onChange={() => void updateSettings({ mercAutoPayEnabled: !(settings?.mercAutoPayEnabled ?? true) })}
                         />
                     </div>
 
@@ -1101,11 +1074,11 @@ export function AutoExpeditionCard({
                                 <strong>{tr('Auto start drone expedition')}</strong>
                                 <p class="v2-muted">{tr('Repairs, resolves events, and launches the best available mission.')}</p>
                             </div>
-                            <Switch
+                            <ToggleSwitch
                                 checked={droneStatus?.enabled ?? settings?.autoDroneEnabled ?? false}
                                 disabled={droneBusy || droneStatus?.running}
                                 label={tr('Auto start drone expedition')}
-                                onClick={() => void setDroneSwitch()}
+                                onChange={() => void setDroneSwitch()}
                             />
                         </div>
                         {droneError ? <p class="v2-muted v2-text-error">{droneError}</p> : null}
@@ -1120,97 +1093,29 @@ export function AutoExpeditionCard({
                                 <strong>{tr('Auto repair drone')}</strong>
                                 <p class="v2-muted">{tr('Repair durability before launching when the configured conditions are met.')}</p>
                             </div>
-                            <Switch
+                            <ToggleSwitch
                                 checked={settings?.droneRepairEnabled ?? false}
                                 label={tr('Auto repair drone')}
-                                onClick={() => void updateSettings({ droneRepairEnabled: !settings?.droneRepairEnabled })}
+                                onChange={() => void updateSettings({ droneRepairEnabled: !settings?.droneRepairEnabled })}
                             />
                         </div>
 
                         {(settings?.droneRepairEnabled ?? false) ? (
                             <div class="v2-expedition-subsettings">
-                                <label class="v2-field">
-                                    <span>{tr('Repair when durability is at or below')}</span>
-                                    <input
-                                        type="number"
-                                        min={0}
-                                        max={100}
-                                        value={droneRepairThreshold}
-                                        onInput={(event) => {
-                                            const value = Number((event.currentTarget as HTMLInputElement).value);
-                                            if (!Number.isFinite(value) || value < 0 || value > 100) {
-                                                setDroneRepairWarning(null);
-                                                setDroneError(tr('Durability threshold must be between 0 and 100.'));
-                                                return;
-                                            }
-                                            const threshold = Math.floor(value);
-                                            if (threshold >= droneRepairTarget) {
-                                                setDroneError(null);
-                                                setDroneRepairWarning(tr('Repair threshold must be less than the repair target.'));
-                                                return;
-                                            }
-                                            setDroneRepairWarning(null);
-                                            setDroneError(null);
-                                            void updateSettings({ droneRepairThreshold: threshold });
-                                        }}
-                                    />
-                                </label>
-                                <label class="v2-field">
-                                    <span>{tr('Repair durability to')}</span>
-                                    <input
-                                        type="number"
-                                        min={1}
-                                        max={100}
-                                        step={1}
-                                        value={droneRepairTargetInput}
-                                        onInput={(event) => {
-                                            setDroneRepairTargetInput((event.currentTarget as HTMLInputElement).value);
-                                            if (droneRepairTargetError) setDroneRepairTargetError(null);
-                                            if (droneRepairWarning) setDroneRepairWarning(null);
-                                        }}
-                                        onBlur={() => {
-                                            const raw = droneRepairTargetInput.trim();
-                                            const value = Number(raw);
-                                            if (raw.length === 0 || !Number.isFinite(value) || value < 1 || value > 100) {
-                                                setDroneRepairTargetError(tr('Repair target must be between 1 and 100.'));
-                                                return;
-                                            }
-                                            const target = Math.floor(value);
-                                            if (target <= droneRepairThreshold) {
-                                                setDroneRepairTargetError(tr('Repair target must be greater than the repair threshold.'));
-                                                return;
-                                            }
-                                            setDroneRepairTargetError(null);
-                                            setDroneRepairWarning(null);
-                                            if (target === droneRepairTarget) {
-                                                setDroneRepairTargetInput(String(target));
-                                                return;
-                                            }
-                                            void updateSettings({ droneRepairTarget: target }, 'drone').then((ok) => {
-                                                if (ok) setDroneRepairTargetInput(String(target));
-                                                else setDroneRepairTargetError(tr('Setting update failed'));
-                                            });
-                                        }}
-                                        onKeyDown={(event) => {
-                                            if (event.key === 'Enter') (event.currentTarget as HTMLInputElement).blur();
-                                        }}
-                                    />
-                                </label>
-                                {droneRepairWarning ? (
-                                    <p class="v2-muted v2-text-warn v2-expedition-field-error">{droneRepairWarning}</p>
-                                ) : null}
-                                {droneRepairTargetError ? (
-                                    <p class="v2-muted v2-text-error v2-expedition-field-error">{droneRepairTargetError}</p>
-                                ) : null}
+                                <DroneRepairFields
+                                    threshold={droneRepairThreshold}
+                                    target={droneRepairTarget}
+                                    onSave={onUpdateSettings}
+                                />
                                 <div class="v2-expedition-setting-row">
                                     <div>
                                         <strong>{tr('Repair while charging')}</strong>
                                         <p class="v2-muted">{tr('Also repair when battery is below 30 while the drone is charging.')}</p>
                                     </div>
-                                    <Switch
+                                    <ToggleSwitch
                                         checked={settings?.droneRepairOnCharge ?? false}
                                         label={tr('Repair while charging')}
-                                        onClick={() => void updateSettings({ droneRepairOnCharge: !settings?.droneRepairOnCharge })}
+                                        onChange={() => void updateSettings({ droneRepairOnCharge: !settings?.droneRepairOnCharge })}
                                     />
                                 </div>
                             </div>
@@ -1247,11 +1152,11 @@ export function AutoExpeditionCard({
                                     text={tr('The switch controls automatic responses to drone mission events. It works even when Auto Drone is disabled and still uses the selected decision mode and policy; set the policy to Off to keep manual control.')}
                                 />
                             </div>
-                            <Switch
+                            <ToggleSwitch
                                 checked={droneDecisionAutoSwitch}
                                 disabled={settings?.helperMode === true}
                                 label={tr('Auto-respond to in-mission decisions')}
-                                onClick={() => void updateSettings({ droneDecisionAutoEnabled: !droneDecisionAutoSwitch })}
+                                onChange={() => void updateSettings({ droneDecisionAutoEnabled: !droneDecisionAutoSwitch })}
                             />
                         </div>
                         <label class="v2-field">
@@ -1323,10 +1228,10 @@ export function AutoExpeditionCard({
                         <div>
                             <strong>{tr('Auto send rewards to mailbox')}</strong>
                         </div>
-                        <Switch
+                        <ToggleSwitch
                             checked={settings?.droneAutoSendEnabled ?? true}
                             label={tr('Auto send rewards to mailbox')}
-                            onClick={() => void updateSettings({ droneAutoSendEnabled: !(settings?.droneAutoSendEnabled ?? true) })}
+                            onChange={() => void updateSettings({ droneAutoSendEnabled: !(settings?.droneAutoSendEnabled ?? true) })}
                         />
                     </div>
 
@@ -1370,7 +1275,7 @@ export function AutoExpeditionCard({
                     </Fold>
 
                     <div class="v2-actions">
-                        <button type="button" disabled={droneBusy} onClick={() => void onRunDrone()}>{tr('Run once')}</button>
+                        <ActionButton disabled={droneBusy} onClick={() => void onRunDrone()}>{tr('Run once')}</ActionButton>
                     </div>
                 </fieldset>
             )}

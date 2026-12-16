@@ -1,10 +1,17 @@
-import { normalizeDroneRepairTarget, settingsPatchSchema, settingsV1Schema, type SettingsPatch, type SettingsV1 } from '../../contracts/storage.js';
+import { normalizeDroneRepairTarget, settingsPatchSchema, settingsV1Schema, type PanelLayoutChange, type SettingsPatch, type SettingsV1 } from '../../contracts/storage.js';
 import type { Logger } from '../logging/logger.js';
+import { applyPanelLayoutChange } from '../../application/popup/panel-order.js';
 import type { StorageArea } from './storage-area.js';
 import { VersionedRepository } from './versioned-repository.js';
 
 export const SETTINGS_STORAGE_KEY = 'v2.settings';
 const SETTINGS_SCHEMA_VERSION = 1;
+
+export class InvalidDroneRepairSettings extends Error {
+    constructor() {
+        super('Repair target must be greater than the repair threshold');
+    }
+}
 
 /**
  * Settings migrations run on every read and are idempotent. The envelope schema
@@ -67,11 +74,17 @@ export class SettingsRepository {
     }
 
     update(patch: SettingsPatch): Promise<SettingsV1> {
+        return this.enqueueUpdate((current) => ({ ...current, ...settingsPatchSchema.parse(patch) }));
+    }
+
+    updatePanelLayout(change: PanelLayoutChange): Promise<SettingsV1> {
+        return this.enqueueUpdate((current) => applyPanelLayoutChange(current, change));
+    }
+
+    private enqueueUpdate(change: (current: SettingsV1) => SettingsV1): Promise<SettingsV1> {
         const run = async (): Promise<SettingsV1> => {
-            const stored = await this.repository.get();
-            const base = stored ?? settingsV1Schema.parse({});
-            const current = migrateSettings(base);
-            const next = settingsV1Schema.parse({ ...current, ...settingsPatchSchema.parse(patch) });
+            const next = settingsV1Schema.parse(change(await this.get()));
+            if (next.droneRepairTarget <= next.droneRepairThreshold) throw new InvalidDroneRepairSettings();
             await this.repository.set(next);
             return next;
         };

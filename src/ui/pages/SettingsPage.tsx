@@ -271,6 +271,7 @@ export function SettingsPage({
                                 <strong>{t(language, 'settings.data.resetPanelOrder')}</strong>
                             </div>
                             <ActionButton
+                                size="compact"
                                 onAction={() => runDataAction(onResetPanelOrder)}
                                 disabled={dataBusy || !settings}
                                 confirmLabel={t(language, 'settings.data.resetPanelOrderConfirm')}
@@ -440,12 +441,12 @@ export function SettingsPage({
                     />
                     {confirmError ? <p class="v2-text-error">{t(language, 'settings.helperMode.mismatch')}</p> : null}
                     <div class="v2-actions">
-                        <button type="button" class="v2-danger" onClick={confirmDisable}>
+                        <ActionButton tone="danger" onClick={confirmDisable}>
                             {t(language, 'settings.helperMode.confirmButton')}
-                        </button>
-                        <button type="button" onClick={() => setConfirmOpen(false)}>
+                        </ActionButton>
+                        <ActionButton onClick={() => setConfirmOpen(false)}>
                             {t(language, 'settings.helperMode.cancel')}
-                        </button>
+                        </ActionButton>
                     </div>
                 </div>
             </Modal>

@@ -83,8 +83,8 @@ Releases are tag-driven. `package.json.version` plus `cor3Fork.releaseLabel` mus
 
 1. runs typecheck, lint and tests;
 2. verifies the version and manifest identity;
-3. builds `dist/`, the user-facing zip and `SHA256SUMS.txt`;
-4. publishes the GitHub Release.
+3. builds `dist/` and packages the extension zip;
+4. creates a GitHub Release draft for a maintainer to publish.
 
 Local builds use `<version>-salta.<build>` and releases use `<version>-salta`; both share the same extension key. Updating is manual: users download the zip from the release page and reload the unpacked extension.
 

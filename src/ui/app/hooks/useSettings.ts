@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Dispatch, StateUpdater } from 'preact/hooks';
+import { applyPanelLayoutChange, type PanelLayout } from '../../../application/popup/panel-order.js';
 import type { PopupPortal } from '../../../application/popup/portal.js';
 import type { UpdateCheckResult } from '../../../contracts/update-check.js';
 import { useUpdateStatus } from './useUpdateStatus.js';
-import type { AuthStatus, SettingsPatch, SettingsV1 } from '../../../contracts/storage.js';
+import type { AuthStatus, PanelLayoutChange, SettingsPatch, SettingsV1 } from '../../../contracts/storage.js';
 import type { HackToggleKey } from '../../features/automation/HackingAutomationCard.js';
 import { detectBrowserLanguage, translate, type UiLanguage } from '../../i18n.js';
 import type { TranslateSource } from '../../i18n-context.js';
@@ -60,8 +61,11 @@ export function useSettings(portal: PopupPortal, deps: SettingsDeps): SettingsSt
     const [settings, setSettings] = useState<SettingsV1 | null>(null);
     const [auth, setAuth] = useState<AuthStatus | null>(null);
     const languageInitStarted = useRef(false);
-    const [panelOpen, setPanelOpen] = useState<Record<string, boolean>>({});
-    const panelStateInitialized = useRef(false);
+    const [storedLayout, setStoredLayout] = useState<PanelLayout>({ panelOpenState: {}, panelOrderState: {} });
+    const [pendingLayout, setPendingLayout] = useState<readonly PanelLayoutChange[]>([]);
+    const layoutWriteQueue = useRef<Promise<unknown>>(Promise.resolve());
+    const nextRead = useRef(0);
+    const appliedRead = useRef(0);
 
     const language: UiLanguage = settings?.uiLanguage ?? 'en';
     const helperMode = settings?.helperMode ?? false;
@@ -69,46 +73,54 @@ export function useSettings(portal: PopupPortal, deps: SettingsDeps): SettingsSt
     languageRef.current = language;
     const tt = useCallback((source: string, vars?: Readonly<Record<string, string | number>>) => translate(languageRef.current, source, vars), []);
 
-    useEffect(() => {
-        if (!settings || panelStateInitialized.current) return;
-        panelStateInitialized.current = true;
-        setPanelOpen(settings.panelOpenState);
-    }, [settings]);
-
-    const updatePanelOpen = useCallback((key: string, open: boolean) => {
-        panelStateInitialized.current = true;
-        setPanelOpen((current) => {
-            const panelOpenState = { ...current, [key]: open };
-            void portal.updateSettings({ panelOpenState });
-            return panelOpenState;
-        });
-    }, [portal]);
-
-    const panelOrder = settings?.panelOrderState ?? {};
-
-    const reorderPanels = useCallback((pageKey: string, ids: readonly string[]) => {
-        const panelOrderState = { ...settings?.panelOrderState, [pageKey]: [...ids] };
-        // Update the local view immediately so the drop does not snap back
-        // while the settings round-trip is in flight.
-        setSettings((current) => current ? { ...current, panelOrderState } : current);
-        void portal.updateSettings({ panelOrderState }).then((response) => {
-            if (response.ok) setSettings(response.value);
-            else reportDetail(response.error.message);
-        });
-    }, [portal, reportDetail, settings?.panelOrderState]);
-
-    const resetPanelOrder = useCallback(async (): Promise<string | null> => {
-        const response = await portal.updateSettings({ panelOrderState: {} });
-        if (!response.ok) return response.error.message;
-        setSettings(response.value);
-        return null;
-    }, [portal]);
+    const layout = useMemo(() => pendingLayout.reduce(applyPanelLayoutChange, storedLayout), [pendingLayout, storedLayout]);
+    const { panelOpenState: panelOpen, panelOrderState: panelOrder } = layout;
 
     const loadSettings = useCallback(async () => {
+        const read = ++nextRead.current;
         const response = await portal.getSettings();
-        if (response.ok) setSettings(response.value);
-        else reportDetail(response.error.message);
+        if (read < appliedRead.current) return;
+        if (response.ok) {
+            appliedRead.current = read;
+            setSettings(response.value);
+            setStoredLayout({ panelOpenState: response.value.panelOpenState, panelOrderState: response.value.panelOrderState });
+        } else {
+            reportDetail(response.error.message);
+        }
     }, [portal, reportDetail]);
+
+    const persistLayout = useCallback((change: PanelLayoutChange): Promise<string | null> => {
+        setPendingLayout((current) => [...current, change]);
+        const run = async (): Promise<string | null> => {
+            try {
+                const result = await portal.updatePanelLayout(change);
+                if (!result.ok) return result.error.message;
+                await loadSettings();
+                return null;
+            } catch {
+                return tt('Setting update failed');
+            } finally {
+                setPendingLayout((current) => current.filter((pending) => pending !== change));
+            }
+        };
+        const write = layoutWriteQueue.current.then(run);
+        layoutWriteQueue.current = write.catch(() => undefined);
+        return write;
+    }, [portal, loadSettings, tt]);
+
+    const updatePanelOpen = useCallback((key: string, open: boolean) => {
+        void persistLayout({ kind: 'open', key, open }).then((error) => {
+            if (error) reportDetail(error);
+        });
+    }, [persistLayout, reportDetail]);
+
+    const reorderPanels = useCallback((key: string, ids: readonly string[]) => {
+        void persistLayout({ kind: 'order', key, ids: [...ids] }).then((error) => {
+            if (error) reportDetail(error);
+        });
+    }, [persistLayout, reportDetail]);
+
+    const resetPanelOrder = useCallback(() => persistLayout({ kind: 'resetOrder' }), [persistLayout]);
 
     const loadAuth = useCallback(async () => {
         const response = await portal.authStatus();
@@ -192,11 +204,9 @@ export function useSettings(portal: PopupPortal, deps: SettingsDeps): SettingsSt
         const response = await portal.importSettings(payload);
         if (!response.ok) return response.error.message;
         setSettings(response.value);
-        panelStateInitialized.current = false;
-        setPanelOpen(response.value.panelOpenState);
-        await reloadAutomation();
+        await Promise.all([loadSettings(), reloadAutomation()]);
         return null;
-    }, [portal, reloadAutomation, tt]);
+    }, [portal, loadSettings, reloadAutomation, tt]);
 
     const resetSettings = useCallback(async (): Promise<string | null> => {
         const response = await portal.resetSettings();
@@ -206,11 +216,9 @@ export function useSettings(portal: PopupPortal, deps: SettingsDeps): SettingsSt
         const detected = detectBrowserLanguage();
         const reinitialized = await portal.updateSettings({ uiLanguage: detected, languageInitialized: true });
         setSettings(reinitialized.ok ? reinitialized.value : response.value);
-        panelStateInitialized.current = false;
-        setPanelOpen(reinitialized.ok ? reinitialized.value.panelOpenState : response.value.panelOpenState);
-        await reloadAutomation();
+        await Promise.all([loadSettings(), reloadAutomation()]);
         return null;
-    }, [portal, reloadAutomation]);
+    }, [portal, loadSettings, reloadAutomation]);
 
     const toggleHack = useCallback(async (key: HackToggleKey) => {
         if (!settings) return;

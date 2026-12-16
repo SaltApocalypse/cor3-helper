@@ -28,7 +28,7 @@ import { DailyOpsCacheService } from '../automation/daily-cache.js';
 import { AutoDailyCoordinator } from '../automation/auto-daily.js';
 import { ReadinessRegistry } from '../automation/readiness.js';
 import { PageReloadCoordinator } from '../automation/page-reload.js';
-import { InventorySortLock } from '../automation/inventory-lock.js';
+import { InventoryOperationLock } from '../automation/inventory-lock.js';
 import { humanDelay } from '../automation/delay.js';
 
 export interface AutomationRuntime {
@@ -52,7 +52,7 @@ export interface AutomationRuntime {
     readonly daily: AutoDailyCoordinator;
     readonly readiness: ReadinessRegistry;
     readonly pageReload: PageReloadCoordinator;
-    readonly inventoryLock: InventorySortLock;
+    readonly inventoryLock: InventoryOperationLock;
     readonly autoJobsRunner: AutoJobRunner;
     readonly autoJobsQueue: AutoJobQueueService;
 }
@@ -144,7 +144,7 @@ export function createAutomationRuntime(core: CoreRuntime, game: GameRuntime): A
         clock,
     });
 
-    const inventoryLock = new InventorySortLock();
+    const inventoryLock = new InventoryOperationLock();
     const mail = new AutoMailCoordinator({
         settings,
         scheduler,
@@ -152,7 +152,7 @@ export function createAutomationRuntime(core: CoreRuntime, game: GameRuntime): A
         clock,
         state: stores.automationState,
         mail: game.mailService,
-        isInventorySorting: () => inventoryLock.isSorting(),
+        isInventoryBusy: () => inventoryLock.isBusy(),
     });
 
 

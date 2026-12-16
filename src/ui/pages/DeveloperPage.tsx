@@ -3,6 +3,7 @@ import type { NetworkOperationQueueStatus } from '../../application/network/oper
 import type { NetworkMapSummary } from '../../application/network/summary.js';
 import type { NetworkDiagnostics } from '../../application/popup/portal.js';
 import type { DebugLogLine } from '../components/DebugConsole.js';
+import { ActionButton } from '../components/ActionButton.js';
 import { DebugConsole } from '../components/DebugConsole.js';
 import { GameSection } from '../components/GameSection.js';
 import { RefreshButton } from '../components/RefreshButton.js';
@@ -84,9 +85,9 @@ export function DeveloperPage({
                 >
                     <p class="v2-muted">{tr(detail)}</p>
                     <div class="v2-actions">
-                        <button type="button" onClick={() => void onPing()}>
+                        <ActionButton onClick={() => void onPing()}>
                             {t(language, 'developer.ping')}
-                        </button>
+                        </ActionButton>
                     </div>
                 </GameSection>
             ),
@@ -171,9 +172,9 @@ export function DeveloperPage({
                         <p class="v2-muted">{t(language, 'developer.network.waiting')}</p>
                     )}
                     <div class="v2-actions">
-                        <button type="button" onClick={() => void onDiscover()}>
+                        <ActionButton onClick={() => void onDiscover()}>
                             {t(language, 'developer.network.discover')}
-                        </button>
+                        </ActionButton>
                     </div>
                     {discovery ? (
                         <p class="v2-muted">
@@ -200,15 +201,15 @@ export function DeveloperPage({
                     onOpenChange={(open) => onPanelOpenChange('developer.diagnostics', open)}
                 >
                     <div class="v2-actions">
-                        <button type="button" disabled={diagnosticsBusy} onClick={() => void onRefreshDiagnostics()}>
+                        <ActionButton disabled={diagnosticsBusy} onClick={() => void onRefreshDiagnostics()}>
                             {t(language, 'developer.diagnostics.refresh')}
-                        </button>
-                        <button type="button" disabled={!diagnostics} onClick={() => void onCopyDiagnostics()}>
+                        </ActionButton>
+                        <ActionButton disabled={!diagnostics} onClick={() => void onCopyDiagnostics()}>
                             {t(language, 'developer.diagnostics.copy')}
-                        </button>
-                        <button type="button" onClick={() => void onCopyAutoJobsSnapshot()}>
+                        </ActionButton>
+                        <ActionButton onClick={() => void onCopyAutoJobsSnapshot()}>
                             {t(language, 'developer.diagnostics.snapshot')}
-                        </button>
+                        </ActionButton>
                     </div>
                     {diagnostics ? (
                         <pre class="v2-diagnostics">{JSON.stringify(diagnostics, null, 2)}</pre>
@@ -228,11 +229,11 @@ export function DeveloperPage({
                     onOpenChange={(open) => onPanelOpenChange('developer.loadout', open)}
                 >
                     <div class="v2-actions">
-                        <button type="button" disabled={loadoutDumpBusy} onClick={() => void onExportLoadout()}>
+                        <ActionButton disabled={loadoutDumpBusy} onClick={() => void onExportLoadout()}>
                             {loadoutDumpBusy
                                 ? t(language, 'developer.loadout.reading')
                                 : t(language, 'developer.loadout.export')}
-                        </button>
+                        </ActionButton>
                     </div>
                     {loadoutDumpStatus ? <p class="v2-muted">{loadoutDumpStatus}</p> : null}
                     <p class="v2-muted">{t(language, 'developer.loadout.hint')}</p>

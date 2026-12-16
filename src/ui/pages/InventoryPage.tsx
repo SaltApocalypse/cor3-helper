@@ -2,12 +2,12 @@ import { useState } from 'preact/hooks';
 import type {
     AutoMailStatus,
     InventoryItemView,
-    InventoryPreviewResult,
     InventorySummary,
 } from '../../application/popup/portal.js';
 import type { SpecialistPurchase, SpecialistState } from '../../domains/specialists/model.js';
 import { ActionButton } from '../components/ActionButton.js';
 import { ToggleSwitch } from '../components/ToggleSwitch.js';
+import { BatchSellDialog, type BatchSellDialogProps } from '../features/inventory/BatchSellDialog.js';
 import { StashExpansionPanel } from '../features/inventory/StashExpansionPanel.js';
 import type { StashRenewState } from '../app/hooks/useStashRenew.js';
 import { useT } from '../i18n-context.js';
@@ -45,8 +45,8 @@ export interface InventoryPageProps {
     readonly onSellTierChange: (tier: InventorySellTier) => void;
     readonly sellTag: InventorySellTag;
     readonly onSellTagChange: (tag: InventorySellTag) => void;
-    readonly sellPreview: InventoryPreviewResult | null;
-    readonly onSellFilter: () => boolean | Promise<boolean>;
+    readonly onPreviewSellFilter: BatchSellDialogProps['onPreview'];
+    readonly onSellFilter: BatchSellDialogProps['onConfirm'];
     readonly autoMail: AutoMailStatus | null;
     readonly autoMailBusy: boolean;
     readonly onToggleAutoMail: () => void | Promise<void>;
@@ -108,7 +108,7 @@ export function InventoryPage({
     onSellTierChange,
     sellTag,
     onSellTagChange,
-    sellPreview,
+    onPreviewSellFilter,
     onSellFilter,
     autoMail,
     autoMailBusy,
@@ -128,6 +128,7 @@ export function InventoryPage({
 }: InventoryPageProps) {
     const tr = useT();
     const [visibleLimit, setVisibleLimit] = useState(200);
+    const [saleFilter, setSaleFilter] = useState<{ tier: InventorySellTier; tag: InventorySellTag } | null>(null);
 
     const autoMailEnabled = autoMail?.enabled ?? false;
     const totalValue = items.reduce((sum, item) => sum + (item.canSell ? item.sellPrice * item.quantity : 0), 0);
@@ -177,14 +178,15 @@ export function InventoryPage({
                     </p>
                 ) : null}
             </section>
-            {inventoryStatus ? <p class="v2-muted v2-stash-status">{tr(inventoryStatus)}</p> : null}
+            {inventoryStatus ? <p class="v2-muted v2-stash-status" role="status">{tr(inventoryStatus)}</p> : null}
 
             <details
                 class="v2-loadout-section"
                 open={panelOpen['game.inventory.stock'] ?? true}
-                onToggle={(event) =>
-                    onPanelOpenChange('game.inventory.stock', (event.currentTarget as HTMLDetailsElement).open)
-                }
+                onToggle={(event) => {
+                    const open = event.currentTarget.open;
+                    if (open !== (panelOpen['game.inventory.stock'] ?? true)) onPanelOpenChange('game.inventory.stock', open);
+                }}
             >
                 <summary class="v2-loadout-section-head">{tr('Stock')}</summary>
                 <div class="v2-loadout-section-body">
@@ -256,9 +258,10 @@ export function InventoryPage({
                 <details
                     class="v2-loadout-section"
                     open={panelOpen['game.inventory.mail'] ?? true}
-                    onToggle={(event) =>
-                        onPanelOpenChange('game.inventory.mail', (event.currentTarget as HTMLDetailsElement).open)
-                    }
+                    onToggle={(event) => {
+                        const open = event.currentTarget.open;
+                        if (open !== (panelOpen['game.inventory.mail'] ?? true)) onPanelOpenChange('game.inventory.mail', open);
+                    }}
                 >
                     <summary class="v2-loadout-section-head">{tr('Mailbox')}</summary>
                     <div class="v2-loadout-section-body">
@@ -298,9 +301,10 @@ export function InventoryPage({
             <details
                 class="v2-loadout-section"
                 open={panelOpen['game.inventory.sell'] ?? false}
-                onToggle={(event) =>
-                    onPanelOpenChange('game.inventory.sell', (event.currentTarget as HTMLDetailsElement).open)
-                }
+                onToggle={(event) => {
+                    const open = event.currentTarget.open;
+                    if (open !== (panelOpen['game.inventory.sell'] ?? false)) onPanelOpenChange('game.inventory.sell', open);
+                }}
             >
                 <summary class="v2-loadout-section-head">{tr('Batch sell')}</summary>
                 <div class="v2-loadout-section-body">
@@ -342,35 +346,13 @@ export function InventoryPage({
                             </select>
                         </label>
                     </div>
-                    {sellPreview ? (
-                        <div class="v2-stash-preview">
-                            <span>
-                                {tr('Estimated income: {value} cr', { value: sellPreview.value.toLocaleString() })}
-                                {tr(' · {stacks} stack(s) · {quantity} item(s)', {
-                                    stacks: sellPreview.stacks,
-                                    quantity: sellPreview.quantity,
-                                })}
-                            </span>
-                            {sellPreview.protectedStacks > 0 ? (
-                                <span class="v2-text-warn">
-                                    {tr('{count} item(s) cannot be sold automatically ({value} cr).', {
-                                        count: sellPreview.protectedStacks,
-                                        value: sellPreview.protectedValue.toLocaleString(),
-                                    })}
-                                </span>
-                            ) : null}
-                        </div>
-                    ) : null}
                     <ActionButton
                         className="v2-stash-sell-button"
-                        onAction={onSellFilter}
-                        disabled={busy || (sellPreview?.stacks ?? 0) === 0}
-                        confirmLabel={tr('Confirm sell {count}', { count: sellPreview?.stacks ?? 0 })}
-                        loadingLabel={tr('Selling...')}
-                        successLabel={tr('Sold')}
-                        errorLabel={tr('Sell failed')}
+                        tone="warning"
+                        onClick={() => setSaleFilter({ tier: sellTier, tag: sellTag })}
+                        disabled={busy || sellingItemId !== null || !inventory}
                     >
-                        {tr('Sell')}
+                        {tr('Review sale')}
                     </ActionButton>
                 </div>
             </details>
@@ -378,9 +360,10 @@ export function InventoryPage({
             <details
                 class="v2-loadout-section"
                 open={panelOpen['game.inventory.expansion'] ?? false}
-                onToggle={(event) =>
-                    onPanelOpenChange('game.inventory.expansion', (event.currentTarget as HTMLDetailsElement).open)
-                }
+                onToggle={(event) => {
+                    const open = event.currentTarget.open;
+                    if (open !== (panelOpen['game.inventory.expansion'] ?? false)) onPanelOpenChange('game.inventory.expansion', open);
+                }}
             >
                 <summary class="v2-loadout-section-head">{tr('Warehouse expansion service')}</summary>
                 <div class="v2-loadout-section-body">
@@ -396,6 +379,16 @@ export function InventoryPage({
                     />
                 </div>
             </details>
+            {saleFilter ? (
+                <BatchSellDialog
+                    tier={saleFilter.tier}
+                    tag={saleFilter.tag}
+                    tagLabel={tr(saleFilter.tag === 'craft' ? 'CRAFT' : 'NONE')}
+                    onPreview={onPreviewSellFilter}
+                    onConfirm={onSellFilter}
+                    onClose={() => setSaleFilter(null)}
+                />
+            ) : null}
         </div>
     );
 }

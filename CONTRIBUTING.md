@@ -78,7 +78,7 @@ Releases are tag-driven. The tag must equal `package.json.version` plus `cor3For
 ```bash
 # 1. set "version" in package.json (for example 2.1.0)
 # 2. commit
-git add package.json
+git add package.json package-lock.json
 git commit -m "chore(release): v2.1.0-<maintainer>"
 
 # 3. push the branch and the tag
@@ -87,7 +87,7 @@ git tag v2.1.0-<maintainer>
 git push origin v2.1.0-<maintainer>
 ```
 
-GitHub Actions then runs typecheck/lint/test/build, packages `dist` as `COR3 Helper v2.1.0-<maintainer>.zip`, and publishes the GitHub Release. A tag that does not match the committed version fails before building.
+GitHub Actions runs typecheck, lint, tests, and the build. It attaches `COR3 Helper v2.1.0-<maintainer>.zip` to a GitHub Release draft for a maintainer to publish. A tag that does not match the committed version fails before building.
 
 Do not use `git push --tags`: the repository carries upstream v1 tags. Push the specific release tag.
 

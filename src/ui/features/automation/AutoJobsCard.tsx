@@ -2,9 +2,10 @@ import type { AutoFinishStatus, AutoJobsStatus, JobQueueProgress } from '../../.
 import type { AutoJobsMarket } from '../../../contracts/auto-jobs.js';
 import type { SettingsV1 } from '../../../contracts/storage.js';
 import type { JobOffer } from '../../../domains/jobs/model.js';
+import { ActionButton } from '../../components/ActionButton.js';
 import { AutomationCard } from '../../components/AutomationCard.js';
 import { InfoTip } from '../../components/InfoTip.js';
-import { RefreshButton } from '../../components/RefreshButton.js';
+import { ToggleSwitch } from '../../components/ToggleSwitch.js';
 import { JobMarketList, type JobMarketView } from '../../components/JobMarketList.js';
 import { formatAge, formatRemaining } from '../../format.js';
 import { formatTime } from '../../../kernel/time-format.js';
@@ -167,18 +168,13 @@ export function AutoJobsCard(props: AutoJobsCardProps) {
                             <InfoTip text={tr('This feature automatically handles the selected job types across all markets.')} />
                             {autoCompleteCountdown !== null ? <span class="v2-countdown">{tr('Starts in {seconds}s', { seconds: autoCompleteCountdown })}</span> : null}
                         </span>
-                        <button
-                            type="button"
-                            class="v2-switch"
-                            role="switch"
-                            aria-checked={autoFinish?.enabled ?? false}
-                            aria-label={tr('Auto complete all jobs')}
+                        <ToggleSwitch
+                            checked={autoFinish?.enabled ?? false}
+                            label={tr('Auto complete all jobs')}
                             title={autoFinish?.enabled ? tr('Disable auto complete') : tr('Enable auto complete')}
                             disabled={autoFinishBusy || jobRunId !== null}
-                            onClick={() => void toggleAutoFinish()}
-                        >
-                            <span />
-                        </button>
+                            onChange={() => void toggleAutoFinish()}
+                        />
                         <button
                             type="button"
                             class="v2-collapse-button"
@@ -219,17 +215,12 @@ export function AutoJobsCard(props: AutoJobsCardProps) {
                         <InfoTip text={tr('Submitting a failed or expired job applies its reputation penalty, if any.')} />
                         {autoDismissCountdown !== null ? <span class="v2-countdown">{tr('Starts in {seconds}s', { seconds: autoDismissCountdown })}</span> : null}
                     </span>
-                    <button
-                        type="button"
-                        class="v2-switch"
-                        role="switch"
-                        aria-checked={settings?.autoDismissFailedJobsEnabled ?? false}
-                        aria-label={tr('Auto submit failed / expired jobs')}
+                    <ToggleSwitch
+                        checked={settings?.autoDismissFailedJobsEnabled ?? false}
+                        label={tr('Auto submit failed / expired jobs')}
                         title={settings?.autoDismissFailedJobsEnabled ? tr('Disable auto submit') : tr('Enable auto submit')}
-                        onClick={() => void toggleAutoDismissFailed()}
-                    >
-                        <span />
-                    </button>
+                        onChange={() => void toggleAutoDismissFailed()}
+                    />
                 </div>
 
                 <section class="v2-job-section">
@@ -250,23 +241,25 @@ export function AutoJobsCard(props: AutoJobsCardProps) {
                     <div class="v2-actions v2-job-actions">
                         {autoFinish?.enabled ? (
                             autoFinish.running ? (
-                                <button type="button" class="v2-danger" disabled={autoFinishCanceling} onClick={() => void cancelAutoFinish()}>
+                                <ActionButton tone="danger" disabled={autoFinishCanceling} onClick={() => void cancelAutoFinish()}>
                                     {autoFinishCanceling ? tr('Canceling...') : tr('Cancel')}
-                                </button>
+                                </ActionButton>
                             ) : (
-                                <button type="button" disabled={autoFinishBusy} onClick={() => void runAutoFinishNow()}>
+                                <ActionButton disabled={autoFinishBusy} onClick={() => void runAutoFinishNow()}>
                                     {autoFinishBusy ? tr('Starting...') : tr('Force run now')}
-                                </button>
+                                </ActionButton>
                             )
                         ) : (
                             <>
-                                <RefreshButton label={tr('Refresh all jobs')} disabled={jobBusy || jobRunId !== null} onClick={() => syncJobs(true)} />
+                                <ActionButton disabled={jobBusy || jobRunId !== null} onClick={() => void syncJobs(true)}>
+                                    {tr('Refresh all jobs')}
+                                </ActionButton>
                                 {jobRunId !== null ? (
-                                    <button type="button" class="v2-danger" onClick={() => void cancelJobQueue()}>{tr('Cancel')}</button>
+                                    <ActionButton tone="danger" onClick={() => void cancelJobQueue()}>{tr('Cancel')}</ActionButton>
                                 ) : (
-                                    <button type="button" disabled={jobBusy || currentMarketSelectedCount === 0} onClick={() => void runSelectedJobs()}>
+                                    <ActionButton disabled={jobBusy || currentMarketSelectedCount === 0} onClick={() => void runSelectedJobs()}>
                                         {tr('Start selected ({count})', { count: currentMarketSelectedCount })}
-                                    </button>
+                                    </ActionButton>
                                 )}
                             </>
                         )}
@@ -297,7 +290,7 @@ export function AutoJobsCard(props: AutoJobsCardProps) {
                         <span class="v2-status-title">{tr('Status and report')}</span>
                     </summary>
                     <div class="v2-status-body">
-                    <p class={`v2-muted ${jobStatusTone(jobStatus)}`}>{tr(jobStatus)}</p>
+                    <p class={`v2-muted ${jobStatusTone(jobStatus)}`} role="status">{tr(jobStatus)}</p>
                     {autoJobs && (Object.keys(autoJobs.locks).length > 0 || Object.keys(autoJobs.retryAttempts).length > 0 || autoFinish?.completionStateStatus === 'unavailable' || Object.values(autoFinish?.completedJobsByMarket.byMarket ?? {}).some((jobs) => Object.keys(jobs).length > 0) || Object.keys(autoFinish?.legacyCompletedJobs ?? {}).length > 0) ? (
                         <p class="v2-muted">
                             {autoFinish?.completionStateStatus === 'unavailable'

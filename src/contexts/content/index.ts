@@ -50,7 +50,7 @@ function publishMarketCache(value: unknown, marketId: unknown, source: unknown):
 }
 
 window.addEventListener('message', (event) => {
-    if (event.source !== window) return;
+    if (event.source !== window || event.origin !== window.location.origin) return;
     const data = event.data as { version?: unknown; type?: unknown; readiness?: unknown; marketId?: unknown; snapshot?: unknown; source?: unknown; level?: unknown; message?: unknown; data?: unknown; decisions?: unknown; kind?: unknown; reason?: unknown; serverId?: unknown } | null;
     if (data?.version !== undefined && data.version !== 2) return;
     if (data?.type === 'V2_GAME_READINESS_CHANGED') publishReadiness(data.readiness);

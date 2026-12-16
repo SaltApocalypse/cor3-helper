@@ -130,6 +130,13 @@ const settingsPatchShape = Object.fromEntries(
 
 export const settingsPatchSchema = z.object(settingsPatchShape).strict();
 
+export const panelLayoutChangeSchema = z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('open'), key: z.string().min(1).max(64), open: z.boolean() }).strict(),
+    z.object({ kind: z.literal('order'), key: z.string().min(1).max(64), ids: z.array(z.string().min(1).max(64)).max(64) }).strict(),
+    z.object({ kind: z.literal('resetOrder') }).strict(),
+]);
+export type PanelLayoutChange = z.infer<typeof panelLayoutChangeSchema>;
+
 /**
  * Keeps the automatic repair target strictly above its trigger threshold.
  * Used for legacy stored settings and imports; explicit setting patches are

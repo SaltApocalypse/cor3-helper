@@ -2,6 +2,7 @@ import { useMemo, useState } from 'preact/hooks';
 import type { LoadoutHardwareView, LoadoutSoftwareView, LoadoutView } from '../../application/loadout/view.js';
 import { LOADOUT_RESOURCE_KEYS, softwareConsumptionRows } from '../../application/loadout/consumption.js';
 import { Modal } from '../components/Modal.js';
+import { ActionButton } from '../components/ActionButton.js';
 import { useT, type TranslateSource } from '../i18n-context.js';
 
 export type LoadoutFeedbackScope = 'recommend' | 'hardware' | 'software' | 'general';
@@ -360,7 +361,10 @@ export function LoadoutPage({
             <details
                 class="v2-loadout-section"
                 open={panelOpen['loadout.recommended'] ?? true}
-                onToggle={(event) => onPanelOpenChange('loadout.recommended', (event.currentTarget as HTMLDetailsElement).open)}
+                onToggle={(event) => {
+                    const open = event.currentTarget.open;
+                    if (open !== (panelOpen['loadout.recommended'] ?? true)) onPanelOpenChange('loadout.recommended', open);
+                }}
             >
                 <summary class="v2-loadout-section-head">
                     {tr('Recommended Loadout')}
@@ -392,8 +396,8 @@ export function LoadoutPage({
                         </div>
                         <p class="v2-muted">{tr('0 = max power; a positive requirement keeps the current hardware when it is sufficient.')}</p>
                         <div class="v2-actions">
-                            <button type="button" disabled={busy || target.length === 0} onClick={() => void onApplyWeakest()}>{tr('Apply weakest (min power)')}</button>
-                            <button type="button" disabled={busy || target.length === 0} onClick={() => void onApply()}>{tr('Apply optimized (0 = max power)')}</button>
+                            <ActionButton disabled={busy || target.length === 0} onClick={() => void onApplyWeakest()}>{tr('Apply weakest (min power)')}</ActionButton>
+                            <ActionButton disabled={busy || target.length === 0} onClick={() => void onApply()}>{tr('Apply optimized (0 = max power)')}</ActionButton>
                         </div>
                     </div>
                 </div>
@@ -402,7 +406,10 @@ export function LoadoutPage({
             <details
                 class="v2-loadout-section"
                 open={panelOpen['loadout.hardware'] ?? true}
-                onToggle={(event) => onPanelOpenChange('loadout.hardware', (event.currentTarget as HTMLDetailsElement).open)}
+                onToggle={(event) => {
+                    const open = event.currentTarget.open;
+                    if (open !== (panelOpen['loadout.hardware'] ?? true)) onPanelOpenChange('loadout.hardware', open);
+                }}
             >
                 <summary class="v2-loadout-section-head">
                     {tr('Hardwares')}
@@ -421,8 +428,7 @@ export function LoadoutPage({
                                     {current ? <div class="v2-loadout-hw-specs">{specRows(current, undefined, tr)}</div> : null}
                                 </div>
                                 <div class="v2-loadout-hw-actions">
-                                    <button
-                                        type="button"
+                                    <ActionButton
                                         disabled={replacements.length === 0}
                                         onClick={() => {
                                             setReplaceSearch('');
@@ -430,8 +436,8 @@ export function LoadoutPage({
                                         }}
                                     >
                                         {tr('CHANGE')}
-                                    </button>
-                                    <button type="button" disabled={!current} onClick={() => current && setInfoHardware(current)}>{tr('INFO')}</button>
+                                    </ActionButton>
+                                    <ActionButton disabled={!current} onClick={() => current && setInfoHardware(current)}>{tr('INFO')}</ActionButton>
                                 </div>
                             </div>
                         );
@@ -442,7 +448,10 @@ export function LoadoutPage({
             <details
                 class="v2-loadout-section"
                 open={panelOpen['loadout.software'] ?? true}
-                onToggle={(event) => onPanelOpenChange('loadout.software', (event.currentTarget as HTMLDetailsElement).open)}
+                onToggle={(event) => {
+                    const open = event.currentTarget.open;
+                    if (open !== (panelOpen['loadout.software'] ?? true)) onPanelOpenChange('loadout.software', open);
+                }}
             >
                 <summary class="v2-loadout-section-head">
                     {tr('Softwares')}
@@ -489,7 +498,10 @@ export function LoadoutPage({
             <details
                 class="v2-loadout-section"
                 open={panelOpen['loadout.summary'] ?? true}
-                onToggle={(event) => onPanelOpenChange('loadout.summary', (event.currentTarget as HTMLDetailsElement).open)}
+                onToggle={(event) => {
+                    const open = event.currentTarget.open;
+                    if (open !== (panelOpen['loadout.summary'] ?? true)) onPanelOpenChange('loadout.summary', open);
+                }}
             >
                 <summary class="v2-loadout-section-head">
                     {tr('System Summary')}
@@ -558,8 +570,7 @@ export function LoadoutPage({
                                 <div class="v2-loadout-replace-specs">{specRows(item, replaceCurrent, tr)}</div>
                             </div>
                             <div class="v2-loadout-hw-actions">
-                                <button
-                                    type="button"
+                                <ActionButton
                                     disabled={hardwareBusyId === item.id}
                                     onClick={() => {
                                         setHardwareBusyId(item.id);
@@ -570,8 +581,8 @@ export function LoadoutPage({
                                     }}
                                 >
                                     {hardwareBusyId === item.id ? '...' : tr('CHANGE')}
-                                </button>
-                                <button type="button" onClick={() => { setInfoHardware(item); setReplaceSlot(null); }}>{tr('INFO')}</button>
+                                </ActionButton>
+                                <ActionButton onClick={() => { setInfoHardware(item); setReplaceSlot(null); }}>{tr('INFO')}</ActionButton>
                             </div>
                         </div>
                     ))}

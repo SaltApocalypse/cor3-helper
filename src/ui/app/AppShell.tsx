@@ -88,9 +88,12 @@ export function AppShell({
     }, [updateNavArrows]);
 
     useEffect(() => {
-        const frame = requestAnimationFrame(updateNavArrows);
+        const frame = requestAnimationFrame(() => {
+            navScrollRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            updateNavArrows();
+        });
         return () => cancelAnimationFrame(frame);
-    }, [language, helperMode, developerMode, updateNavArrows]);
+    }, [activePage, language, helperMode, developerMode, updateNavArrows]);
 
     const scrollNav = (direction: -1 | 1) => {
         const element = navScrollRef.current;
@@ -154,6 +157,7 @@ export function AppShell({
                             key={page}
                             type="button"
                             class={activePage === page ? 'active' : ''}
+                            aria-current={activePage === page ? 'page' : undefined}
                             onClick={() => onPageChange(page)}
                         >
                             {label}

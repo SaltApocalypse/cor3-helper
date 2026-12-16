@@ -2,11 +2,12 @@ import { bridgeEnvelopeSchema, type BridgeEnvelope } from '../../contracts/bridg
 import type { ContextName } from '../../contracts/bridge.js';
 import type { BridgeClientTransport } from './bridge-client.js';
 import type { BridgeServerTransport } from './bridge-server.js';
+import { acceptsBackgroundRequest } from './chrome-message-sender.js';
 
 /**
  * Chrome runtime adapter. The same class can be used by the popup client and
- * background server. It validates only routing information; handlers perform
- * their own payload validation.
+ * background server. Background requests verify the Chrome sender and routing;
+ * handlers validate their own payloads.
  */
 export class ChromeRuntimeBridgeTransport implements BridgeClientTransport, BridgeServerTransport {
     constructor(private readonly target: ContextName) {}
@@ -28,6 +29,7 @@ export class ChromeRuntimeBridgeTransport implements BridgeClientTransport, Brid
             if (sender.id !== chrome.runtime.id) return false;
             const parsed = bridgeEnvelopeSchema.safeParse(message);
             if (!parsed.success || parsed.data.target !== this.target) return false;
+            if (this.target === 'background' && !acceptsBackgroundRequest(sender, chrome.runtime.id, parsed.data)) return false;
             void handler(message)
                 .then((response) => {
                     if (response) sendResponse(response);

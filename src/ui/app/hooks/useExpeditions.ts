@@ -41,6 +41,7 @@ export function useExpeditions(portal: PopupPortal, deps: ExpeditionsDeps): Expe
     const [autoExpeditionInterval, setAutoExpeditionInterval] = useState(30);
     const latestOverview = useRef<ExpeditionOverview | null>(null);
     const latestStatus = useRef<AutoExpeditionStatus | null>(null);
+    const statusPollInFlight = useRef<Promise<void> | null>(null);
 
     const loadExpeditions = useCallback(async () => {
         setExpeditionBusy(true);
@@ -62,6 +63,11 @@ export function useExpeditions(portal: PopupPortal, deps: ExpeditionsDeps): Expe
             setAutoExpeditionInterval(response.value.intervalMinutes);
         }
     }, [portal]);
+
+    const pollAutoExpedition = () => {
+        statusPollInFlight.current ??= loadAutoExpedition().finally(() => { statusPollInFlight.current = null; });
+        return statusPollInFlight.current;
+    };
 
     useEffect(() => {
         void loadAutoExpedition();
@@ -119,7 +125,7 @@ export function useExpeditions(portal: PopupPortal, deps: ExpeditionsDeps): Expe
     }, [portal, loadAutoExpedition, loadAutoDrone, reportDetail, setSettings]);
 
     usePollingLoop(async () => {
-        await Promise.all([loadExpeditions(), loadAutoExpedition(), loadAutoDrone()]);
+        await Promise.all([loadExpeditions(), pollAutoExpedition(), loadAutoDrone()]);
         const overview = latestOverview.current;
         const status = latestStatus.current;
         return expeditionRefreshDelayMs({
@@ -136,7 +142,7 @@ export function useExpeditions(portal: PopupPortal, deps: ExpeditionsDeps): Expe
     });
 
     // While a mercenary preparation is in flight the card needs a fast status poll.
-    usePolling(() => { void loadAutoExpedition(); }, 1000, {
+    usePolling(pollAutoExpedition, 1000, {
         enabled: activePage === 'automation' && Boolean(autoExpedition?.preparation),
         immediate: false,
     });

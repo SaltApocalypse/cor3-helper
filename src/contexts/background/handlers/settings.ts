@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { normalizeDroneRepairTarget, settingsPatchSchema, settingsV1Schema, type SettingsPatch, type SettingsV1 } from '../../../contracts/storage.js';
+import { normalizeDroneRepairTarget, panelLayoutChangeSchema, settingsPatchSchema, settingsV1Schema, type SettingsPatch, type SettingsV1 } from '../../../contracts/storage.js';
 import { ok, type Result } from '../../../kernel/result.js';
 import type { CoreRuntime } from '../composition/core.js';
 import type { AutomationRuntime } from '../composition/automation.js';
@@ -8,6 +8,7 @@ import { hasEnabledAutomation } from '../automation/enabled.js';
 import { mercDecisionAutoActive } from '../../../application/expeditions/decision-settings.js';
 import { droneDecisionAutoActive } from '../../../application/drone/decision-settings.js';
 import { alarmRoutes } from '../alarms.js';
+import { InvalidDroneRepairSettings } from '../../../infrastructure/storage/settings-repository.js';
 
 export interface SettingsHandlerDeps {
     readonly core: CoreRuntime;
@@ -89,18 +90,19 @@ async function applySettingsPatch(deps: SettingsHandlerDeps, patch: SettingsPatc
             },
         };
     }
-    const repairThreshold = effective.droneRepairThreshold ?? current.droneRepairThreshold;
-    const repairTarget = effective.droneRepairTarget ?? current.droneRepairTarget;
-    if (repairTarget <= repairThreshold) {
+    let next: SettingsV1;
+    try {
+        next = await core.settings.update(effective);
+    } catch (error) {
+        if (!(error instanceof InvalidDroneRepairSettings)) throw error;
         return {
             ok: false,
             error: {
                 code: 'DRONE_REPAIR_TARGET_INVALID',
-                message: 'Repair target must be greater than the repair threshold',
+                message: error.message,
             },
         };
     }
-    const next = await core.settings.update(effective);
     if ('autoDecryptEnabled' in effective || 'autoIceWallEnabled' in effective || 'autoSimpleDecryptEnabled' in effective || 'helperMode' in effective) {
         void core.syncAutoSolvers(next);
     }
@@ -190,6 +192,10 @@ async function applySettingsPatch(deps: SettingsHandlerDeps, patch: SettingsPatc
 export function registerSettingsHandlers(server: CoreRuntime['server'], deps: SettingsHandlerDeps): void {
     server.register('settings.get', z.object({}).strict(), async () => ok(await deps.core.settings.get()));
     server.register('settings.update', settingsPatchSchema, async (patch) => applySettingsPatch(deps, patch));
+    server.register('settings.updatePanelLayout', panelLayoutChangeSchema, async (change) => {
+        await deps.core.settings.updatePanelLayout(change);
+        return ok(null);
+    });
     server.register('settings.export', z.object({}).strict(), async () => ok({
         format: 'cor3-helper-v2-settings' as const,
         version: deps.core.appVersion(),

@@ -1,6 +1,6 @@
 import type { BridgeResult } from '../../contracts/bridge.js';
 import type { AutoJobsSkippedJob } from '../../contracts/auto-jobs.js';
-import type { AuthStatus, SettingsPatch, SettingsV1 } from '../../contracts/storage.js';
+import type { AuthStatus, PanelLayoutChange, SettingsPatch, SettingsV1 } from '../../contracts/storage.js';
 import type { NetworkMapSummary } from '../network/summary.js';
 import type { DiscoveryResult } from '../network/discovery.js';
 import type { GameReadiness } from '../game/readiness.js';
@@ -325,6 +325,7 @@ export interface InventoryProtectedItemView {
 }
 
 export interface InventoryPreviewResult {
+    readonly planKey: string;
     readonly stacks: number;
     readonly quantity: number;
     readonly value: number;
@@ -596,6 +597,7 @@ export interface PopupPortal {
     branchRegistry(): Promise<BridgeResult<BranchRegistryView>>;
     getSettings(): Promise<BridgeResult<SettingsV1>>;
     updateSettings(patch: SettingsPatch): Promise<BridgeResult<SettingsV1>>;
+    updatePanelLayout(change: PanelLayoutChange): Promise<BridgeResult<null>>;
     exportSettings(): Promise<BridgeResult<SettingsExportData>>;
     importSettings(payload: unknown): Promise<BridgeResult<SettingsV1>>;
     resetSettings(): Promise<BridgeResult<SettingsV1>>;
@@ -652,7 +654,7 @@ export interface PopupPortal {
     dismissStashRenewNotice(): Promise<BridgeResult<void>>;
     sortInventory(mode: 'smart' | 'compact'): Promise<BridgeResult<InventorySortResult>>;
     sortOfficialInventory(): Promise<BridgeResult<InventoryOfficialSortResult>>;
-    sellInventoryFilter(tiers: readonly string[], tag: 'any' | 'none' | 'craft'): Promise<BridgeResult<InventoryFilterResult>>;
+    sellInventoryFilter(tiers: readonly string[], tag: 'any' | 'none' | 'craft', planKey: string): Promise<BridgeResult<InventoryFilterResult>>;
     previewInventoryFilter(tiers: readonly string[], tag: 'any' | 'none' | 'craft'): Promise<BridgeResult<InventoryPreviewResult>>;
     sellInventoryItem(itemId: string, quantity?: number): Promise<BridgeResult<InventoryItemSellResult>>;
     diagnostics(): Promise<BridgeResult<Record<string, unknown>>>;

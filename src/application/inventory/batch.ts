@@ -20,6 +20,7 @@ export interface FilterSellSummary {
 }
 
 export interface FilterPreview {
+    readonly planKey: string;
     readonly stacks: number;
     readonly quantity: number;
     readonly value: number;
@@ -27,6 +28,11 @@ export interface FilterPreview {
     readonly protectedQuantity: number;
     readonly protectedValue: number;
     readonly protected: InventoryBatchSellPlan['protected'];
+}
+
+function sellPlanKey(plan: InventoryBatchSellPlan): string {
+    const entries = plan.eligible.map(({ itemId, quantity, sellValue }) => JSON.stringify([itemId, quantity, sellValue]));
+    return `[${entries.sort().join(',')}]`;
 }
 
 export class InventoryFilterSellService {
@@ -42,6 +48,7 @@ export class InventoryFilterSellService {
         if (!stash.ok) return err(stash.error);
         const plan = planInventoryBatchSell(stash.value, { tiers, tag });
         return ok({
+            planKey: sellPlanKey(plan),
             stacks: plan.eligible.length,
             quantity: plan.eligible.reduce((sum, entry) => sum + entry.quantity, 0),
             value: plan.eligibleValue,
@@ -57,10 +64,13 @@ export class InventoryFilterSellService {
      * above RARE are never sent to the server, even when the tier filter
      * includes them.
      */
-    async sellByFilter(tiers: readonly string[], tag: InventoryBatchSellTag): Promise<Result<FilterSellSummary, { readonly code: string; readonly message: string }>> {
+    async sellByFilter(tiers: readonly string[], tag: InventoryBatchSellTag, planKey: string): Promise<Result<FilterSellSummary, { readonly code: string; readonly message: string }>> {
         const stash = await this.runtime.getStash();
         if (!stash.ok) return err(stash.error);
         const plan = planInventoryBatchSell(stash.value, { tiers, tag });
+        if (sellPlanKey(plan) !== planKey) {
+            return err({ code: 'SALE_PREVIEW_CHANGED', message: 'Warehouse contents changed. Review a new sale preview.' });
+        }
         let soldStacks = 0;
         let soldQuantity = 0;
         let sellValue = 0;

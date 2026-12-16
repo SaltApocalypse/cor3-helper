@@ -151,6 +151,7 @@ export function JobMarketList({
                             key={entry.market.key}
                             type="button"
                             class={entry.market.key === activeKey ? 'active' : ''}
+                            aria-pressed={entry.market.key === activeKey}
                             onClick={() => onSelect(entry.market.key)}
                         >
                             <MarketTab market={entry.market} />

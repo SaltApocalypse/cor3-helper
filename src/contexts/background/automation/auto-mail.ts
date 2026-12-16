@@ -30,7 +30,7 @@ export interface AutoMailDeps {
     readonly clock: { now(): number };
     readonly state: AutomationStateStore;
     readonly mail: Pick<MailService, 'claimPending'>;
-    readonly isInventorySorting: () => boolean;
+    readonly isInventoryBusy: () => boolean;
 }
 
 export class AutoMailCoordinator {
@@ -93,8 +93,8 @@ export class AutoMailCoordinator {
         try {
             const current = await this.deps.settings.get();
             if (!current.mailAutoClaimEnabled || current.helperMode) return;
-            if (this.deps.isInventorySorting()) {
-                this.deps.logger.info('auto-mail', 'Mailbox auto-collect skipped while the warehouse sorter is running');
+            if (this.deps.isInventoryBusy()) {
+                this.deps.logger.info('auto-mail', 'Mailbox auto-collect skipped while a warehouse operation is running');
                 return;
             }
             this.deps.logger.info('auto-mail', 'Mailbox collect started');

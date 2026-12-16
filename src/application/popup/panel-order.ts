@@ -1,3 +1,5 @@
+import type { PanelLayoutChange, SettingsV1 } from '../../contracts/storage.js';
+
 /**
  * Order merging for draggable page panels.
  *
@@ -31,4 +33,13 @@ export function mergePanelOrder(
 /** True when two orders contain the same ids in the same positions. */
 export function isSamePanelOrder(a: readonly string[], b: readonly string[]): boolean {
     return a.length === b.length && a.every((id, index) => b[index] === id);
+}
+export type PanelLayout = Pick<SettingsV1, 'panelOpenState' | 'panelOrderState'>;
+
+export function applyPanelLayoutChange<T extends PanelLayout>(layout: T, change: PanelLayoutChange): T {
+    switch (change.kind) {
+        case 'open': return { ...layout, panelOpenState: { ...layout.panelOpenState, [change.key]: change.open } };
+        case 'order': return { ...layout, panelOrderState: { ...layout.panelOrderState, [change.key]: change.ids } };
+        case 'resetOrder': return { ...layout, panelOrderState: {} };
+    }
 }

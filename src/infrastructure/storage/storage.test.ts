@@ -139,6 +139,40 @@ describe('MarketCacheStore', () => {
 });
 
 describe('SettingsRepository concurrent patches', () => {
+    it('merges concurrent layout edits by key and resets only the order map', async () => {
+        const repo = new SettingsRepository(new MemoryStorageArea());
+        await Promise.all([
+            repo.updatePanelLayout({ kind: 'open', key: 'auto-drone', open: true }),
+            repo.updatePanelLayout({ kind: 'open', key: 'auto-jobs', open: false }),
+            repo.updatePanelLayout({ kind: 'order', key: 'automation', ids: ['auto-drone', 'auto-jobs'] }),
+            repo.updatePanelLayout({ kind: 'order', key: 'game', ids: ['warehouse'] }),
+            repo.update({ dailyHackEnabled: true }),
+        ]);
+        expect(await repo.get()).toMatchObject({
+            panelOpenState: { 'auto-drone': true, 'auto-jobs': false },
+            panelOrderState: { automation: ['auto-drone', 'auto-jobs'], game: ['warehouse'] },
+            dailyHackEnabled: true,
+        });
+        await repo.updatePanelLayout({ kind: 'resetOrder' });
+        expect(await repo.get()).toMatchObject({
+            panelOpenState: { 'auto-drone': true, 'auto-jobs': false },
+            panelOrderState: {},
+        });
+    });
+
+    it('validates each repair update against the latest stored settings', async () => {
+        const repo = new SettingsRepository(new MemoryStorageArea());
+        const [first, second] = await Promise.allSettled([
+            repo.update({ droneRepairThreshold: 90 }),
+            repo.update({ droneRepairTarget: 80 }),
+        ]);
+        expect(first.status).toBe('fulfilled');
+        expect(second).toMatchObject({ status: 'rejected', reason: { message: 'Repair target must be greater than the repair threshold' } });
+        expect(await repo.get()).toMatchObject({ droneRepairThreshold: 90, droneRepairTarget: 100 });
+        await repo.update({ droneRepairThreshold: 70, droneRepairTarget: 80 });
+        expect(await repo.get()).toMatchObject({ droneRepairThreshold: 70, droneRepairTarget: 80 });
+    });
+
     it('does not let a panel-state write clobber a simultaneous enable', async () => {
         const repo = new SettingsRepository(new MemoryStorageArea(), { now: () => 1 });
         await Promise.all([

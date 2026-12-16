@@ -10,8 +10,9 @@ export interface ActionButtonProps {
     readonly disabled?: boolean;
     readonly className?: string;
     readonly title?: string;
-    /** `warning` colors the button for destructive actions without the danger red. */
-    readonly tone?: 'default' | 'warning';
+    readonly type?: 'button' | 'submit';
+    readonly size?: 'regular' | 'compact';
+    readonly tone?: 'default' | 'warning' | 'danger';
     /** When set, the first click asks for confirmation before running `onAction`. */
     readonly confirmLabel?: ComponentChildren;
     readonly loadingLabel?: ComponentChildren;
@@ -38,6 +39,8 @@ export function ActionButton({
     disabled = false,
     className,
     title,
+    type = 'button',
+    size = 'regular',
     tone = 'default',
     confirmLabel,
     loadingLabel,
@@ -92,11 +95,12 @@ export function ActionButton({
     };
 
     const stateClass = phase === 'idle' ? '' : ` is-${phase}`;
-    const toneClass = tone === 'warning' ? ' is-warning' : '';
+    const toneClass = tone === 'default' ? '' : ` is-${tone}`;
+    const sizeClass = size === 'compact' ? ' is-compact' : '';
     return (
         <button
-            type="button"
-            class={`v2-action-button${toneClass}${stateClass}${className ? ` ${className}` : ''}`}
+            type={type}
+            class={`v2-action-button${sizeClass}${toneClass}${stateClass}${className ? ` ${className}` : ''}`}
             disabled={disabled || busy}
             aria-busy={onAction ? phase === 'loading' : false}
             aria-live="polite"

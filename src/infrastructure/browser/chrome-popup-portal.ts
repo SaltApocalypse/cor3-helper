@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { SettingsPatch } from '../../contracts/storage.js';
+import type { PanelLayoutChange, SettingsPatch } from '../../contracts/storage.js';
 import { authStatusSchema, settingsPatchSchema, settingsV1Schema } from '../../contracts/storage.js';
 import { expeditionMysteryEggSchema } from '../../contracts/expedition.js';
 import { networkMapSummarySchema } from '../../application/network/summary.js';
@@ -415,6 +415,7 @@ const inventoryProtectedSchema = z.object({
     reason: z.enum(['craft', 'high-tier', 'not-sellable', 'no-price']),
 }).strict();
 const inventoryPreviewSchema = z.object({
+    planKey: z.string().min(1),
     stacks: z.number().int().nonnegative(),
     quantity: z.number().int().nonnegative(),
     value: z.number(),
@@ -797,6 +798,10 @@ export class ChromePopupPortal implements PopupPortal {
         return this.client.request('settings.update', settingsPatchSchema.parse(patch), settingsV1Schema);
     }
 
+    updatePanelLayout(change: PanelLayoutChange) {
+        return this.client.request('settings.updatePanelLayout', change, z.null());
+    }
+
     exportSettings() {
         return this.client.request('settings.export', {}, settingsExportSchema);
     }
@@ -998,8 +1003,8 @@ export class ChromePopupPortal implements PopupPortal {
         return this.client.request('inventory.previewFilter', { tiers, tag }, inventoryPreviewSchema, 30000) as Promise<{ ok: true; value: InventoryPreviewResult } | { ok: false; error: { code: string; message: string } }>;
     }
 
-    sellInventoryFilter(tiers: readonly string[], tag: 'any' | 'none' | 'craft'): Promise<{ ok: true; value: InventoryFilterResult } | { ok: false; error: { code: string; message: string } }> {
-        return this.client.request('inventory.sellFilter', { tiers, tag }, inventoryFilterSchema, 300000) as Promise<{ ok: true; value: InventoryFilterResult } | { ok: false; error: { code: string; message: string } }>;
+    sellInventoryFilter(tiers: readonly string[], tag: 'any' | 'none' | 'craft', planKey: string): Promise<{ ok: true; value: InventoryFilterResult } | { ok: false; error: { code: string; message: string } }> {
+        return this.client.request('inventory.sellFilter', { tiers, tag, planKey }, inventoryFilterSchema, 300000) as Promise<{ ok: true; value: InventoryFilterResult } | { ok: false; error: { code: string; message: string } }>;
     }
 
     sellInventoryItem(itemId: string, quantity?: number): Promise<{ ok: true; value: InventoryItemSellResult } | { ok: false; error: { code: string; message: string } }> {

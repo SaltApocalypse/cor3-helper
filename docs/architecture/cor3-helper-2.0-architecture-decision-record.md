@@ -495,6 +495,8 @@ Each panel receives a typed view model and callbacks. It does not import storage
 - No large Redux-like store.
 - Signals vs local hooks/store is **Open**.
 - Cross-panel state goes through application view models, not component-to-component mutation.
+- Panel layout edits use a dedicated background operation. The settings repository applies each edit to the latest saved panel or page within its write queue, and side panels render local pending edits over the shared layout snapshot. Import and reset can replace a complete layout.
+- A mounted polling hook owns at most one timer and one in-flight request. Visibility changes coalesce with active work, and a restarted hook waits for its previous request to finish before polling again.
 
 ### 6.3 i18n
 
@@ -609,6 +611,8 @@ Rules:
 - No token in exported logs.
 - No token in global window state longer than required.
 - Session loss is an explicit session event.
+
+The background runtime derives the caller context from Chrome sender metadata. The launcher and side panel own extension UI requests and the background event port. The DevTools panel has a dedicated command allowlist. Game notifications must come from a top-level tab on a configured game origin. The content script also checks the window message origin; same-origin page messages still require validation as game input.
 
 ### 8.2 Log redaction
 

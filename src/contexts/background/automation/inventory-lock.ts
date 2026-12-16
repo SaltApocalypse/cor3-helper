@@ -1,18 +1,18 @@
-/** Serializes warehouse sorts and lets Auto Mail avoid contending with them. */
-export class InventorySortLock {
-    private sorting = false;
+/** Coordinates warehouse operations and lets Auto Mail wait while one is active. */
+export class InventoryOperationLock {
+    private busy = false;
 
-    isSorting(): boolean {
-        return this.sorting;
+    isBusy(): boolean {
+        return this.busy;
     }
 
     async run<T>(operation: () => Promise<T>): Promise<T | null> {
-        if (this.sorting) return null;
-        this.sorting = true;
+        if (this.busy) return null;
+        this.busy = true;
         try {
             return await operation();
         } finally {
-            this.sorting = false;
+            this.busy = false;
         }
     }
 }

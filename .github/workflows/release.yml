@@ -75,17 +75,14 @@ jobs:
           grep -qE '[ /]manifest\.json$' <<< "${ZIP_LIST}" \
             || { echo "::error::manifest.json missing from the zip root"; exit 1; }
 
-          sha256sum "${ZIP}" > SHA256SUMS.txt
-          cat SHA256SUMS.txt
-
-      - name: Create GitHub Release
+      - name: Create GitHub Release draft
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
           name: "COR3 Helper ${{ github.ref_name }}"
           files: |
             COR3 Helper ${{ github.ref_name }}.zip
-            SHA256SUMS.txt
-          draft: false
+          draft: true
+          fail_on_unmatched_files: true
           prerelease: false
           generate_release_notes: true

@@ -104,6 +104,22 @@ Behavior note: a known decrypt file type (for example `.xvct`) is planned exactl
 | `src/ui/features/` | Automation cards and reusable feature UI |
 | `src/ui/devtools/` | DevTools panel and offline log viewer |
 
+### Layout and control dimensions
+
+[`src/html/ui-metrics.css`](src/html/ui-metrics.css) is the shared source for layout dimensions in the sidebar, toolbar popup, standalone window and DevTools.
+
+| Area | Standard |
+|---|---|
+| Spacing | 4 px between related labels or tabs, 8 px between controls and list rows, 12 px within and between panels, 16 px at the page edge. Use 2 px and 6 px for dense metadata and inline details. Standalone windows at least 760 px wide use a 24 px inset. |
+| Controls | Text buttons, refresh icons, fields and tabs use a 32 px minimum height. Use `ActionButton` with `size="compact"` for secondary actions in tight rows, with a 24 px minimum height. Collapsers and switches use 28 px hit areas. Inline help uses a 16 px visual square with a 24 px pointer target. Text buttons can grow to fit translated text. |
+| Surfaces | Controls, nested sections, panels and dialogs use 6, 8, 10 and 12 px radii respectively. Use the panel inset for primary card headers and bodies. Let the parent stack own spacing when it already defines a gap. |
+| Narrow sidebar | At widths up to 345 px, reduce the page inset from 16 to 12 px and display market tabs in two columns. Use wrapping action rows and keep the toolbar's navigation scroll inside its own row. |
+| Dialogs | Limit width to 440 px with at least 16 px on either side, and align header and body content to the same inset. |
+
+Use existing metric variables in new component styles. Keep dense display elements such as badges, stock thumbnails and meters sized for their content. Verify both English and Chinese at 320 and 360 px when changing shared layout.
+
+Warehouse batch sales use a fresh preview in the confirmation dialog. The portal sends the reviewed plan key, and the inventory service compares it with the current sale plan before sending any item sales. The background shares a lock across manual sales and warehouse sorts.
+
 ## Boundaries
 
 - Domain code has no browser/game APIs (`chrome`, `window`, `document`, WebSocket, fetch, IndexedDB).

@@ -48,11 +48,11 @@ npm run build:min
 
 ## Release
 
-Releases are tag-driven. Set `package.json` `version`, push a matching tag, and GitHub Actions builds and publishes `COR3 Helper v<version>-salta.zip` plus `SHA256SUMS.txt`. 
+Releases are tag-driven. Set `package.json` `version` and push a matching tag to build `COR3 Helper v<version>-salta.zip` and attach it to a GitHub Release draft. A maintainer publishes the draft from GitHub Releases.
 
 ```bash
 # package.json: "version": "2.2.0"
-git add package.json
+git add package.json package-lock.json
 git commit -m "chore(release): v2.2.0-salta"
 git tag v2.2.0-salta
 git push origin v2
@@ -87,7 +87,7 @@ src/
   contexts/        background, content, main-world, popup, sidepanel, devtools, update
   ui/              Preact components, hooks, view models, i18n, update page
   html/            Popup / side panel / DevTools / update HTML and CSS
-  tools/           Catalog CLI, release bundling/signing and developer tooling
+  tools/           Catalog CLI, release tooling and developer tooling
 build.js           esbuild build script
 manifest.json      Manifest V3 source (version injected at build time)
 ```
