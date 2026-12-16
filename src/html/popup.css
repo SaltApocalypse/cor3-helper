@@ -711,6 +711,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar,
 .v2-expedition-divider + .v2-loadout-section { margin-top: 8px; }
 .v2-expedition-setting-row strong { color: var(--v2-text); font-size: 11px; }
 .v2-expedition-setting-row p { margin: 2px 0 0; }
+.v2-card .v2-expedition-field-error { margin: 2px 0 0; }
 .v2-expedition-subsettings { margin-top: 8px; padding: 8px; border: 1px solid var(--v2-border); border-radius: 7px; }
 .v2-expedition-subsettings.v2-expedition-disabled { opacity: .62; }
 .v2-expedition-inline { display: flex; align-items: center; gap: 6px; }

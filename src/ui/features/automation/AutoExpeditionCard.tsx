@@ -310,6 +310,8 @@ export function AutoExpeditionCard({
     const [tab, setTab] = useState<TabKey>('merc');
     const [mercError, setMercError] = useState<string | null>(null);
     const [droneError, setDroneError] = useState<string | null>(null);
+    const [droneRepairTargetInput, setDroneRepairTargetInput] = useState('100');
+    const [droneRepairTargetError, setDroneRepairTargetError] = useState<string | null>(null);
 
     const mercOptionsOpen = panelOpen['auto-expedition.merc.options'] ?? true;
     const mercSelectionOpen = panelOpen['auto-expedition.merc.selection'] ?? true;
@@ -344,6 +346,10 @@ export function AutoExpeditionCard({
     const droneDecisionRisk = settings?.droneDecisionScoreRisk ?? -2;
     const droneRepairThreshold = settings?.droneRepairThreshold ?? 60;
     const droneRepairTarget = settings?.droneRepairTarget ?? 100;
+
+    useEffect(() => {
+        setDroneRepairTargetInput(String(droneRepairTarget));
+    }, [droneRepairTarget]);
 
     const moveMarket = (index: number, direction: -1 | 1) => {
         const target = index + direction;
@@ -1152,23 +1158,41 @@ export function AutoExpeditionCard({
                                         min={1}
                                         max={100}
                                         step={1}
-                                        value={droneRepairTarget}
+                                        value={droneRepairTargetInput}
                                         onInput={(event) => {
-                                            const value = Number((event.currentTarget as HTMLInputElement).value);
-                                            if (!Number.isFinite(value) || value < 1 || value > 100) {
-                                                setDroneError(tr('Repair target must be between 1 and 100.'));
+                                            setDroneRepairTargetInput((event.currentTarget as HTMLInputElement).value);
+                                            if (droneRepairTargetError) setDroneRepairTargetError(null);
+                                        }}
+                                        onBlur={() => {
+                                            const raw = droneRepairTargetInput.trim();
+                                            const value = Number(raw);
+                                            if (raw.length === 0 || !Number.isFinite(value) || value < 1 || value > 100) {
+                                                setDroneRepairTargetError(tr('Repair target must be between 1 and 100.'));
                                                 return;
                                             }
                                             const target = Math.floor(value);
                                             if (target <= droneRepairThreshold) {
-                                                setDroneError(tr('Repair target must be greater than the repair threshold.'));
+                                                setDroneRepairTargetError(tr('Repair target must be greater than the repair threshold.'));
                                                 return;
                                             }
-                                            setDroneError(null);
-                                            void updateSettings({ droneRepairTarget: target });
+                                            setDroneRepairTargetError(null);
+                                            if (target === droneRepairTarget) {
+                                                setDroneRepairTargetInput(String(target));
+                                                return;
+                                            }
+                                            void updateSettings({ droneRepairTarget: target }, 'drone').then((ok) => {
+                                                if (ok) setDroneRepairTargetInput(String(target));
+                                                else setDroneRepairTargetError(tr('Setting update failed'));
+                                            });
+                                        }}
+                                        onKeyDown={(event) => {
+                                            if (event.key === 'Enter') (event.currentTarget as HTMLInputElement).blur();
                                         }}
                                     />
                                 </label>
+                                {droneRepairTargetError ? (
+                                    <p class="v2-muted v2-text-error v2-expedition-field-error">{droneRepairTargetError}</p>
+                                ) : null}
                                 <div class="v2-expedition-setting-row">
                                     <div>
                                         <strong>{tr('Repair while charging')}</strong>
