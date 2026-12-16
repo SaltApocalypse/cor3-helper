@@ -1,16 +1,12 @@
-import type { AutoFinishFailure, AutoFinishLastRun, AutoFinishMarketResult, AutoFinishRunResult } from '../../../contracts/auto-finish.js';
+import type { AutoFinishFailure, AutoFinishLastRun, AutoFinishMarketResult, AutoFinishRunResult, AutoFinishStopReason } from '../../../contracts/auto-finish.js';
 import { UNKNOWN_RESET } from '../../../application/auto-job/completion.js';
 import { CompletionRecordWriter } from '../../../application/auto-job/completion-record.js';
 import type { MarketCompletionStorePort } from '../../../application/auto-job/market-completion.js';
 import { EMPTY_MARKET_COMPLETED_JOBS, type MarketCompletedJobsState } from '../../../contracts/market-completed-jobs.js';
 import type { SettingsV1 } from '../../../contracts/storage.js';
 import type { AutoFinishStateStore } from '../../../infrastructure/storage/auto-finish-state-store.js';
-import type { EventPublisher, RunLogSink, SchedulerPort, SettingsPort } from '../../../application/automation/ports.js';
-import type { NetworkSnapshotService } from '../../../application/network/snapshot-service.js';
-import type { AutoJobQueueFailure } from '../../../application/auto-job/queue.js';
-import { AUTO_FINISH_RETRY_ALARM } from './alarm-ids.js';
+import type { EventPublisher, RunLogSink } from '../../../application/automation/ports.js';
 import type { AutoJobsSink } from './auto-finish-types.js';
-import { computeAutoFinishRetry } from './auto-finish-retry.js';
 import { jobIdentityKey } from '../../../contracts/jobs.js';
 
 export interface FinalizeAutoFinishDeps {
@@ -18,9 +14,6 @@ export interface FinalizeAutoFinishDeps {
     readonly completions: MarketCompletionStorePort;
     readonly events: EventPublisher;
     readonly runLogs: RunLogSink;
-    readonly settings: SettingsPort;
-    readonly scheduler: SchedulerPort;
-    readonly snapshots: Pick<NetworkSnapshotService, 'get'>;
     readonly autoJobs: AutoJobsSink;
     readonly now: () => number;
     readonly onPersisted?: (
@@ -38,8 +31,6 @@ export interface FinalizeAutoFinishInput {
     readonly syncedJobs: number;
     readonly markets: readonly AutoFinishMarketResult[];
     readonly failures: readonly AutoFinishFailure[];
-    readonly retryEntries: readonly AutoJobQueueFailure[];
-    readonly retryFailuresForSchedule: readonly AutoFinishFailure[];
     readonly completedResets: Readonly<Record<string, string>>;
     /** Legacy jobId-only map. Preserved verbatim; never written from this path. */
     readonly completedJobs: Readonly<Record<string, string>>;
@@ -49,6 +40,7 @@ export interface FinalizeAutoFinishInput {
     readonly totalSkipped: number;
     readonly totalExpired: number;
     readonly stopped: boolean;
+    readonly stopReason?: AutoFinishStopReason;
     readonly currentSettings: SettingsV1;
     readonly cancelRequested: () => boolean;
     /**
@@ -67,8 +59,6 @@ export interface FinalizedAutoFinish {
     readonly completionWriteFailures: number;
     /** False when the sidecar could not be read; state must not be treated as empty. */
     readonly completionStateAvailable: boolean;
-    readonly nextRetryAt: number | null;
-    readonly retryReason: string | null;
     readonly result: AutoFinishRunResult;
 }
 
@@ -256,6 +246,7 @@ export async function finalizeAutoFinish(
         expired: input.totalExpired,
         failed: input.failures.length,
         stopped: input.stopped,
+        ...(input.stopReason ? { stopReason: input.stopReason } : {}),
         markets: [...input.markets],
         failures: [...input.failures],
     };
@@ -296,20 +287,6 @@ export async function finalizeAutoFinish(
             deps.runLogs.add(input.runId, 'error', 'dismiss-failed', `Auto dismiss crashed: ${error instanceof Error ? error.message : String(error)}`);
         }
     }
-    let nextRetryAt: number | null = null;
-    let retryReason: string | null = null;
-    if (!input.stopped) {
-        const maintenanceFailure = input.retryEntries.some((entry) =>
-            entry.error?.code === 'ROUTE_FAILED'
-            || /maintenance|unreachable|no route/i.test(entry.error?.message ?? ''),
-        );
-        const decision = await computeAutoFinishRetry(deps.settings, deps.snapshots, deps.now(), input.retryFailuresForSchedule, maintenanceFailure);
-        if (decision) {
-            nextRetryAt = decision.at;
-            retryReason = decision.reason;
-            deps.scheduler.create(AUTO_FINISH_RETRY_ALARM, { when: nextRetryAt });
-        }
-    }
     const result: AutoFinishRunResult = {
         jobs: input.syncedJobs,
         done: input.runDoneCount,
@@ -318,6 +295,7 @@ export async function finalizeAutoFinish(
         expired: input.totalExpired,
         failed: input.failures.length,
         stopped: input.stopped,
+        ...(input.stopReason ? { stopReason: input.stopReason } : {}),
         markets: [...input.markets],
         failures: [...input.failures],
     };
@@ -328,8 +306,6 @@ export async function finalizeAutoFinish(
         completedJobsByMarket: completionWrite.state,
         completionWriteFailures: completionWrite.failures,
         completionStateAvailable: completionWrite.available,
-        nextRetryAt,
-        retryReason,
         result,
     };
 }

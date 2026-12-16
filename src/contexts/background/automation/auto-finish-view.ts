@@ -6,6 +6,17 @@ import { EMPTY_MARKET_COMPLETED_JOBS, type MarketCompletedJobsState } from '../.
 import type { JobOutcome } from '../../../application/auto-job/outcome.js';
 import type { AutoJobQueueFailure } from '../../../application/auto-job/queue.js';
 import type { JobLockRegistry } from './job-locks.js';
+
+function pendingCheckView(locks: JobLockRegistry, job: JobOffer, now: number) {
+    const check = locks.checkFor(job.marketKey, job.id);
+    if (!check || check.until <= now || (job.alreadyTaken && job.canComplete && !check.claimOnly)) return null;
+    return {
+        error: check.reason === 'minigame window' ? 'Waiting for the minigame window to close' : 'Waiting for the next retry',
+        code: check.reason === 'minigame window' ? 'MINIGAME_WINDOW_PENDING' : 'RETRY',
+        stage: check.reason === 'minigame window' ? 'minigame' : 'retry',
+        retryAt: check.until,
+    };
+}
 import type { JobMarketSyncEntry } from './job-market-sync.js';
 import { codeForOutcome, outcomeReasonText } from './job-outcome.js';
 
@@ -105,8 +116,9 @@ export function buildLiveMarkets(
                 const typeBlocked = !claimOnly && !allowedTypes.has(job.type);
                 const needsServer = !claimOnly && !isServerlessJob(job.type);
                 const lockUntil = locks.lockUntil(job.marketKey, job.id);
-                const locked = lockUntil !== undefined && lockUntil > now;
-                const exhausted = locks.isRetryExhausted(job.marketKey, job.id);
+                const locked = !claimOnly && lockUntil !== undefined && lockUntil > now;
+                const retry = pendingCheckView(locks, job, now);
+                const exhausted = !claimOnly && locks.isRetryExhausted(job.marketKey, job.id);
                 const resetAt = resetByMarket?.get(job.marketKey) ?? null;
                 // Jobs completed earlier in this reset stay done instead of
                 // reappearing as "already completed" (and losing their tag).
@@ -117,7 +129,7 @@ export function buildLiveMarkets(
                     name: job.name,
                     serverName: job.serverName,
                     marketKey: job.marketKey,
-                    status: completedForReset ? 'done' : exhausted ? 'retry' : blocked ? 'skipped' : 'pending',
+                    status: completedForReset ? 'done' : exhausted || retry ? 'retry' : blocked ? 'skipped' : 'pending',
                     rewardCredits: job.rewardCredits,
                     rewardReputation: job.rewardReputation,
                     ...(completedForReset
@@ -128,11 +140,11 @@ export function buildLiveMarkets(
                                 ? { error: 'Job type disabled for auto completion', code: 'TYPE_DISABLED', stage: 'select' }
                                 : locked
                                     ? { error: 'Minigame is locked', code: 'MINIGAME_FAILED', stage: 'minigame', lockExpiresAt: lockUntil }
-                                    : exhausted
+                                    : retry ?? (exhausted
                                         ? { error: 'Retry budget exhausted for this market reset', code: 'RETRY_EXHAUSTED', stage: 'retry', retryExhausted: true }
                                         : !runnableIds.has(jobIdentityKey(job.marketKey, job.id))
                                             ? { error: 'Already completed for this market reset', code: 'ALREADY_COMPLETED' }
-                                            : {}),
+                                            : {})),
                 };
             });
         const count = (status: AutoFinishJobResult['status']) => jobs.filter((job) => job.status === status).length;
@@ -253,7 +265,7 @@ export function buildFinalMarkets(params: FinalMarketInput): AutoFinishMarketRes
                 };
             }
             const lockUntil = locks.lockUntil(job.marketKey, job.id);
-            if (lockUntil !== undefined && lockUntil > now) {
+            if (lockUntil !== undefined && lockUntil > now && !(job.alreadyTaken && job.canComplete)) {
                 return {
                     jobId: job.id,
                     name: job.name,
@@ -266,6 +278,20 @@ export function buildFinalMarkets(params: FinalMarketInput): AutoFinishMarketRes
                     code: 'MINIGAME_FAILED',
                     lockExpiresAt: lockUntil,
                     stage: 'minigame',
+                };
+            }
+            const retry = pendingCheckView(locks, job, now);
+            if (retry && (!outcome || outcome.status === 'retry')) {
+                return {
+                    jobId: job.id,
+                    name: job.name,
+                    serverName: job.serverName,
+                    marketKey: job.marketKey,
+                    status: 'retry',
+                    rewardCredits: job.rewardCredits,
+                    rewardReputation: job.rewardReputation,
+                    ...retry,
+                    ...(failureError ? { error: failureError.message, code: failureError.detailCode ?? failureError.code } : {}),
                 };
             }
             if (outcome?.status === 'expired') {

@@ -51,45 +51,68 @@ export function registerJobHandlers(server: CoreRuntime['server'], deps: JobsHan
         const result = await game.jobCommands.take(marketId, jobId);
         return result.ok ? ok(undefined) : { ok: false, error: { code: result.error.code, message: result.error.message } };
     });
-    server.register('job.complete', jobCommandSchema, async ({ marketId, jobId }) => {
-        const market = JOB_MARKETS.find((entry) => entry.marketId === marketId);
-        if (!market) {
-            return { ok: false, error: { code: 'INVALID_JOB', message: 'Unknown job market' } };
-        }
-        const marketState = automation.autoJobs.snapshotView()?.markets.find((entry) => entry.marketKey === market.key);
-        let resetAt = marketState?.ok && marketState.stale !== true
-            && typeof marketState.resetAt === 'string' && marketState.resetAt.length > 0
-            ? marketState.resetAt
-            : null;
-        try {
-            const resolved = await automation.autoFinish.resolveDirectReset(market.key, jobId, resetAt);
-            if (!resolved.ok) return { ok: false, error: resolved.error };
-            resetAt = resolved.resetAt;
-        } catch (error) {
-            return {
-                ok: false,
-                error: {
-                    code: 'COMPLETE_BARRIER_UNAVAILABLE',
-                    message: `Completion barrier unavailable: ${error instanceof Error ? error.message : String(error)}`,
-                },
-            };
-        }
-        try {
-            if (await automation.autoFinish.isCompletionBlocked(market.key, jobId, resetAt)) {
-                return { ok: false, error: { code: 'COMPLETE_BLOCKED', message: 'Completion is blocked by an earlier unconfirmed Complete result' } };
+    server.register('job.complete', jobCommandSchema, async ({ marketId, jobId }) =>
+        core.runBridgeExclusive({ owner: 'job-complete', reason: 'job-complete', priority: 80 }, async () => {
+            const market = JOB_MARKETS.find((entry) => entry.marketId === marketId);
+            if (!market) {
+                return { ok: false, error: { code: 'INVALID_JOB', message: 'Unknown job market' } };
             }
-        } catch (error) {
-            return {
-                ok: false,
-                error: {
-                    code: 'COMPLETE_BARRIER_UNAVAILABLE',
-                    message: `Completion barrier unavailable: ${error instanceof Error ? error.message : String(error)}`,
-                },
-            };
-        }
-        const result = await game.jobCommands.complete(marketId, jobId);
-        if (!result.ok) {
-            if (result.error.unconfirmed === true) {
+            const marketState = automation.autoJobs.snapshotView()?.markets.find((entry) => entry.marketKey === market.key);
+            let resetAt = marketState?.ok && marketState.stale !== true
+                && typeof marketState.resetAt === 'string' && marketState.resetAt.length > 0
+                ? marketState.resetAt
+                : null;
+            try {
+                const resolved = await automation.autoFinish.resolveDirectReset(market.key, jobId, resetAt);
+                if (!resolved.ok) return { ok: false, error: resolved.error };
+                resetAt = resolved.resetAt;
+            } catch (error) {
+                return {
+                    ok: false,
+                    error: {
+                        code: 'COMPLETE_BARRIER_UNAVAILABLE',
+                        message: `Completion barrier unavailable: ${error instanceof Error ? error.message : String(error)}`,
+                    },
+                };
+            }
+            try {
+                if (await automation.autoFinish.isCompletionBlocked(market.key, jobId, resetAt)) {
+                    return { ok: false, error: { code: 'COMPLETE_BLOCKED', message: 'Completion is blocked by an earlier unconfirmed Complete result' } };
+                }
+            } catch (error) {
+                return {
+                    ok: false,
+                    error: {
+                        code: 'COMPLETE_BARRIER_UNAVAILABLE',
+                        message: `Completion barrier unavailable: ${error instanceof Error ? error.message : String(error)}`,
+                    },
+                };
+            }
+            const key = { marketKey: market.key, jobId, resetAt };
+            if (!await automation.jobStates.update(key, 'claiming')) {
+                return { ok: false, error: { code: 'COMPLETE_INTENT_UNAVAILABLE', message: 'Could not record the completion intent' } };
+            }
+            const result = await game.jobCommands.complete(marketId, jobId);
+            if (!result.ok) {
+                if (result.error.unconfirmed === true) {
+                    try {
+                        await automation.autoFinish.markDirectUnconfirmed(market.key, jobId, resetAt);
+                    } catch (error) {
+                        return {
+                            ok: false,
+                            error: {
+                                code: 'COMPLETE_BARRIER_UNAVAILABLE',
+                                message: `Completion barrier unavailable: ${error instanceof Error ? error.message : String(error)}`,
+                            },
+                        };
+                    }
+                } else {
+                    await automation.jobStates.update(key, 'ready-to-claim');
+                }
+                return { ok: false, error: { code: result.error.code, message: result.error.message } };
+            }
+            const persisted = await automation.autoFinish.recordDirectCompletion(market.key, jobId, resetAt);
+            if (!persisted.ok) {
                 try {
                     await automation.autoFinish.markDirectUnconfirmed(market.key, jobId, resetAt);
                 } catch (error) {
@@ -101,27 +124,11 @@ export function registerJobHandlers(server: CoreRuntime['server'], deps: JobsHan
                         },
                     };
                 }
+                return { ok: false, error: persisted.error };
             }
-            return { ok: false, error: { code: result.error.code, message: result.error.message } };
-        }
-        const persisted = await automation.autoFinish.recordDirectCompletion(market.key, jobId, resetAt);
-        if (!persisted.ok) {
-            try {
-                await automation.autoFinish.markDirectUnconfirmed(market.key, jobId, resetAt);
-            } catch (error) {
-                return {
-                    ok: false,
-                    error: {
-                        code: 'COMPLETE_BARRIER_UNAVAILABLE',
-                        message: `Completion barrier unavailable: ${error instanceof Error ? error.message : String(error)}`,
-                    },
-                };
-            }
-            return { ok: false, error: persisted.error };
-        }
-        await automation.jobStates.update({ marketKey: market.key, jobId, resetAt }, 'completed');
-        return ok(undefined);
-    });
+            await automation.jobStates.update(key, 'completed');
+            return ok(undefined);
+        }));
     server.register('job.dismiss', jobCommandSchema, async ({ marketId, jobId }) => {
         const result = await game.jobCommands.dismiss(marketId, jobId);
         return result.ok ? ok(undefined) : { ok: false, error: { code: result.error.code, message: result.error.message } };

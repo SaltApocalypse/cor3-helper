@@ -1,5 +1,6 @@
 import type { AutomationStateStore } from '../../../infrastructure/storage/automation-state-store.js';
 import { jobIdentityKey, jobIdentityParts } from '../../../contracts/jobs.js';
+import { z } from 'zod';
 
 export const MAX_RETRY_ATTEMPTS = 3;
 /**
@@ -21,6 +22,14 @@ interface LockEntry {
     readonly resetAt: string | null;
 }
 
+const retryCheckSchema = z.object({
+    until: z.number().finite().positive(),
+    resetAt: z.string().nullable(),
+    reason: z.enum(['minigame lock', 'minigame window', 'job retry', 'maintenance']),
+    claimOnly: z.boolean().optional(),
+});
+export type JobRetryCheck = z.infer<typeof retryCheckSchema>;
+
 /**
  * Sole owner of the Auto Jobs job locks and retry budget. Persistence goes
  * through the existing automation state store; no other module mutates these
@@ -31,6 +40,8 @@ interface LockEntry {
 export class JobLockRegistry {
     private readonly locks = new Map<string, LockEntry>();
     private readonly attempts = new Map<string, RetryAttempt>();
+    private readonly checks = new Map<string, JobRetryCheck>();
+    finishStartAt: number | null = null;
 
     constructor(
         private readonly state: AutomationStateStore,
@@ -41,8 +52,9 @@ export class JobLockRegistry {
         return this.locks.get(jobIdentityKey(marketKey, jobId))?.until;
     }
 
-    setLock(marketKey: string, jobId: string, until: number, resetAt: string | null = null): void {
+    setLock(marketKey: string, jobId: string, until: number, resetAt: string | null = null, schedule = true): void {
         this.locks.set(jobIdentityKey(marketKey, jobId), { until, marketKey, resetAt });
+        if (schedule) this.setCheck(marketKey, jobId, { until, resetAt, reason: 'minigame lock' });
     }
 
     deleteLock(marketKey: string, jobId: string): void {
@@ -51,6 +63,26 @@ export class JobLockRegistry {
 
     clearLocks(): void {
         this.locks.clear();
+        this.checks.clear();
+    }
+
+    setCheck(marketKey: string, jobId: string, check: JobRetryCheck): void {
+        this.checks.set(jobIdentityKey(marketKey, jobId), check);
+    }
+
+    deleteCheck(marketKey: string, jobId: string): void {
+        this.checks.delete(jobIdentityKey(marketKey, jobId));
+    }
+
+    checkFor(marketKey: string, jobId: string): JobRetryCheck | undefined {
+        return this.checks.get(jobIdentityKey(marketKey, jobId));
+    }
+
+    pendingChecks(): { marketKey: string; jobId: string; check: JobRetryCheck }[] {
+        return [...this.checks].flatMap(([key, check]) => {
+            const identity = jobIdentityParts(key);
+            return identity ? [{ ...identity, check }] : [];
+        });
     }
 
     isLocked(marketKey: string, jobId: string): boolean {
@@ -141,6 +173,12 @@ export class JobLockRegistry {
             if (entry.resetAt === null) continue;
             if (resetAt !== entry.resetAt) this.locks.delete(key);
         }
+        for (const { marketKey, jobId, check } of this.pendingChecks()) {
+            const resetAt = resetByMarket.get(marketKey);
+            if (resetAt !== undefined && check.resetAt !== null && resetAt !== check.resetAt) {
+                this.deleteCheck(marketKey, jobId);
+            }
+        }
     }
 
     async persist(phase: 'idle' | 'running' | 'waiting' = 'idle'): Promise<void> {
@@ -152,12 +190,20 @@ export class JobLockRegistry {
         for (const [key, entry] of this.attempts) attempts[key] = entry;
         await this.state.set('auto-jobs', {
             phase,
-            payload: { locks, retryAttempts: attempts },
+            payload: { locks, retryAttempts: attempts, retryChecks: Object.fromEntries(this.checks), finishStartAt: this.finishStartAt },
         });
     }
 
     /** Restore from the `auto-jobs` automation state entry during bootstrap. */
     restore(payload: Readonly<Record<string, unknown>>): void {
+        const startAt = z.number().finite().positive().safeParse(payload.finishStartAt);
+        this.finishStartAt = startAt.success ? startAt.data : null;
+        const checks = z.record(z.string(), retryCheckSchema).safeParse(payload.retryChecks);
+        if (checks.success) {
+            for (const [key, check] of Object.entries(checks.data)) {
+                if (jobIdentityParts(key)) this.checks.set(key, check);
+            }
+        }
         const storedLocks = payload.locks;
         if (storedLocks && typeof storedLocks === 'object' && !Array.isArray(storedLocks)) {
             for (const [key, raw] of Object.entries(storedLocks)) {
@@ -170,12 +216,11 @@ export class JobLockRegistry {
                 const entry = raw as { until?: unknown; marketKey?: unknown; resetAt?: unknown };
                 const identity = restoreIdentity(key, entry.marketKey);
                 if (!identity) continue;
-                if (typeof entry.until !== 'number' || entry.until <= this.now()) continue;
-                this.locks.set(jobIdentityKey(identity.marketKey, identity.jobId), {
-                    until: entry.until,
-                    marketKey: identity.marketKey,
-                    resetAt: typeof entry.resetAt === 'string' ? entry.resetAt : null,
-                });
+                if (typeof entry.until !== 'number' || !Number.isFinite(entry.until) || entry.until <= 0) continue;
+                const resetAt = typeof entry.resetAt === 'string' ? entry.resetAt : null;
+                const identityKey = jobIdentityKey(identity.marketKey, identity.jobId);
+                if (entry.until > this.now()) this.locks.set(identityKey, { until: entry.until, marketKey: identity.marketKey, resetAt });
+                if (!checks.success) this.setCheck(identity.marketKey, identity.jobId, { until: entry.until, resetAt, reason: 'minigame lock' });
             }
         }
         const storedAttempts = payload.retryAttempts;

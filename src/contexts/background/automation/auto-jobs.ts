@@ -38,6 +38,7 @@ export interface AutoFinishPort {
     completedResetsSnapshot(): Readonly<Record<string, string>>;
     completedJobsByMarketSnapshot(): MarketCompletedJobsState;
     completionsAvailable(): boolean;
+    dueMarketKeys(): ReadonlySet<string>;
 }
 
 export interface AutoJobsDeps {
@@ -53,6 +54,7 @@ export interface AutoJobsDeps {
     readonly networkOps: Pick<NetworkOperationQueue, 'enqueue'>;
     readonly tabs: Pick<TabRequestPort, 'findCor3Tab'>;
     readonly isAutoRefreshRunning: () => boolean;
+    readonly canUseGamePage?: (tabId?: number) => Promise<boolean>;
 }
 
 export interface AutoJobsStatus {
@@ -387,6 +389,11 @@ export class AutoJobsCoordinator {
                 reason,
                 priority,
             }, async () => {
+                const admitted = await this.deps.settings.get();
+                if (this.cancelRequested || admitted.helperMode || !admitted.autoJobsEnabled
+                    || (this.deps.canUseGamePage && !await this.deps.canUseGamePage(tabId))) {
+                    return { ok: true as const, value: { mode: 'info' as const, jobs: 0, done: 0, failed: 0 } };
+                }
                 this.stage = 'fetching-markets';
                 this.deps.events.publish('auto.jobs.cycle', { running: true, owner, reason, stage: this.stage });
                 const expectedMarkets = targets?.length ?? JOB_MARKETS.length;
@@ -403,14 +410,15 @@ export class AutoJobsCoordinator {
                 }
 
                 const current = await this.deps.settings.get();
-                if (!current.autoJobsEnabled || !current.autoFinishEnabled) {
+                if (current.helperMode || !current.autoJobsEnabled || !current.autoFinishEnabled
+                    || (this.deps.locks.finishStartAt ?? 0) > this.deps.clock.now()) {
                     return { ok: true as const, value: { mode: 'info' as const, jobs: synced.jobs.length, done: 0, failed: 0 } };
                 }
 
                 this.stage = 'completing';
                 this.deps.events.publish('auto.jobs.cycle', { running: true, owner, reason, stage: this.stage });
                 if (tabId !== undefined) this.deps.events.publish('auto.start', { tabId, status: 'running' });
-                const completion = await this.autoFinish!.run(owner, {}, synced);
+                const completion = await this.autoFinish!.run(owner, { trigger: 'market' }, synced);
                 if ('busy' in completion) {
                     return {
                         ok: false as const,
@@ -457,7 +465,7 @@ export class AutoJobsCoordinator {
             this.pendingEnsure = {
                 reason,
                 ...(tabIdHint !== undefined ? { tabIdHint } : {}),
-                ...(forceAll ? { forceAll } : {}),
+                ...(forceAll || this.pendingEnsure?.forceAll ? { forceAll: true } : {}),
             };
             this.lastSkipReason = 'cycle-running';
             return;
@@ -476,12 +484,15 @@ export class AutoJobsCoordinator {
         // Full refreshes are reserved for explicit runs and recovery paths
         // (for example after a page reload). Ordinary scheduled/ready passes
         // keep the per-market TTL so we do not hammer every market every time.
-        const fullRefresh = manual || forceAll === true;
+        const first = this.deps.locks.finishStartAt;
+        const fullRefresh = manual || forceAll === true
+            || (current.autoFinishEnabled && typeof first === 'number' && first <= now);
         // The selection detail is logged every cycle so a starved market is
         // diagnosable from an exported log (HOME skip reports). The stale-jobs
         // watchdog forces a market that has not been observed for too long.
         const selection = fullRefresh ? undefined : this.marketSelection(now, current.autoJobsIntervalMinutes);
-        const targets = selection?.targets;
+        const due = current.autoFinishEnabled && this.autoFinish ? this.autoFinish.dueMarketKeys() : new Set<string>();
+        const targets = selection && JOB_MARKETS.filter((market) => due.has(market.key) || selection.targets.includes(market));
         if (selection) {
             this.deps.logger.debug('auto-jobs', 'Auto Jobs market selection', {
                 reason,

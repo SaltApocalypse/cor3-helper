@@ -161,7 +161,7 @@ describe('Complete unknown recovery integration', () => {
         expect(isCompletedForMarketReset(sidecar, 'home', 'job-1', resetA)).toBe(true);
         // This is the same predicate Auto Finish uses to build its runnable
         // list, so a completed job is no longer selectable.
-        const locks = { lockUntil: () => undefined, isRetryExhausted: () => false } as unknown as JobLockRegistry;
+        const locks = { lockUntil: () => undefined, checkFor: () => undefined, isRetryExhausted: () => false } as unknown as JobLockRegistry;
         const markets = buildLiveMarkets(
             {
                 jobs: [job()],

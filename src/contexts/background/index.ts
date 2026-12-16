@@ -25,11 +25,13 @@ import { registerUpdateCheckLifecycle } from './update-check-lifecycle.js';
 import { registerActionMenu } from './action-menu.js';
 import { openStandaloneWindow } from '../../infrastructure/browser/standalone-window.js';
 import { SETTINGS_STORAGE_KEY } from '../../infrastructure/storage/settings-repository.js';
-import { startBackground } from './bootstrap.js';
+import { createBackgroundReady, startBackground } from './bootstrap.js';
+import { isBridgeEnvelope, makeBridgeResponse } from '../../contracts/bridge.js';
 
 const core = createCoreRuntime();
 const game = createGameRuntime(core);
 const automation = createAutomationRuntime(core, game);
+const ready = createBackgroundReady(() => startBackground(core, automation));
 
 registerSystemHandlers(core.server, { core, game, automation });
 registerBranchHandlers(core.server, { service: core.branchRegistry });
@@ -50,8 +52,8 @@ registerInventoryHandlers(core.server, { core, game, automation });
 registerSpecialistHandlers(core.server, { core, game, automation });
 registerValuableHandlers(core.server, { core, automation });
 
-registerAlarmRouter(automation, core.logger);
-registerMessaging(core, automation);
+registerAlarmRouter(automation, core.logger, ready);
+registerMessaging(core, automation, ready);
 registerUpdateCheckLifecycle({ runtime: chrome.runtime, service: core.updateCheck, logger: core.logger });
 const actionMenu = registerActionMenu({
     menus: chrome.contextMenus,
@@ -65,8 +67,21 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName === 'local' && SETTINGS_STORAGE_KEY in changes) void actionMenu.refresh();
 });
 
-core.transport.start((request) => core.server.handle(request));
+core.transport.start(async (request) => {
+    try {
+        await ready();
+    } catch {
+        return isBridgeEnvelope(request) ? makeBridgeResponse({
+            request,
+            id: crypto.randomUUID(),
+            result: { ok: false, error: { code: 'BACKGROUND_NOT_READY', message: 'Could not restore background state' } },
+        }) : null;
+    }
+    return core.server.handle(request);
+});
 
 console.info('[cor3-helper 2.0] background composition root ready', { version: VERSION, phase: PHASE });
 
-void startBackground(core, automation);
+void ready().catch((error: unknown) => core.logger.error('background', 'Could not restore background state', {
+    message: error instanceof Error ? error.message : String(error),
+}));

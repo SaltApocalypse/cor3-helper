@@ -6,6 +6,18 @@ import { mercDecisionAutoActive } from '../../application/expeditions/decision-s
 import { droneDecisionAutoActive } from '../../application/drone/decision-settings.js';
 import { hasEnabledAutomation } from './automation/enabled.js';
 
+/** All entry points in a worker share the same restoration attempt. */
+export function createBackgroundReady(initialize: () => Promise<void>): () => Promise<void> {
+    let ready: Promise<void> | undefined;
+    return () => {
+        ready ??= Promise.resolve().then(initialize).catch((error: unknown) => {
+            ready = undefined;
+            throw error;
+        });
+        return ready;
+    };
+}
+
 export async function restorePersistedState(core: CoreRuntime, automation: AutomationRuntime): Promise<void> {
     const [jobsState, droneState, expeditionState, mailState, dailyState] = await Promise.all([
         core.stores.automationState.get('auto-jobs'),

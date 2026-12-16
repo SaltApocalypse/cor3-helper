@@ -248,6 +248,7 @@ describe('JobExecutionService completion barrier storage health', () => {
         expect(first.ok).toBe(false);
         const second = await execution.executeDetailed(job());
         expect(second.ok).toBe(false);
-        expect(fake.calls.filter((call) => call === 'complete')).toHaveLength(1);
+        expect(first).toMatchObject({ error: { code: 'COMPLETE_INTENT_UNAVAILABLE' } });
+        expect(fake.calls).toEqual([]);
     });
 });

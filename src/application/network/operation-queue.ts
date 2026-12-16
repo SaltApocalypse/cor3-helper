@@ -48,11 +48,13 @@ export interface NetworkOperationContext {
 export interface NetworkOperationQueueOptions {
     readonly now?: () => number;
     readonly onChange?: (status: NetworkOperationQueueStatus) => void;
+    readonly runInScope?: (run: () => Promise<unknown>) => Promise<unknown>;
 }
 
 export class NetworkOperationQueue {
     private readonly now: () => number;
     private readonly onChange: ((status: NetworkOperationQueueStatus) => void) | undefined;
+    private readonly runInScope: (run: () => Promise<unknown>) => Promise<unknown>;
     private running: WaitingOperation | null = null;
     private runningStartedAt: number | null = null;
     private waiting: WaitingOperation[] = [];
@@ -62,6 +64,7 @@ export class NetworkOperationQueue {
     constructor(options: NetworkOperationQueueOptions = {}) {
         this.now = options.now ?? (() => Date.now());
         this.onChange = options.onChange;
+        this.runInScope = options.runInScope ?? ((run) => run());
         this.updatedAt = this.now();
     }
 
@@ -144,12 +147,12 @@ export class NetworkOperationQueue {
         this.notify();
         void (async () => {
             try {
-                const result = await next.run({
+                const result = await this.runInScope(() => next.run({
                     id: next.id,
                     owner: next.owner,
                     reason: next.reason,
                     isCancelled: () => next.cancelled,
-                });
+                }));
                 next.resolve(result as Result<unknown, NetworkOperationError>);
             } catch (error) {
                 next.resolve(err({

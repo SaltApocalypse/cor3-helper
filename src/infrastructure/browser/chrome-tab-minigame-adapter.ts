@@ -39,8 +39,8 @@ export class ChromeTabMinigameAdapter implements MinigamePort {
         }
     }
 
-    async state(): Promise<Result<MinigameState, GameError>> {
-        const tabId = await this.tabs.findCor3Tab();
+    async state(tabIdHint?: number): Promise<Result<MinigameState, GameError>> {
+        const tabId = tabIdHint ?? await this.tabs.findCor3Tab();
         if (tabId === null) return err({ code: 'NO_COR3_TAB', message: 'No cor3.gg tab found' });
         try {
             const response = await this.tabs.send(tabId, { type: 'V2_MINIGAME_STATE' });

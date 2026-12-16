@@ -91,6 +91,7 @@ export function usePortalEvents(portal: PopupPortal, handlers: PortalEventHandle
 
     useEffect(() => portal.subscribeEvents((event) => {
         const current = handlersRef.current;
+        if (event.type === 'auto.finish.schedule') void current.reloadAutoFinish();
         if (event.type === 'auto.jobs.live' || event.type === 'auto.jobs.progress' || event.type === 'auto.jobs.done' || event.type === 'auto.start') {
             void current.reloadAutoFinish();
             void current.reloadDebugLogs(true);

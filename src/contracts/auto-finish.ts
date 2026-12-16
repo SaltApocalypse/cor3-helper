@@ -62,6 +62,8 @@ export const autoFinishMarketSchema = z.object({
     error: z.string().optional(),
 }).strict();
 
+const autoFinishStopReasonSchema = z.enum(['user', 'disabled', 'minigame', 'page-recovery']);
+
 export const autoFinishLastRunSchema = z.object({
     runId: z.string(),
     finishedAt: z.number(),
@@ -72,6 +74,7 @@ export const autoFinishLastRunSchema = z.object({
     expired: z.number().int().nonnegative().optional(),
     failed: z.number().int().nonnegative(),
     stopped: z.boolean(),
+    stopReason: autoFinishStopReasonSchema.optional(),
     markets: z.array(autoFinishMarketSchema),
     failures: z.array(autoFinishFailureSchema).default([]),
 }).strict();
@@ -95,6 +98,7 @@ export const autoFinishRunResultSchema = z.object({
     expired: z.number().int().nonnegative().optional(),
     failed: z.number().int().nonnegative(),
     stopped: z.boolean(),
+    stopReason: autoFinishStopReasonSchema.optional(),
     markets: z.array(autoFinishMarketSchema),
     failures: z.array(autoFinishFailureSchema).default([]),
 }).strict();
@@ -106,3 +110,4 @@ export type AutoFinishMarketResult = z.infer<typeof autoFinishMarketSchema>;
 export type AutoFinishLastRun = z.infer<typeof autoFinishLastRunSchema>;
 export type AutoFinishState = z.infer<typeof autoFinishStateSchema>;
 export type AutoFinishRunResult = z.infer<typeof autoFinishRunResultSchema>;
+export type AutoFinishStopReason = z.infer<typeof autoFinishStopReasonSchema>;

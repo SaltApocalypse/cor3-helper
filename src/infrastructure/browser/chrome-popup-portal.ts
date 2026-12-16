@@ -467,6 +467,7 @@ const autoFinishStatusSchema = z.object({
     last: autoFinishLastRunSchema.nullable(),
     progress: autoFinishProgressSchema.nullable(),
     nextRetryAt: z.number().nullable(),
+    nextStartAt: z.number().nullable().optional(),
     retryReason: z.string().nullable(),
     completedJobsByMarket: marketCompletedJobsSchema.default({ byMarket: {} }),
     legacyCompletedJobs: z.record(z.string(), z.string()).default({}),

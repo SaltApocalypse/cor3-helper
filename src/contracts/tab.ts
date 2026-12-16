@@ -6,11 +6,13 @@ import { z } from 'zod';
  * stamped with this protocol version and request id.
  */
 export const TAB_PROTOCOL_VERSION = 2;
+export const tabDocumentSchema = z.uuid();
 
 export const tabRequestSchema = z.object({
     protocol: z.literal('v2-tab'),
     version: z.literal(TAB_PROTOCOL_VERSION),
     requestId: z.string().min(1),
+    documentInstance: tabDocumentSchema.optional(),
     type: z.string().min(1),
     payload: z.record(z.string(), z.unknown()),
 }).strict();
@@ -24,7 +26,7 @@ export const tabResponseSchema = z.object({
     response: z.unknown(),
 }).strict();
 
-export function encodeTabRequest(message: unknown): TabRequestEnvelope | null {
+export function encodeTabRequest(message: unknown, documentInstance?: string): TabRequestEnvelope | null {
     if (!message || typeof message !== 'object') return null;
     const record = message as Record<string, unknown>;
     const type = record.type;
@@ -34,6 +36,7 @@ export function encodeTabRequest(message: unknown): TabRequestEnvelope | null {
         protocol: 'v2-tab',
         version: TAB_PROTOCOL_VERSION,
         requestId: crypto.randomUUID(),
+        ...(documentInstance !== undefined ? { documentInstance } : {}),
         type,
         payload,
     };

@@ -12,6 +12,7 @@ function setup(options: {
     readonly barrierThrows?: boolean;
     readonly markThrows?: boolean;
     readonly resolveError?: { code: string; message: string };
+    readonly intentFails?: boolean;
 }) {
     const handlers = new Map<string, (payload: unknown) => Promise<unknown>>();
     const complete = vi.fn(async () => options.complete ?? { ok: true as const, value: undefined });
@@ -19,7 +20,7 @@ function setup(options: {
     const markDirectUnconfirmed = vi.fn(async () => {
         if (options.markThrows) throw new Error('barrier unavailable');
     });
-    const update = vi.fn(async () => true);
+    const update = vi.fn(async (_key: unknown, status: string) => status !== 'claiming' || !options.intentFails);
     const server = {
         register: (type: string, _schema: unknown, handler: (payload: unknown) => Promise<unknown>) => handlers.set(type, handler),
     };
@@ -79,6 +80,8 @@ describe('direct job.complete barrier and persistence', () => {
 
         expect(result).toEqual({ ok: true, value: undefined });
         expect(made.complete).toHaveBeenCalledTimes(1);
+        expect(made.update).toHaveBeenNthCalledWith(1, { marketKey: 'home', jobId: 'job-1', resetAt }, 'claiming');
+        expect(made.update.mock.invocationCallOrder[0]).toBeLessThan(made.complete.mock.invocationCallOrder[0]!);
         expect(made.recordDirectCompletion).toHaveBeenCalledWith('home', 'job-1', resetAt);
         expect(made.update).toHaveBeenCalledWith({ marketKey: 'home', jobId: 'job-1', resetAt }, 'completed');
     });
@@ -90,7 +93,14 @@ describe('direct job.complete barrier and persistence', () => {
 
         expect(result).toMatchObject({ ok: false, error: { code: 'COMPLETION_STORE_FAILED' } });
         expect(made.markDirectUnconfirmed).toHaveBeenCalledWith('home', 'job-1', resetAt);
-        expect(made.update).not.toHaveBeenCalled();
+        expect(made.update).toHaveBeenCalledExactlyOnceWith({ marketKey: 'home', jobId: 'job-1', resetAt }, 'claiming');
+    });
+
+    it('does not send Complete if its intent cannot be saved', async () => {
+        const made = setup({ intentFails: true });
+        const result = await made.handler({ marketId: home.marketId, jobId: 'job-1' });
+        expect(result).toMatchObject({ ok: false, error: { code: 'COMPLETE_INTENT_UNAVAILABLE' } });
+        expect(made.complete).not.toHaveBeenCalled();
     });
 
     it('writes a fallback barrier when the Complete result is unconfirmed', async () => {

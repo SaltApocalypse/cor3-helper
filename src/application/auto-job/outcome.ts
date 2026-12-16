@@ -16,6 +16,7 @@ export type JobOutcomeReason =
     | 'network'
     | 'minigame'
     | 'minigame-lock'
+    | 'minigame-window'
     | 'minigame-disabled'
     | 'maintenance'
     | 'capability'
@@ -113,6 +114,7 @@ export function classifyJobFailure(input: JobOutcomeInput, _now = Date.now()): J
     if (code === 'MINIGAME_FAILED') {
         return retryOutcome(input.lockExpiresAt !== undefined ? 'minigame-lock' : 'minigame', at);
     }
+    if (code === 'MINIGAME_WINDOW_PENDING') return retryOutcome('minigame-window', at);
     if (code === 'TAKE_FAILED') {
         if (input.retryable !== false) return retryOutcome('network', at);
         return skippedOutcome('conditions');

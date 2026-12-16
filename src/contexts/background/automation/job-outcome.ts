@@ -79,6 +79,7 @@ export function outcomeReasonText(outcome: JobOutcome): string {
 export function countsAgainstRetryBudget(outcome: JobOutcome): boolean {
     return outcome.reason !== 'network'
         && outcome.reason !== 'maintenance'
+        && outcome.reason !== 'minigame-window'
         && outcome.reason !== 'minigame-lock';
 }
 

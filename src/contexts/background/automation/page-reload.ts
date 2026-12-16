@@ -43,12 +43,13 @@ export interface PageReloadDeps {
     };
     readonly autoFinish: {
         isRunning(): boolean;
-        cancel(): Promise<void>;
-        runExclusive?: (owner: string, options: { readonly forceRefresh?: boolean }) => Promise<unknown>;
+        cancel(reason?: 'page-recovery'): Promise<void>;
+        runExclusive?: (owner: string, options: { readonly forceRefresh?: boolean; readonly trigger: 'page-ready' }) => Promise<unknown>;
     };
     readonly logger: AutomationLogger;
     readonly events: EventPublisher;
     readonly clock: { now(): number };
+    readonly canReloadTab?: (tabId: number) => Promise<boolean>;
 }
 
 /**
@@ -61,7 +62,7 @@ export class PageReloadCoordinator {
 
     constructor(private readonly deps: PageReloadDeps) {}
 
-    async request(reason: string, kind: string | null = null): Promise<boolean> {
+    async request(reason: string, kind: string | null = null, sourceTabId?: number): Promise<boolean> {
         const now = this.deps.clock.now();
         const stored = await this.deps.state.get(PAGE_RELOAD_STATE_KEY);
         const previous = readState(stored.payload.pageReload);
@@ -86,7 +87,11 @@ export class PageReloadCoordinator {
         }
 
         const tabId = await this.deps.tabs.findCor3Tab();
-        if (tabId === null) return false;
+        if (tabId === null || (sourceTabId !== undefined && sourceTabId !== tabId)) return false;
+        if (this.deps.canReloadTab && !await this.deps.canReloadTab(tabId)) {
+            this.deps.logger.debug('auto-jobs', 'Waiting for the minigame window before page recovery', { tabId, kind });
+            return false;
+        }
 
         const next: PageReloadState = {
             windowStartedAt: withinWindow ? (previous?.windowStartedAt ?? now) : now,
@@ -104,7 +109,7 @@ export class PageReloadCoordinator {
             payload: { pageReload: next },
         });
         this.deps.autoJobs.cancel();
-        await this.deps.autoFinish.cancel();
+        await this.deps.autoFinish.cancel('page-recovery');
         this.reloading = true;
         this.deps.logger.warn('auto-jobs', 'Reloading game tab to recover a stuck minigame room', {
             tabId,
@@ -131,11 +136,11 @@ export class PageReloadCoordinator {
     }
 
     /** Called after the reloaded page reports game readiness. */
-    async handleGameReady(tabId: number): Promise<void> {
+    async handleGameReady(tabId: number): Promise<boolean> {
         const stored = await this.deps.state.get(PAGE_RELOAD_STATE_KEY);
         const previous = readState(stored.payload.pageReload);
-        if (!previous?.pending) return;
-        if (previous.tabId !== null && previous.tabId !== tabId) return;
+        if (!previous?.pending) return false;
+        if (previous.tabId !== null && previous.tabId !== tabId) return false;
 
         this.reloading = false;
         this.deps.autoJobs.resetAfterPageReload();
@@ -160,7 +165,8 @@ export class PageReloadCoordinator {
         if (current.autoJobsEnabled) {
             void this.deps.autoJobs.ensureInfo('reload-ready', true, tabId, true);
         } else if (current.autoFinishEnabled && this.deps.autoFinish.runExclusive) {
-            void this.deps.autoFinish.runExclusive('reload-ready', { forceRefresh: true });
+            void this.deps.autoFinish.runExclusive('reload-ready', { forceRefresh: true, trigger: 'page-ready' });
         }
+        return true;
     }
 }

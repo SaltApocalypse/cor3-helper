@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { AutoFinishCoordinator } from './auto-finish.js';
 import type { AutoFinishDeps } from './auto-finish-types.js';
 import { JobLockRegistry } from './job-locks.js';
+import { AutomationStateStore } from '../../../infrastructure/storage/automation-state-store.js';
 import { AutoJobQueueService } from '../../../application/auto-job/queue.js';
 import { AutoJobRunner } from '../../../application/auto-job/runner.js';
 import { JobExecutionService } from '../../../application/auto-job/execution-service.js';
@@ -38,22 +39,6 @@ function job(marketKey: string, marketId: string, id = 'shared'): JobOffer {
 
 function logger() {
     return { debug: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined };
-}
-
-function locks(): JobLockRegistry {
-    return {
-        isLocked: () => false,
-        lockUntil: () => undefined,
-        isRetryExhausted: () => false,
-        deleteLock: () => undefined,
-        clearAttempts: () => undefined,
-        clearLocks: () => undefined,
-        pruneExpiredLocks: () => undefined,
-        persist: async () => undefined,
-        reconcileResets: () => undefined,
-        setLock: () => undefined,
-        recordRetry: () => undefined,
-    } as unknown as JobLockRegistry;
 }
 
 function makeHarness(options: {
@@ -111,7 +96,7 @@ function makeHarness(options: {
     const runner = new AutoJobRunner(execution);
     const queue = new AutoJobQueueService(runner);
     const queueRun = vi.spyOn(queue, 'run');
-    const settings = settingsV1Schema.parse({ autoFinishEnabled: true, autoCompleteJobTypes: ['IP Injection'] });
+    const settings = settingsV1Schema.parse({ helperMode: false, autoFinishEnabled: true, autoCompleteJobTypes: ['IP Injection'] });
     const deps = {
         settings: { get: async () => settings, update: async () => settings },
         scheduler: { create: () => undefined, clear: async () => undefined, get: async () => null },
@@ -125,7 +110,7 @@ function makeHarness(options: {
         },
         completions: completionStore,
         jobStates: jobStore,
-        locks: locks(),
+        locks: new JobLockRegistry(new AutomationStateStore(new MemoryStorageArea()), () => 1),
         history: { record: async () => undefined },
         queue,
         markets: {

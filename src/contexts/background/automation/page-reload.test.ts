@@ -37,6 +37,16 @@ function makeCoordinator(now = { value: 1_000_000 }) {
 }
 
 describe('PageReloadCoordinator', () => {
+    it('does not reload a different tab or a tab with an active or unknown window', async () => {
+        const made = makeCoordinator();
+        const canReloadTab = vi.fn(async () => false);
+        const coordinator = new PageReloadCoordinator({ ...made.deps, canReloadTab });
+        expect(await coordinator.request('stuck', 'ice-wall', 8)).toBe(false);
+        expect(canReloadTab).not.toHaveBeenCalled();
+        expect(await coordinator.request('stuck', 'ice-wall', 7)).toBe(false);
+        expect(made.tabs.reload).not.toHaveBeenCalled();
+        expect(made.autoFinish.cancel).not.toHaveBeenCalled();
+    });
     it('reloads only automation runs and resumes with a full refresh', async () => {
         const made = makeCoordinator();
         expect(await made.coordinator.request('awaiting secure channel', 'ice-wall')).toBe(true);

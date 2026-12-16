@@ -109,6 +109,9 @@ async function applySettingsPatch(deps: SettingsHandlerDeps, patch: SettingsPatc
     if ('autoJobsIntervalMinutes' in effective || 'autoJobsEnabled' in effective || 'autoFinishEnabled' in effective || 'helperMode' in effective) {
         void automation.autoJobs.scheduleNextRefresh();
     }
+    if ('autoFinishEnabled' in effective || 'helperMode' in effective) {
+        await automation.autoFinish.onSettingsChanged(current, next);
+    }
     if (!next.helperMode && hasEnabledAutomation(next)) {
         automation.scheduler.create(AUTO_REFRESH_ALARM, { periodInMinutes: 5 });
     } else {

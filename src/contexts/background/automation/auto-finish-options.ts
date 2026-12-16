@@ -1,4 +1,8 @@
+import type { JobMarketDefinition } from '../../../domains/jobs/markets.js';
+
 export interface AutoFinishRunOptions {
+    readonly trigger?: 'manual' | 'market' | 'due' | 'page-ready';
+    readonly markets?: readonly JobMarketDefinition[];
     /** Reload every market regardless of the local freshness TTL. */
     readonly forceRefresh?: boolean;
     /** Allow retrying failed/locked jobs by clearing their retry state. */

@@ -72,6 +72,7 @@ describe('Auto Finish job-level completion', () => {
     });
     const locks = {
         lockUntil: () => undefined,
+        checkFor: () => undefined,
         isRetryExhausted: () => false,
     } as unknown as JobLockRegistry;
 
@@ -156,6 +157,7 @@ describe('Auto Finish job-level completion', () => {
         const otherJob: JobOffer = { ...job('other'), type: 'File Decryption' };
         const jobLocks = {
             lockUntil: (_marketKey: string, jobId: string) => jobId === 'locked' ? 5_000 : undefined,
+            checkFor: () => undefined,
             isRetryExhausted: () => false,
         } as unknown as JobLockRegistry;
         const markets = buildFinalMarkets({
@@ -186,6 +188,7 @@ describe('Auto Finish job-level completion', () => {
         const darkJob: JobOffer = { ...job('dark-ok'), marketKey: 'dark', type: 'File Decryption' };
         const jobLocks = {
             lockUntil: (marketKey: string, jobId: string) => marketKey === 'home' && jobId === 'home-locked' ? 5_000 : undefined,
+            checkFor: () => undefined,
             isRetryExhausted: () => false,
         } as unknown as JobLockRegistry;
         const markets = buildFinalMarkets({

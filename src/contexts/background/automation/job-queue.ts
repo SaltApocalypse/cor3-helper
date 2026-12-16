@@ -45,6 +45,7 @@ export interface JobQueueDeps {
     readonly snapshots: Pick<NetworkSnapshotService, 'get'>;
     readonly markets: Pick<JobMarketSync, 'refreshCachedOptions'>;
     readonly history: JobHistoryRecorder;
+    readonly gamePageUnavailable?: () => boolean;
     readonly dismissFailedJobs?: DismissFailedJobsFn;
 }
 
@@ -133,16 +134,16 @@ export class JobQueueCoordinator {
             if (!oldest) break;
             this.runs.delete(oldest);
         }
-        const serverPriority = await buildServerPriority(this.deps.snapshots);
-        const completedMarketIds = new Set<string>();
-        const queued = await this.deps.networkOps.enqueue({ owner: request.owner, reason: `job-queue:${request.runId}`, priority: 90 }, async () => ({
-            ok: true as const,
-            value: await this.deps.queue.run(request.jobs, {
+        const queued = await this.deps.networkOps.enqueue({ owner: request.owner, reason: `job-queue:${request.runId}`, priority: 90 }, async () => {
+            const serverPriority = await buildServerPriority(this.deps.snapshots);
+            const completedMarketIds = new Set<string>();
+            const shouldStop = () => this.cancelled.has(request.runId) || this.deps.gamePageUnavailable?.() === true;
+            const result = await this.deps.queue.run(request.jobs, {
                 owner: request.owner,
                 ...(request.completedIds ? { completedIds: new Set(request.completedIds) } : {}),
                 ...(request.supportedTypes ? { supportedTypes: new Set(request.supportedTypes) } : {}),
                 serverPriority,
-                shouldStop: () => this.cancelled.has(request.runId),
+                shouldStop,
                 betweenJobs: () => humanDelay(2000, 3500),
                 onProgress: (progress) => {
                     state.progress = progress;
@@ -155,8 +156,28 @@ export class JobQueueCoordinator {
                     this.deps.runLogs.add(request.runId, 'info', 'job-queue', `Completed ${jobLocation(job.name, job.serverName)}`);
                     completedMarketIds.add(job.marketId);
                 },
-            }),
-        }));
+            });
+            for (const [index, marketId] of [...completedMarketIds].entries()) {
+                if (this.deps.gamePageUnavailable?.()) break;
+                await this.deps.markets.refreshCachedOptions(marketId);
+                if (index < completedMarketIds.size - 1) await humanDelay(350, 700);
+            }
+            const currentSettings = await this.deps.settings.get();
+            if (currentSettings.autoDismissFailedJobsEnabled && !result.stopped && !shouldStop()) {
+                if (!this.dismisser) {
+                    this.deps.runLogs.add(request.runId, 'warn', 'dismiss-failed', 'Auto dismiss is enabled but no dismisser is attached');
+                } else {
+                    try {
+                        const summary = await this.dismisser(request.owner, 'dismiss-failed', undefined, shouldStop, request.runId);
+                        this.deps.runLogs.add(request.runId, 'info', 'dismiss-failed',
+                            `Auto dismiss complete: ${summary.dismissed} dismissed, ${summary.failed} failed`);
+                    } catch (error) {
+                        this.deps.runLogs.add(request.runId, 'error', 'dismiss-failed', `Auto dismiss crashed: ${error instanceof Error ? error.message : String(error)}`);
+                    }
+                }
+            }
+            return { ok: true as const, value: result };
+        });
         if (!queued.ok) {
             state.status = 'error';
             state.error = queued.error.message;
@@ -165,10 +186,6 @@ export class JobQueueCoordinator {
             return { ok: false, error: { code: queued.error.code, message: queued.error.message } };
         }
         const result = queued.value;
-        for (const [index, marketId] of [...completedMarketIds].entries()) {
-            await this.deps.markets.refreshCachedOptions(marketId);
-            if (index < completedMarketIds.size - 1) await humanDelay(350, 700);
-        }
         for (const failure of result.failed) {
             this.deps.runLogs.add(request.runId, 'warn', 'job-queue', `${failure.job.name}: ${failure.error.code} — ${failure.error.message}`);
         }
@@ -178,21 +195,6 @@ export class JobQueueCoordinator {
         state.status = result.stopped ? 'cancelled' : 'done';
         state.updatedAt = this.deps.clock.now();
         await this.deps.history.record(result.done, result.failed);
-        const currentSettings = await this.deps.settings.get();
-        if (currentSettings.autoDismissFailedJobsEnabled && !result.stopped) {
-            if (!this.dismisser) {
-                this.deps.runLogs.add(request.runId, 'warn', 'dismiss-failed', 'Auto dismiss is enabled but no dismisser is attached');
-            } else {
-                try {
-                    const dismisser = this.dismisser;
-                    const summary = await dismisser(request.owner, 'dismiss-failed', undefined, () => this.cancelled.has(request.runId), request.runId);
-                    this.deps.runLogs.add(request.runId, 'info', 'dismiss-failed',
-                        `Auto dismiss complete: ${summary.dismissed} dismissed, ${summary.failed} failed`);
-                } catch (error) {
-                    this.deps.runLogs.add(request.runId, 'error', 'dismiss-failed', `Auto dismiss crashed: ${error instanceof Error ? error.message : String(error)}`);
-                }
-            }
-        }
         this.cancelled.delete(request.runId);
         return {
             ok: true,

@@ -98,10 +98,9 @@ class JobStateSessionImpl implements JobStateSession {
                     status,
                     message: error instanceof Error ? error.message : String(error),
                 });
-                // An unconfirmed completion must not silently lose its durable
-                // barrier. The execution layer falls back to the completion
-                // store and fails closed if both writes fail.
-                if (details.unconfirmed === true) throw error;
+                // Completion intent is required before sending. An unconfirmed
+                // result can fall back to the separate completion store.
+                if (status === 'claiming' || details.unconfirmed === true) throw error;
             }
         };
         this.chain = this.chain.then(run, run);
@@ -110,8 +109,8 @@ class JobStateSessionImpl implements JobStateSession {
 }
 
 /**
- * Records local job lifecycle transitions for later reconciliation. Recording
- * is observational: a storage failure is logged and never blocks the job.
+ * Records local job lifecycle transitions for later reconciliation. Completion
+ * intent must be written before issuing the game command.
  */
 export class JobStateRecorder implements JobStateRecorderPort, JobStateWriterPort {
     private readonly now: () => number;

@@ -24,6 +24,7 @@ export const tabCommandSchemas = {
         payload: z.unknown().optional(),
     }).strict(),
     V2_GAME_READINESS: empty,
+    V2_GAME_DOCUMENT: empty,
     V2_GET_MAP: empty,
     V2_CONNECT_IP: z.object({ ip: z.string().min(1) }).strict(),
     V2_SET_ENDPOINT: z.object({ serverId: z.string().min(1) }).strict(),

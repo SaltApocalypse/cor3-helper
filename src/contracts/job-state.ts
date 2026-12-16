@@ -88,7 +88,7 @@ export function jobActiveKey(marketKey: string, jobId: string): string {
  * before B1.6 are inferred from status/errorCode without rewriting them.
  */
 export function isCompletionUncertainRecord(record: Pick<JobStateRecord, 'status' | 'errorCode' | 'unconfirmed'>): boolean {
-    if (record.unconfirmed === true) return true;
+    if (record.status === 'claiming' || record.unconfirmed === true) return true;
     return record.status === 'unknown'
         && (record.errorCode === 'COMPLETE_FAILED' || record.errorCode === undefined);
 }

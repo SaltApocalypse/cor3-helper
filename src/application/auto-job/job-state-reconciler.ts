@@ -369,6 +369,7 @@ export class JobStateReconciler implements JobStateReconcilerPort {
 
             const recordUpdatedAt = Date.parse(record.updatedAt);
             const recoveryCooledDown = Number.isFinite(recordUpdatedAt)
+                && (record.status !== 'claiming' || resetAt !== null)
                 && this.now() - recordUpdatedAt >= CLAIMABLE_RECOVERY_COOLDOWN_MS;
             let decision = decideJobStateReconciliation(
                 record.status,

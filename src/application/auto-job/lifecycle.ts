@@ -25,6 +25,7 @@ export function lifecycleStatusForFailure(error: JobLifecycleFailure): JobLifecy
     if (error.code === 'JOB_CANCELLED' || error.stage === 'cancelled') return 'blocked';
     if (error.lockExpiresAt !== undefined
         || error.code === 'MINIGAME_FAILED'
+        || error.code === 'MINIGAME_WINDOW_PENDING'
         || error.code === 'MINIGAME_DISABLED'
         || MINIGAME_LOCK.test(text)
         || (error.stage === 'minigame' && UNCONFIRMED_RESULT.test(text))) {

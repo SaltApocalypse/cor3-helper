@@ -204,7 +204,7 @@ describe('JobStateReconciler', () => {
             jobs: [job('job-1', { alreadyTaken: true, canComplete: true })],
         });
 
-        expect((await made.store.get({ marketKey: 'home', jobId: 'job-1', resetAt: null }))?.status).toBe('ready-to-claim');
+        expect((await made.store.get({ marketKey: 'home', jobId: 'job-1', resetAt: null }))?.status).toBe('claiming');
         expect((await made.store.get({ marketKey: 'home', jobId: 'job-1', resetAt: resetA }))?.status).toBe('claiming');
     });
 

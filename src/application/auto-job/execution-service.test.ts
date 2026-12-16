@@ -240,7 +240,7 @@ describe('JobExecutionService', () => {
         if (!result.ok) {
             expect(result.error.code).toBe('MINIGAME_DISABLED');
             expect(result.error.retryable).toBe(false);
-            expect(result.error.lockExpiresAt).toBeTypeOf('number');
+            expect(result.error.lockExpiresAt).toBeUndefined();
         }
     });
 
@@ -459,7 +459,7 @@ describe('JobExecutionService', () => {
         expect(fake.calls).toEqual(['take', 'decrypt-file']);
     });
 
-    it('locks the job when an unsolved minigame window stays open', async () => {
+    it('defers the job when an unsolved minigame window stays open', async () => {
         const fake = actions();
         const waitForClose = vi.fn(async () => ({ ok: true as const, value: false }));
         const service = new JobExecutionService(fake.port, undefined, undefined, {
@@ -471,11 +471,27 @@ describe('JobExecutionService', () => {
         expect(waitForClose).toHaveBeenCalledTimes(1);
         expect(result.ok).toBe(false);
         if (!result.ok) {
-            expect(result.error.code).toBe('MINIGAME_FAILED');
+            expect(result.error.code).toBe('MINIGAME_WINDOW_PENDING');
             expect(result.error.stage).toBe('minigame');
-            expect(result.error.message).toContain('1/3');
-            expect(result.error.lockExpiresAt).toBeGreaterThan(Date.now());
+            expect(result.error.message).toContain('window is still open');
+            expect(result.error.lockExpiresAt).toBeUndefined();
+            expect(result.error.retryAt).toBeGreaterThan(Date.now());
         }
+    });
+
+    it('does not navigate or complete when the close check is disconnected', async () => {
+        const fake = actions();
+        const service = new JobExecutionService(fake.port, undefined, undefined, {
+            solve: async () => ({ ok: true, value: { kind: 'simple-decrypt', solved: true } }),
+            cancel: async () => ({ ok: true, value: undefined }),
+            waitForClose: async () => ({ ok: false, error: { code: 'GAME_DISCONNECTED', message: 'Disconnected' } }),
+        });
+        const result = await service.executeDetailed(job('File Decryption'));
+        expect(result).toMatchObject({
+            ok: false,
+            error: { code: 'MINIGAME_WINDOW_PENDING', message: 'Minigame window state is unconfirmed', retryAt: expect.any(Number) },
+        });
+        expect(fake.calls).toEqual(['take', 'decrypt-file']);
     });
 
     it('treats an undetected minigame as retryable, not success', async () => {
@@ -806,7 +822,7 @@ describe('JobExecutionService', () => {
         expect(solverCalls).toBe(1);
     });
 
-    it('extracts a minigame lock retry time from the game error', async () => {
+    it('uses lock text as a retry hint without inventing a server deadline', async () => {
         const fake = actions();
         fake.port.decryptFile = async () => ({
             ok: false as const,
@@ -819,8 +835,8 @@ describe('JobExecutionService', () => {
         const result = await service.executeDetailed(job('File Decryption'));
         expect(result.ok).toBe(false);
         if (!result.ok) {
-            expect(result.error.lockExpiresAt).toBeTypeOf('number');
-            expect(result.error.retryAt).toBeTypeOf('number');
+            expect(result.error.lockExpiresAt).toBeUndefined();
+            expect(result.error.retryAt).toBeGreaterThan(Date.now());
         }
     });
 

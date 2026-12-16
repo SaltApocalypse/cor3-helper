@@ -1,12 +1,14 @@
-import type { AutoFinishFailure, AutoFinishJobResult, AutoFinishLastRun, AutoFinishMarketResult, AutoFinishRunResult } from '../../../contracts/auto-finish.js';
+import type { AutoFinishFailure, AutoFinishJobResult, AutoFinishLastRun, AutoFinishMarketResult, AutoFinishRunResult, AutoFinishStopReason } from '../../../contracts/auto-finish.js';
 import type { AutoJobsSnapshot } from '../../../contracts/auto-jobs.js';
 import type { SettingsV1 } from '../../../contracts/storage.js';
 import { isServerlessJob, type JobOffer } from '../../../domains/jobs/model.js';
 import { jobIdentityKey } from '../../../contracts/jobs.js';
-import { JOB_MARKETS, type JobMarketDefinition } from '../../../domains/jobs/markets.js';
+import { JOB_MARKETS } from '../../../domains/jobs/markets.js';
 import { classifyJobFailure, type JobOutcome } from '../../../application/auto-job/outcome.js';
 import type { AutoJobProgress } from '../../../application/auto-job/queue.js';
 import { AUTO_FINISH_RETRY_ALARM } from './alarm-ids.js';
+import { nextRetryCheck, retryCheckAt } from './auto-finish-retry.js';
+import type { JobRetryCheck } from './job-locks.js';
 import { buildFinalMarkets, buildLiveMarkets, mergeFinalWithLive, recalcLiveMarkets } from './auto-finish-view.js';
 import { runDeferredRetryPass } from './auto-finish-deferred.js';
 import { logAutoFinishJobs } from './auto-finish-log.js';
@@ -27,6 +29,7 @@ export type { AutoFinishDeps, AutoFinishLiveRun, AutoFinishStatus, AutoJobsSink 
 
 /** Claim-only jobs may use a short-lived snapshot when their market failed. */
 const CLAIM_ONLY_CACHE_MAX_AGE_MS = 5 * 60_000;
+const RECHECK_DELAY_MS = 30_000;
 
 export class AutoFinishCoordinator {
     private running = false;
@@ -35,12 +38,17 @@ export class AutoFinishCoordinator {
     private last: AutoFinishLastRun | null = null;
     private nextRetryAt: number | null = null;
     private retryReason: string | null = null;
+    private retrySchedule = Promise.resolve();
+    private dueRunPending = false;
+    private firstRunTimer: ReturnType<typeof setTimeout> | null = null;
+    private recheckAt = 0;
     private live: AutoFinishLiveRun | null = null;
     private progress: AutoJobProgress | null = null;
     private completedResets: Readonly<Record<string, string>> = {};
     private legacyCompletedJobs: Readonly<Record<string, string>> = {};
     private completedJobsByMarket: MarketCompletedJobsState = EMPTY_MARKET_COMPLETED_JOBS;
     private cancelRequested = false;
+    private cancelReason: Exclude<AutoFinishStopReason, 'minigame'> | null = null;
     /** Stop the rest of this run once the game locks a minigame. */
     private minigameHalt = false;
     private autoJobs: AutoJobsSink | null = null;
@@ -97,8 +105,10 @@ export class AutoFinishCoordinator {
         return this.progress;
     }
 
-    requestCancel(): void {
-        if (this.running) this.cancelRequested = true;
+    requestCancel(reason: Exclude<AutoFinishStopReason, 'minigame'> = 'user'): void {
+        if (!this.running) return;
+        this.cancelRequested = true;
+        this.cancelReason ??= reason;
     }
 
     async restore(): Promise<void> {
@@ -126,6 +136,7 @@ export class AutoFinishCoordinator {
             });
         }
         await this.scheduleNextRefresh();
+        await this.refreshRetrySchedule();
     }
 
     async status(): Promise<AutoFinishStatus> {
@@ -143,6 +154,8 @@ export class AutoFinishCoordinator {
             last: this.last,
             progress: this.progress,
             nextRetryAt: this.nextRetryAt,
+            nextStartAt: current.autoFinishEnabled && !current.helperMode && this.deps.locks.finishStartAt !== null
+                ? Math.max(this.deps.locks.finishStartAt, this.recheckAt) : null,
             retryReason: this.retryReason,
             completedJobsByMarket: this.completedJobsByMarket,
             legacyCompletedJobs: this.legacyCompletedJobs,
@@ -153,19 +166,119 @@ export class AutoFinishCoordinator {
     }
 
     async enable(): Promise<SettingsV1> {
-        return this.deps.settings.update({ autoFinishEnabled: true });
+        const current = await this.deps.settings.get();
+        if (current.autoFinishEnabled) return current;
+        const next = await this.deps.settings.update({ autoFinishEnabled: true });
+        await this.onSettingsChanged(current, next);
+        return next;
     }
 
     async disable(): Promise<SettingsV1> {
-        this.requestCancel();
+        const current = await this.deps.settings.get();
         const next = await this.deps.settings.update({ autoFinishEnabled: false });
-        await this.deps.scheduler.clear(AUTO_FINISH_RETRY_ALARM);
+        await this.onSettingsChanged(current, next);
         void this.scheduleNextRefresh();
         return next;
     }
 
-    async cancel(): Promise<void> {
-        this.requestCancel();
+    async cancel(reason: 'user' | 'page-recovery' = 'user'): Promise<void> {
+        this.requestCancel(reason);
+    }
+
+    async onSettingsChanged(previous: SettingsV1, current: SettingsV1): Promise<void> {
+        if (!current.autoFinishEnabled || current.helperMode) {
+            this.requestCancel('disabled');
+            this.deps.locks.finishStartAt = null;
+        } else if (!previous.autoFinishEnabled || previous.helperMode) {
+            this.deps.locks.finishStartAt = this.now() + 5000;
+            this.recheckAt = 0;
+        }
+        await this.saveRetrySchedule();
+    }
+
+    dueMarketKeys(): ReadonlySet<string> {
+        return new Set(this.deps.locks.pendingChecks()
+            .filter(({ check }) => retryCheckAt(check) <= this.now())
+            .map(({ marketKey }) => marketKey));
+    }
+
+    async refreshRetrySchedule(): Promise<void> {
+        this.retrySchedule = this.retrySchedule.catch(() => undefined).then(async () => {
+            const current = await this.deps.settings.get();
+            const enabled = current.autoFinishEnabled && !current.helperMode;
+            const first = enabled ? this.deps.locks.finishStartAt : null;
+            if (this.firstRunTimer !== null) {
+                clearTimeout(this.firstRunTimer);
+                this.firstRunTimer = null;
+            }
+            if (first !== null && this.recheckAt <= first && first > this.now()) {
+                // The alarm is durable; this timer keeps the initial countdown
+                // responsive on Chrome versions that delay short alarms.
+                this.firstRunTimer = setTimeout(() => {
+                    this.firstRunTimer = null;
+                    void this.runDue().catch((error: unknown) => this.deps.logger.warn('auto-finish', 'Initial market check failed', {
+                        message: error instanceof Error ? error.message : String(error),
+                    }));
+                }, first - this.now());
+            }
+            const retry = enabled ? nextRetryCheck(this.deps.locks.pendingChecks().map(({ check }) => check), this.recheckAt) : null;
+            this.nextRetryAt = retry?.at ?? null;
+            this.retryReason = retry?.reason ?? null;
+            const when = Math.min(first === null ? Infinity : Math.max(first, this.recheckAt), this.nextRetryAt ?? Infinity);
+            this.deps.events.publish('auto.finish.schedule');
+            if (!Number.isFinite(when)) {
+                await this.deps.scheduler.clear(AUTO_FINISH_RETRY_ALARM);
+                return;
+            }
+            const existing = await this.deps.scheduler.get(AUTO_FINISH_RETRY_ALARM).catch(() => null);
+            if (existing?.scheduledTime === when && when > this.now()) return;
+            this.deps.scheduler.create(AUTO_FINISH_RETRY_ALARM, { when: Math.max(when, this.now() + 1000) });
+            this.deps.logger.debug('auto-finish', 'Scheduled automatic market check', { when, retryReason: this.retryReason });
+        });
+        await this.retrySchedule;
+    }
+
+    private async saveRetrySchedule(): Promise<void> {
+        try {
+            await this.deps.locks.persist('idle');
+        } catch (error) {
+            this.deps.logger.warn('auto-finish', 'Could not save the market retry plan', {
+                message: error instanceof Error ? error.message : String(error),
+            });
+        }
+        await this.refreshRetrySchedule();
+    }
+
+    async runDue(): Promise<void> {
+        if (this.dueRunPending) return;
+        this.dueRunPending = true;
+        try {
+            const result = await this.runExclusive('auto-finish-due', { trigger: 'due' });
+            if (!result.ok && result.error.code !== 'AUTO_FINISH_DISABLED') {
+                this.deps.logger.warn('auto-finish', 'Automatic market check deferred', { code: result.error.code });
+            }
+        } finally {
+            this.dueRunPending = false;
+            // Unavailable pages and partial reads must leave a future alarm.
+            const first = this.deps.locks.finishStartAt;
+            this.recheckAt = (first !== null && first <= this.now()) || this.dueMarketKeys().size > 0
+                ? this.now() + RECHECK_DELAY_MS : 0;
+            await this.refreshRetrySchedule();
+        }
+    }
+
+    async pageReady(): Promise<void> {
+        this.recheckAt = 0;
+        await this.refreshRetrySchedule();
+    }
+
+    private async maintenanceUntil(serverId: string | null): Promise<number | null> {
+        if (serverId === null) return null;
+        const snapshot = await this.deps.snapshots.get();
+        if (!snapshot.ok) return null;
+        const endsAt = [...snapshot.value.servers.values()].find((server) => server.id === serverId)?.maintenance.endsAt;
+        const until = endsAt ? Date.parse(endsAt) : NaN;
+        return Number.isFinite(until) && until > this.now() ? until : null;
     }
 
     /**
@@ -261,6 +374,7 @@ export class AutoFinishCoordinator {
     /** Used by direct bridge entries (manual job.complete) before any command. */
     async isCompletionBlocked(marketKey: string, jobId: string, resetAt: string | null): Promise<boolean> {
         const barrier = await this.loadCompletionBarrier();
+        if (resetAt !== null && await this.deps.completions.getCompletion(marketKey, jobId) === resetAt) return true;
         return this.matchesCompletionBarrier(barrier, { marketKey, id: jobId } as JobOffer, resetAt);
     }
 
@@ -454,10 +568,33 @@ export class AutoFinishCoordinator {
     }
 
     async runExclusive(owner: string, options: AutoFinishRunOptions = {}): Promise<{ readonly ok: true; readonly value: AutoFinishRunResult } | { readonly ok: false; readonly error: { readonly code: string; readonly message: string } }> {
-        const helperMode = (await this.deps.settings.get()).helperMode;
-        if (helperMode) return { ok: false, error: { code: 'HELPER_MODE', message: 'Disable Helper Mode in Settings before starting automation' } };
-        const result = await this.deps.networkOps.enqueue({ owner, reason: 'auto-jobs', priority: options.forceRefresh ? 80 : 50 }, async () => {
-            const finished = await this.run(owner, options);
+        const trigger = options.trigger ?? 'manual';
+        if ((await this.deps.settings.get()).helperMode) {
+            return { ok: false, error: { code: 'HELPER_MODE', message: 'Disable Helper Mode in Settings before starting automation' } };
+        }
+        const result = await this.deps.networkOps.enqueue<AutoFinishRunResult, { code: string; message: string }>({ owner, reason: 'auto-jobs', priority: options.forceRefresh ? 80 : 50 }, async () => {
+            const settings = await this.deps.settings.get();
+            if (settings.helperMode) return { ok: false as const, error: { code: 'HELPER_MODE', message: 'Disable Helper Mode in Settings before starting automation' } };
+            if (trigger !== 'manual' && !settings.autoFinishEnabled) {
+                return { ok: false as const, error: { code: 'AUTO_FINISH_DISABLED', message: 'Auto Finish is disabled' } };
+            }
+            let markets = options.markets;
+            if (trigger === 'due') {
+                const first = this.deps.locks.finishStartAt;
+                if (first === null || first > this.now()) {
+                    const due = this.dueMarketKeys();
+                    if (due.size === 0) return { ok: true as const, value: { jobs: 0, done: 0, failed: 0, stopped: false, markets: [], failures: [] } };
+                    markets = JOB_MARKETS.filter((market) => due.has(market.key));
+                }
+            }
+            if (this.deps.canUseGamePage && !await this.deps.canUseGamePage()) {
+                return { ok: false as const, error: { code: 'GAME_PAGE_WAITING', message: 'Waiting for an available game page or for the minigame to close' } };
+            }
+            const latest = await this.deps.settings.get();
+            if (latest.helperMode || (trigger !== 'manual' && !latest.autoFinishEnabled)) {
+                return { ok: false as const, error: { code: 'AUTO_FINISH_DISABLED', message: 'Auto Finish is disabled' } };
+            }
+            const finished = await this.run(owner, { ...options, trigger, ...(markets ? { markets } : {}) });
             if ('busy' in finished) {
                 return { ok: false as const, error: { code: 'AUTO_FINISH_BUSY', message: 'Auto Finish is already running' } };
             }
@@ -467,7 +604,7 @@ export class AutoFinishCoordinator {
         // `networkOps.enqueue` already returns the callback's Result. Do not
         // unwrap `result.value` again: doing so made every successful run look
         // like "Auto Finish returned no result".
-        return result as { readonly ok: true; readonly value: AutoFinishRunResult };
+        return result;
     }
 
     async run(
@@ -476,169 +613,29 @@ export class AutoFinishCoordinator {
         prefetched?: { readonly jobs: readonly JobOffer[]; readonly markets: readonly JobMarketSyncEntry[] },
     ): Promise<AutoFinishRunResult | { readonly busy: true }> {
         if (this.running) return { busy: true };
-        if (prefetched && shouldUsePrefetched(options, prefetched)) {
-            const preSettings = await this.deps.settings.get();
-            const preStored = await this.deps.store.get();
-            const preState = resolveAutoFinishRunState(options, preStored);
-            if (options.clearLocalState === true) await this.clearCompletedByMarket();
-            const preLoaded = await this.loadCompletedByMarket('prefetch');
-            if (!preLoaded.ok) throw new Error('Market-scoped completion state is unavailable');
-            const preCompletedByMarket = preLoaded.state;
-            const preAllowed = new Set(preSettings.autoCompleteJobTypes);
-            const preResets = new Map<string, string>();
-            for (const market of prefetched.markets) {
-                if (market.ok && typeof market.resetAt === 'string' && market.resetAt.length > 0) {
-                    preResets.set(market.marketKey, market.resetAt);
-                }
-            }
-            // A fresh claimable row proves the reward is still unclaimed, even
-            // when the previous Complete was unconfirmed. Release the unsafe
-            // latch on every run, not only on an explicit force refresh, or a
-            // timed-out Complete strands a claimable job until the reset.
-            await this.releaseClaimableCompletionBarriers(prefetched.jobs, preResets);
-            const preUnconfirmed = await this.loadCompletionBarrier();
-            if (preState.clearAttempts) this.deps.locks.clearAttempts();
-            if (preState.clearLocks) this.deps.locks.clearLocks();
-            const preJobs = this.withCachedClaimOnly(prefetched).jobs;
-            const preRunnable = preJobs.filter((job) => {
-                const resetAt = preResets.get(job.marketKey) ?? null;
-                if (this.matchesCompletionBarrier(preUnconfirmed, job, resetAt)) return false;
-                // The completion sidecar is authoritative even for a stale
-                // claim-only row. Never re-complete a job already recorded for
-                // this market reset.
-                if (isCompletedForMarketReset(preCompletedByMarket, job.marketKey, job.id, resetAt)) return false;
-                // A taken job that is already claimable only needs
-                // `job.complete`; it does not need a target server or an
-                // enabled job type, and a stale minigame lock must not strand
-                // it as claimable.
-                if (job.alreadyTaken && job.canComplete) {
-                    this.deps.locks.deleteLock(job.marketKey, job.id);
-                    return true;
-                }
-                if (job.serverId === null && !isServerlessJob(job.type)) return false;
-                if (!preAllowed.has(job.type)) return false;
-                if (this.deps.locks.isRetryExhausted(job.marketKey, job.id)) return false;
-                if (this.deps.locks.isLocked(job.marketKey, job.id)) return false;
-                return true;
-            });
-            if (preRunnable.length === 0) {
-                const preRunnableIds = new Set(preRunnable.map((job) => jobIdentityKey(job.marketKey, job.id)));
-                const preSkipped = { noServer: 0, typeDisabled: 0, locked: 0, retryExhausted: 0, completed: 0, completionUnknown: 0 };
-                const preBlocked: Array<{ jobId: string; name: string; marketKey: string; reason: string; lockExpiresAt?: number; resetAt?: string }> = [];
-                for (const job of preJobs) {
-                    if (preRunnableIds.has(jobIdentityKey(job.marketKey, job.id))) continue;
-                    const resetAt = preResets.get(job.marketKey) ?? null;
-                    if (this.matchesCompletionBarrier(preUnconfirmed, job, resetAt)) {
-                        preSkipped.completionUnknown += 1;
-                        preBlocked.push({ jobId: job.id, name: job.name, marketKey: job.marketKey, reason: 'completion-unknown', ...(resetAt ? { resetAt } : {}) });
-                    } else if (job.serverId === null && !isServerlessJob(job.type)) {
-                        preSkipped.noServer += 1;
-                        preBlocked.push({ jobId: job.id, name: job.name, marketKey: job.marketKey, reason: 'no-server' });
-                    } else if (!preAllowed.has(job.type)) {
-                        preSkipped.typeDisabled += 1;
-                        preBlocked.push({ jobId: job.id, name: job.name, marketKey: job.marketKey, reason: 'type-disabled' });
-                    } else if (this.deps.locks.isLocked(job.marketKey, job.id)) {
-                        preSkipped.locked += 1;
-                        const lockUntil = this.deps.locks.lockUntil(job.marketKey, job.id);
-                        preBlocked.push({
-                            jobId: job.id,
-                            name: job.name,
-                            marketKey: job.marketKey,
-                            reason: 'minigame-lock',
-                            ...(lockUntil !== undefined ? { lockExpiresAt: lockUntil } : {}),
-                        });
-                    } else if (this.deps.locks.isRetryExhausted(job.marketKey, job.id)) {
-                        preSkipped.retryExhausted += 1;
-                        preBlocked.push({ jobId: job.id, name: job.name, marketKey: job.marketKey, reason: 'retry-exhausted' });
-                    } else {
-                        preSkipped.completed += 1;
-                        preBlocked.push({ jobId: job.id, name: job.name, marketKey: job.marketKey, reason: 'completed', ...(resetAt ? { resetAt } : {}) });
-                    }
-                }
-                this.deps.logger.info('auto-jobs', preJobs.length === 0 ? 'Auto Finish: no jobs to run' : 'Auto Finish selection skipped every job', {
-                    jobs: preJobs.length,
-                    allowedTypes: [...preAllowed],
-                    completedJobs: Object.values(preCompletedByMarket.byMarket).reduce((sum, jobs) => sum + Object.keys(jobs).length, 0),
-                    skipped: preSkipped,
-                    blocked: preBlocked.slice(0, 10),
-                });
-                // Even when nothing can run, publish a persisted report. Without
-                // it the UI kept the previous run's statuses and showed newly
-                // claimable jobs with no tag at all.
-                const markets = this.mergePreviousMarkets(buildLiveMarkets({ jobs: preJobs, markets: prefetched.markets }, preRunnable, preAllowed, this.deps.locks, this.now(), {
-                    completedJobsByMarket: preCompletedByMarket,
-                    resetByMarket: preResets,
-                }));
-                const totalRetry = markets.reduce((sum, market) => sum + (market.retry ?? 0), 0);
-                const totalSkipped = markets.reduce((sum, market) => sum + (market.skipped ?? 0), 0);
-                const totalExpired = markets.reduce((sum, market) => sum + (market.expired ?? 0), 0);
-                const retryFailuresForSchedule = markets
-                    .flatMap((market) => market.jobs ?? [])
-                    .filter((job) => job.status === 'retry' || job.lockExpiresAt !== undefined || job.retryAt !== undefined)
-                    .map((job) => ({
-                        jobId: job.jobId,
-                        name: job.name,
-                        serverName: job.serverName,
-                        code: job.code ?? 'RETRY',
-                        message: job.error ?? 'Retry scheduled',
-                        ...(job.retryAt !== undefined ? { retryAt: job.retryAt } : {}),
-                        ...(job.lockExpiresAt !== undefined ? { lockExpiresAt: job.lockExpiresAt } : {}),
-                    }));
-                const runId = `auto-finish-${this.now()}`;
-                this.deps.runLogs.add(runId, 'info', 'auto-jobs', `Selection blocked ${preJobs.length} job(s)`, {
-                    skipped: preSkipped,
-                    blocked: preBlocked.slice(0, 10),
-                });
-                const finalized = await finalizeAutoFinish(this.finalizeDeps(), {
-                    runId,
-                    owner,
-                    syncedJobs: prefetched.jobs.length,
-                    markets,
-                    failures: [],
-                    retryEntries: [],
-                    retryFailuresForSchedule,
-                    completedResets: preState.completedResets,
-                    completedJobs: preState.completedJobs,
-                    runDoneCount: 0,
-                    runnableCount: 0,
-                    totalRetry,
-                    totalSkipped,
-                    totalExpired,
-                    stopped: false,
-                    currentSettings: preSettings,
-                    cancelRequested: () => false,
-                    dismiss: false,
-                });
-                this.last = finalized.last;
-                this.completedResets = finalized.completedResets;
-                this.legacyCompletedJobs = finalized.completedJobs;
-                if (finalized.completionStateAvailable) this.applyCompletedByMarket(finalized.completedJobsByMarket);
-                else this.completionsStatus = 'unavailable';
-                this.nextRetryAt = finalized.nextRetryAt;
-                this.retryReason = finalized.retryReason;
-                this.deps.locks.pruneExpiredLocks();
-                void this.deps.locks.persist('idle');
-                return finalized.result;
-            }
-        }
         this.running = true;
         this.cancelRequested = false;
+        this.cancelReason = null;
         this.minigameHalt = false;
-        this.nextRetryAt = null;
-        this.retryReason = null;
         const runId = `auto-finish-${this.now()}`;
         this.live = { runId, startedAt: this.now(), markets: [] };
         this.broadcastLive();
         this.deps.runLogs.add(runId, 'info', 'auto-jobs', `Run started (owner: ${owner}, forceRefresh: ${options.forceRefresh === true}, retryFailed: ${options.retryFailed === true})`, { runId, owner, options });
-        await this.deps.scheduler.clear(AUTO_FINISH_RETRY_ALARM);
         try {
             const synced = prefetched && shouldUsePrefetched(options, prefetched)
                 ? prefetched
                 : await this.deps.markets.syncAll(
                     owner,
                     'auto-finish',
-                    owner === 'auto-finish-retry' ? this.retryMarkets() : undefined,
+                    options.markets,
+                    undefined,
+                    () => this.cancelRequested,
                 );
+            if (synced.markets.length > 0 && synced.markets.every((market) => market.ok && !market.stale)
+                && this.deps.locks.finishStartAt !== null
+                && (this.deps.locks.finishStartAt <= this.now() || options.forceRefresh === true)) {
+                this.deps.locks.finishStartAt = null;
+            }
             const runJobs = this.withCachedClaimOnly(synced).jobs;
             this.publishSnapshot({ at: this.now(), jobs: synced.jobs, markets: synced.markets });
             this.deps.runLogs.add(runId, 'info', 'auto-jobs', `Synced ${synced.jobs.length} job(s) from ${synced.markets.filter((market) => market.ok).length} market(s)`, {
@@ -646,6 +643,9 @@ export class AutoFinishCoordinator {
                 markets: synced.markets.filter((market) => market.ok).map((market) => market.marketKey),
             });
             const currentSettings = await this.deps.settings.get();
+            if (currentSettings.helperMode || (options.trigger && options.trigger !== 'manual' && !currentSettings.autoFinishEnabled)) {
+                this.requestCancel('disabled');
+            }
             const allowedTypes = new Set(currentSettings.autoCompleteJobTypes);
             const stored = await this.deps.store.get();
             const state = resolveAutoFinishRunState(options, stored);
@@ -668,6 +668,17 @@ export class AutoFinishCoordinator {
             if (state.clearAttempts) this.deps.locks.clearAttempts();
             if (state.clearLocks) this.deps.locks.clearLocks();
             this.deps.locks.reconcileResets(resetByMarket);
+            const observedMarkets = new Set(synced.markets.filter((market) => market.ok && !market.stale).map((market) => market.marketKey));
+            const observedJobs = new Map(synced.jobs.map((job) => [jobIdentityKey(job.marketKey, job.id), job]));
+            for (const { marketKey, jobId, check } of this.deps.locks.pendingChecks()) {
+                if (!observedMarkets.has(marketKey) || check.until > this.now()) continue;
+                const job = observedJobs.get(jobIdentityKey(marketKey, jobId));
+                if (!job || (!job.canComplete && !allowedTypes.has(job.type))
+                    || this.matchesCompletionBarrier(unconfirmed, job, resetByMarket.get(marketKey) ?? null)
+                    || isCompletedForMarketReset(completedByMarket, marketKey, jobId, resetByMarket.get(marketKey) ?? null)) {
+                    this.deps.locks.deleteCheck(marketKey, jobId);
+                }
+            }
             const runnable = runJobs.filter((job) => {
                 const resetAt = resetByMarket.get(job.marketKey) ?? null;
                 if (this.matchesCompletionBarrier(unconfirmed, job, resetAt)) return false;
@@ -678,14 +689,14 @@ export class AutoFinishCoordinator {
                 // Claim-only jobs bypass locks, server/type checks and the
                 // retry/completion budgets: the decryption/minigame is already
                 // finished, only completion remains.
-                if (job.alreadyTaken && job.canComplete) {
-                    this.deps.locks.deleteLock(job.marketKey, job.id);
-                    return true;
-                }
+                const pending = this.deps.locks.checkFor(job.marketKey, job.id);
+                const waiting = pending !== undefined && pending.until > this.now();
+                if (job.alreadyTaken && job.canComplete) return !(waiting && pending.claimOnly);
                 if (job.serverId === null && !isServerlessJob(job.type)) return false;
                 if (!allowedTypes.has(job.type)) return false;
                 if (this.deps.locks.isRetryExhausted(job.marketKey, job.id)) return false;
                 if (this.deps.locks.isLocked(job.marketKey, job.id)) return false;
+                if (waiting) return false;
                 return true;
             });
             const runnableIds = new Set(runnable.map((job) => jobIdentityKey(job.marketKey, job.id)));
@@ -696,7 +707,7 @@ export class AutoFinishCoordinator {
                 if (this.matchesCompletionBarrier(unconfirmed, job, resetAt)) skipped.completionUnknown += 1;
                 else if (!job.serverId && !isServerlessJob(job.type)) skipped.noServer += 1;
                 else if (!allowedTypes.has(job.type)) skipped.typeDisabled += 1;
-                else if (this.deps.locks.isLocked(job.marketKey, job.id)) skipped.locked += 1;
+                else if (this.deps.locks.isLocked(job.marketKey, job.id) || (this.deps.locks.checkFor(job.marketKey, job.id)?.until ?? 0) > this.now()) skipped.locked += 1;
                 else if (this.deps.locks.isRetryExhausted(job.marketKey, job.id)) skipped.retryExhausted += 1;
                 else skipped.completed += 1;
             }
@@ -712,6 +723,10 @@ export class AutoFinishCoordinator {
                         const lockUntil = this.deps.locks.lockUntil(job.marketKey, job.id);
                         if (lockUntil !== undefined && lockUntil > this.now()) {
                             return { jobId: job.id, name: job.name, marketKey: job.marketKey, reason: 'minigame-lock', lockExpiresAt: lockUntil };
+                        }
+                        const pending = this.deps.locks.checkFor(job.marketKey, job.id);
+                        if (pending && pending.until > this.now()) {
+                            return { jobId: job.id, name: job.name, marketKey: job.marketKey, reason: pending.reason, retryAt: pending.until };
                         }
                         if (this.deps.locks.isRetryExhausted(job.marketKey, job.id)) {
                             return { jobId: job.id, name: job.name, marketKey: job.marketKey, reason: 'retry-exhausted' };
@@ -738,13 +753,14 @@ export class AutoFinishCoordinator {
                 })),
             };
             this.broadcastLive();
-            const priority = await buildServerPriority(this.deps.snapshots);
+            const priority = runnable.length > 0 ? await buildServerPriority(this.deps.snapshots) : () => 0;
             this.progress = null;
             const completedMarketIds = new Set<string>();
+            const shouldStop = () => this.cancelRequested || this.minigameHalt || this.deps.gamePageUnavailable?.() === true;
             const runQueue = (jobs: readonly JobOffer[]) => this.deps.queue.run(jobs, {
                 owner,
                 serverPriority: priority,
-                shouldStop: () => this.cancelRequested || this.minigameHalt,
+                shouldStop,
                 betweenJobs: () => this.humanDelay(2000, 3500),
                 onProgress: (progress) => {
                     this.progress = progress;
@@ -759,6 +775,7 @@ export class AutoFinishCoordinator {
                 onJobResult: (job, jobResult) => {
                     if (jobResult.ok) {
                         this.deps.locks.deleteLock(job.marketKey, job.id);
+                        this.deps.locks.deleteCheck(job.marketKey, job.id);
                         void this.deps.locks.persist('running');
                         this.updateLiveJob(job.marketKey, job.id, { status: 'done' });
                         this.deps.runLogs.add(runId, 'info', 'auto-jobs', `Completed ${jobLocation(job.name, job.serverName)}`, { jobId: job.id, marketKey: job.marketKey });
@@ -774,6 +791,7 @@ export class AutoFinishCoordinator {
                                 job.id,
                                 jobError.lockExpiresAt,
                                 resetByMarket.get(job.marketKey) ?? null,
+                                !this.cancelRequested,
                             );
                             void this.deps.locks.persist('running');
                             // The lock is minigame-wide, not file-specific.
@@ -781,6 +799,7 @@ export class AutoFinishCoordinator {
                             // abandoning the room a second time.
                             if (jobError.stage === 'minigame') this.minigameHalt = true;
                         }
+                        if (jobError.detailCode === 'MINIGAME_WINDOW_PENDING') this.minigameHalt = true;
                         const outcome = classifyJobFailure({
                             code: jobError.code,
                             ...(jobError.detailCode !== undefined ? { detailCode: jobError.detailCode } : {}),
@@ -802,13 +821,13 @@ export class AutoFinishCoordinator {
                     }
                 },
             });
-            const result = await runQueue(runnable);
+            const result = runnable.length > 0 ? await runQueue(runnable) : { done: [], failed: [], stopped: this.cancelRequested };
             const deferredOutcome = await runDeferredRetryPass({
                 owner,
                 runId,
                 done: result.done,
                 failed: result.failed,
-                cancelRequested: () => result.stopped || this.cancelRequested || this.minigameHalt,
+                cancelRequested: () => result.stopped || shouldStop(),
                 markets: this.deps.markets,
                 publishSnapshot: (update) => this.publishSnapshot(update),
                 runQueue,
@@ -838,10 +857,49 @@ export class AutoFinishCoordinator {
                 const resetAt = resetByMarket.get(entry.job.marketKey) ?? null;
                 this.deps.locks.recordRetry(entry.job.marketKey, entry.job.id, resetAt);
             }
-            await this.deps.history.record(runDone, terminalEntries, retryEntries);
+            for (const entry of effectiveFailed) {
+                const { marketKey, id } = entry.job;
+                const outcome = outcomes.get(jobIdentityKey(marketKey, id));
+                if (this.cancelRequested) continue;
+                if (outcome?.status !== 'retry') {
+                    this.deps.locks.deleteCheck(marketKey, id);
+                    continue;
+                }
+                if ((entry.error.lockExpiresAt ?? 0) > this.now()) continue;
+                const maintenance = outcome.reason === 'maintenance' ? await this.maintenanceUntil(entry.job.serverId) : null;
+                let reason: JobRetryCheck['reason'] = 'job retry';
+                if (outcome.reason === 'maintenance') reason = 'maintenance';
+                if (outcome.reason === 'minigame-window') reason = 'minigame window';
+                this.deps.locks.setCheck(marketKey, id, {
+                    until: entry.error.retryAt ?? maintenance ?? this.now() + 10 * 60_000,
+                    resetAt: resetByMarket.get(marketKey) ?? null,
+                    reason,
+                    ...(entry.error.stage === 'complete' || (entry.job.alreadyTaken && entry.job.canComplete) ? { claimOnly: true } : {}),
+                });
+            }
+            if (this.minigameHalt && !this.cancelRequested) {
+                const halted = effectiveFailed.find(({ error }) => error.detailCode === 'MINIGAME_WINDOW_PENDING'
+                    || (error.stage === 'minigame' && error.lockExpiresAt !== undefined));
+                const resumeAt = halted?.error.retryAt ?? this.now() + RECHECK_DELAY_MS;
+                const failedIds = new Set(effectiveFailed.map(({ job }) => jobIdentityKey(job.marketKey, job.id)));
+                for (const job of runnable) {
+                    const key = jobIdentityKey(job.marketKey, job.id);
+                    if (failedIds.has(key) || doneIds.has(key)) continue;
+                    this.deps.locks.setCheck(job.marketKey, job.id, {
+                        until: resumeAt,
+                        resetAt: resetByMarket.get(job.marketKey) ?? null,
+                        reason: halted?.error.lockExpiresAt !== undefined ? 'job retry' : 'minigame window',
+                    });
+                }
+            }
+            for (const job of runDone) {
+                this.deps.locks.deleteLock(job.marketKey, job.id);
+                this.deps.locks.deleteCheck(job.marketKey, job.id);
+            }
+            if (runnable.length > 0) await this.deps.history.record(runDone, terminalEntries, retryEntries);
             this.deps.locks.pruneExpiredLocks();
-            void this.deps.locks.persist('idle');
             for (const [index, marketId] of [...completedMarketIds].entries()) {
+                if (this.deps.gamePageUnavailable?.()) break;
                 await this.deps.markets.refreshCachedOptions(marketId);
                 if (index < completedMarketIds.size - 1) await this.humanDelay(350, 700);
             }
@@ -862,24 +920,6 @@ export class AutoFinishCoordinator {
             });
 
             const failures: AutoFinishFailure[] = terminalEntries.map(failureOf);
-            const retryFailuresForSchedule: AutoFinishFailure[] = retryEntries.map(failureOf);
-            // Jobs skipped by a per-job minigame lock are not part of
-            // `retryEntries`, but they still need a wake-up when the lock
-            // expires instead of waiting for the next market reset.
-            for (const job of synced.jobs) {
-                const until = this.deps.locks.lockUntil(job.marketKey, job.id);
-                if (until === undefined || until <= this.now()) continue;
-                if (retryFailuresForSchedule.some((entry) => entry.marketKey === job.marketKey && entry.jobId === job.id)) continue;
-                retryFailuresForSchedule.push({
-                    jobId: job.id,
-                    name: job.name,
-                    serverName: job.serverName,
-                    marketKey: job.marketKey,
-                    code: 'MINIGAME_FAILED',
-                    message: 'Minigame is locked',
-                    lockExpiresAt: until,
-                });
-            }
             if (this.live) markets = mergeFinalWithLive(markets, this.live.markets);
             logAutoFinishJobs({
                 runId,
@@ -904,14 +944,13 @@ export class AutoFinishCoordinator {
                 stopped: result.stopped,
             });
             this.live = null;
+            const stopReason = this.cancelReason ?? (this.deps.gamePageUnavailable?.() ? 'page-recovery' : this.minigameHalt ? 'minigame' : undefined);
             const finalized = await finalizeAutoFinish(this.finalizeDeps(), {
                 runId,
                 owner,
                 syncedJobs: runJobs.length,
                 markets,
                 failures,
-                retryEntries,
-                retryFailuresForSchedule,
                 completedResets,
                 completedJobs: legacyCompletedJobs,
                 runDoneCount: runDone.length,
@@ -919,7 +958,9 @@ export class AutoFinishCoordinator {
                 totalRetry,
                 totalSkipped,
                 totalExpired,
-                stopped: result.stopped,
+                stopped: result.stopped || stopReason !== undefined,
+                ...(stopReason ? { stopReason } : {}),
+                dismiss: runnable.length > 0,
                 currentSettings,
                 cancelRequested: () => this.cancelRequested,
             });
@@ -928,15 +969,15 @@ export class AutoFinishCoordinator {
             this.legacyCompletedJobs = finalized.completedJobs;
             if (finalized.completionStateAvailable) this.applyCompletedByMarket(finalized.completedJobsByMarket);
             else this.completionsStatus = 'unavailable';
-            this.nextRetryAt = finalized.nextRetryAt;
-            this.retryReason = finalized.retryReason;
             return finalized.result;
         } finally {
             this.progress = null;
             this.live = null;
             this.cancelRequested = false;
+            this.cancelReason = null;
             this.minigameHalt = false;
             this.running = false;
+            await this.saveRetrySchedule();
         }
     }
 
@@ -977,20 +1018,6 @@ export class AutoFinishCoordinator {
         if (previous.length === 0) return [...markets];
         const seen = new Set(markets.map((market) => market.marketKey));
         return [...markets, ...previous.filter((market) => !seen.has(market.marketKey))];
-    }
-
-    /** Markets that still have retryable work; the retry alarm refreshes only these. */
-    private retryMarkets(): readonly JobMarketDefinition[] | undefined {
-        const last = this.last;
-        if (!last) return undefined;
-        const keys = new Set<string>();
-        for (const market of last.markets) {
-            for (const job of market.jobs ?? []) {
-                if (job.status === 'retry') keys.add(market.marketKey);
-            }
-        }
-        if (keys.size === 0) return undefined;
-        return JOB_MARKETS.filter((market) => keys.has(market.key));
     }
 
     private async readCompletedByMarket(): Promise<
@@ -1051,9 +1078,6 @@ export class AutoFinishCoordinator {
             completions: this.deps.completions,
             events: this.deps.events,
             runLogs: this.deps.runLogs,
-            settings: this.deps.settings,
-            scheduler: this.deps.scheduler,
-            snapshots: this.deps.snapshots,
             autoJobs: this.autoJobs!,
             now: () => this.now(),
             onPersisted: (

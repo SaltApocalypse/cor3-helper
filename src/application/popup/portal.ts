@@ -403,6 +403,7 @@ export interface AutoFinishStatus {
     readonly last: AutoFinishLastRun | null;
     readonly progress: JobQueueProgress | null;
     readonly nextRetryAt: number | null;
+    readonly nextStartAt?: number | null;
     readonly retryReason: string | null;
     /** Authoritative market-scoped completion state. */
     readonly completedJobsByMarket: MarketCompletedJobsState;

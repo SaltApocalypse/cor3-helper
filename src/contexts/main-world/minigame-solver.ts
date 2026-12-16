@@ -622,12 +622,19 @@ export function minigameSnapshot(): { readonly kind: MinigameKind | null; readon
 
 /** Wait for the game to close the minigame window (round finished or game aborted). */
 export async function waitForMinigameClose(timeoutMs = 30_000): Promise<boolean> {
-    const deadline = Date.now() + timeoutMs;
-    while (Date.now() < deadline) {
-        if (detectMinigameKind() === null) return true;
-        await sleep(150);
-    }
-    return detectMinigameKind() === null;
+    if (detectMinigameKind() === null) return true;
+    return new Promise((resolve) => {
+        const finish = (closed: boolean): void => {
+            observer.disconnect();
+            clearTimeout(timer);
+            resolve(closed);
+        };
+        const observer = new MutationObserver(() => {
+            if (detectMinigameKind() === null) finish(true);
+        });
+        const timer = setTimeout(() => finish(detectMinigameKind() === null), timeoutMs);
+        observer.observe(document.documentElement, { childList: true, subtree: true });
+    });
 }
 
 export async function solveMinigame(
@@ -675,7 +682,7 @@ export async function solveMinigame(
         id: ++sessionCounter,
         source,
         startedAt: started,
-        hardDeadline: started + timeoutMs + 5_000,
+        hardDeadline: started + Math.max(timeoutMs, 120_000) + 5_000,
         abort: false,
         revoked: false,
         ...(requestId !== undefined ? { requestId } : {}),

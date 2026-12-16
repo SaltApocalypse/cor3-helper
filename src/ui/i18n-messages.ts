@@ -700,6 +700,7 @@ export const ZH_MESSAGES: Readonly<Record<string, string>> = {
     'Cancellation requested': '已请求取消',
     'Auto Jobs running...': '自动任务运行中...',
     'Auto Jobs stopped.': '自动任务已停止。',
+    'Auto Jobs paused for a minigame.': '自动任务已暂停，等待小游戏复查。',
     'Auto Jobs complete.': '自动任务完成。',
     'Auto Jobs status failed: {message}': '自动任务状态获取失败：{message}',
     'Auto Jobs status failed': '自动任务状态获取失败',

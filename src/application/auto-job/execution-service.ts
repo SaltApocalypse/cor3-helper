@@ -23,11 +23,10 @@ const SOLVER_HANDOFF_INTERVAL_MS = 3_000;
  * 60 second budget. The bridge itself still times out at 190 s.
  */
 const MINIGAME_SOLVE_TIMEOUT_MS = 90_000;
-/** Game-side penalty after leaving an ICE Wall room open. */
-const MINIGAME_ABANDON_LOCK_MS = 20 * 60_000;
+const MINIGAME_RECHECK_MS = 30_000;
 const UNCONFIRMED_COMPLETE_CODES = new Set(['GAME_TIMEOUT', 'GAME_NO_SOCKET', 'JOB_COMMAND_FAILED', 'JOB_ACTION_FAILED', 'GAME_DISCONNECTED', 'GAME_SOCKET_CLOSED']);
 // Only locally-generated pre-send failures are provably safe to retry.
-const EXPLICIT_COMPLETE_CODES = new Set(['NO_COR3_TAB', 'INVALID_JOB']);
+const EXPLICIT_COMPLETE_CODES = new Set(['NO_COR3_TAB', 'INVALID_JOB', 'GAME_PAGE_CHANGED', 'GAME_NOT_SENT']);
 
 /** Bounded verification retries for a transient market/Complete rejection. */
 const TRANSIENT_COMPLETE_RETRY_ATTEMPTS = 2;
@@ -85,12 +84,14 @@ export type JobExecutionErrorCode =
     | 'UNSUPPORTED_JOB_TYPE'
     | 'MINIGAME_REQUIRED'
     | 'MINIGAME_FAILED'
+    | 'MINIGAME_WINDOW_PENDING'
     | 'MINIGAME_DISABLED'
     | 'DECRYPT_POWER_INSUFFICIENT'
     | 'FILE_NOT_FOUND'
     | 'ACTION_FAILED'
     | 'PREFLIGHT_FAILED'
     | 'JOB_CANCELLED'
+    | 'COMPLETE_INTENT_UNAVAILABLE'
     | 'COMPLETE_FAILED';
 
 export interface JobExecutionError {
@@ -109,7 +110,7 @@ function stageForJobError(code: JobExecutionErrorCode): string {
     if (code === 'TAKE_FAILED') return 'take';
     if (code === 'PREFLIGHT_FAILED') return 'preflight';
     if (code === 'JOB_CANCELLED') return 'cancelled';
-    if (code === 'MINIGAME_REQUIRED' || code === 'MINIGAME_FAILED' || code === 'MINIGAME_DISABLED' || code === 'DECRYPT_POWER_INSUFFICIENT') return 'minigame';
+    if (code === 'MINIGAME_REQUIRED' || code === 'MINIGAME_FAILED' || code === 'MINIGAME_WINDOW_PENDING' || code === 'MINIGAME_DISABLED' || code === 'DECRYPT_POWER_INSUFFICIENT') return 'minigame';
     if (code === 'COMPLETE_FAILED') return 'complete';
     return 'action';
 }
@@ -117,6 +118,7 @@ function stageForJobError(code: JobExecutionErrorCode): string {
 function retryableForJobError(code: JobExecutionErrorCode): boolean {
     return code === 'TAKE_FAILED'
         || code === 'MINIGAME_FAILED'
+        || code === 'MINIGAME_WINDOW_PENDING'
         || code === 'ACTION_FAILED'
         || code === 'FILE_NOT_FOUND';
 }
@@ -140,14 +142,14 @@ function retryMetadata(source: { readonly message: string; readonly retryAt?: nu
             const minutes = /(\d+)\s*m(?:in)?/i.exec(source.message);
             if (minutes?.[1]) {
                 const at = Date.now() + Number(minutes[1]) * 60_000;
-                return { retryAt: at, lockExpiresAt: at };
+                return { retryAt: at };
             }
             const seconds = /(\d+)\s*s(?:ec)?/i.exec(source.message);
             if (seconds?.[1]) {
                 const at = Date.now() + Number(seconds[1]) * 1000;
-                return { retryAt: at, lockExpiresAt: at };
+                return { retryAt: at };
             }
-            return { retryAt: Date.now() + 20 * 60_000, lockExpiresAt: Date.now() + 20 * 60_000 };
+            return { retryAt: Date.now() + MINIGAME_RECHECK_MS };
         }
         return { retryAt: Date.now() + 60_000 };
     }
@@ -204,6 +206,8 @@ export class JobExecutionService implements JobExecutionPort {
         // It must not be replaced by a snapshot read at Complete time.
         const executionResetAt = comparableReset(this.resetAtForMarket?.(job.marketKey));
         const state = await this.startJobState(job, this.resetAtForMarket ? executionResetAt : undefined);
+        const blocked = await this.completionBarrier(job, state);
+        if (blocked) return err(blocked);
         const result = await this.executeJob(job, state, executionResetAt);
         if (!result.ok) {
             if (state === null && result.error.unconfirmed === true) {
@@ -249,8 +253,8 @@ export class JobExecutionService implements JobExecutionPort {
 
     private async executeJob(job: JobOffer, state: JobStateSession | null, executionResetAt: string | null): Promise<Result<JobReward, JobExecutionError>> {
         if (this.shouldStop?.()) return err({ code: 'JOB_CANCELLED', message: 'Job run cancelled', retryable: false, stage: 'cancelled' });
-        const blocked = await this.completionBarrier(job, state);
-        if (blocked) return err(blocked);
+        const window = await this.checkMinigameWindow();
+        if (window) return err(window);
         // Completion is the only remaining step for a claimable job. It must
         // not be rejected for a missing target server or a disabled type.
         if (job.alreadyTaken && job.canComplete) {
@@ -310,6 +314,8 @@ export class JobExecutionService implements JobExecutionPort {
 
         if (this.beforeTarget && current.serverId) {
             await this.pace?.();
+            const window = await this.checkMinigameWindow();
+            if (window) return err(window);
             const target = await this.beforeTarget(current);
             if (!target.ok) return err({ code: 'ACTION_FAILED', message: target.error.message, retryable: true, stage: 'route' });
         }
@@ -504,7 +510,7 @@ export class JobExecutionService implements JobExecutionPort {
         // or when a previous run already decrypted it. Completing directly avoids
         // re-opening the minigame and avoids reporting "insufficient power (0)".
         this.trace?.(`Decrypt target file selected: ${file.name} (${file.id})`, { jobId: job.id, fileId: file.id, fileName: file.name, expectedType: decryptFileType(job, file.name), encrypted: file.isEncrypted });
-        if (file.isEncrypted === false) return this.completeAfterDecrypt(job, file.id, state, executionResetAt);
+        if (file.isEncrypted === false) return this.completeAfterDecrypt(job, file.id, state, executionResetAt, { reopenOnConditions: false });
         let analysis = await this.actions.getFileAnalysis(file.id);
         this.trace?.(
             `Decrypt file analysis: canDecrypt=${analysis.ok ? analysis.value.canDecrypt : 'error'}, power=${analysis.ok ? analysis.value.decryptPower : '?'}`,
@@ -593,6 +599,8 @@ export class JobExecutionService implements JobExecutionPort {
             return err({ code: 'MINIGAME_REQUIRED', message: 'No minigame adapter is configured' });
         }
         await this.pace?.();
+        const window = await this.checkMinigameWindow();
+        if (window) return err(window);
         this.trace?.('Opening file for decryption', { jobId: job.id, fileId: file.id, fileName: file.name });
         const solving = this.minigames.solve(MINIGAME_SOLVE_TIMEOUT_MS);
         const opened = await this.actions.decryptFile(file.id);
@@ -606,8 +614,13 @@ export class JobExecutionService implements JobExecutionPort {
                 if (message.includes('file-already-decrypted') || message.includes('cannot-read-sai-file')) {
                     // Conditions update shortly after decryption; use the retrying
                     // completion path instead of a single, easily-stale attempt.
-                    return this.completeAfterDecrypt(job, file.id, state, executionResetAt);
+                    return this.completeAfterDecrypt(job, file.id, state, executionResetAt, { reopenOnConditions: false });
                 }
+                if (opened.error.lockExpiresAt !== undefined || opened.error.code === 'MINIGAME_LOCKED') {
+                    return err({ code: 'MINIGAME_FAILED', message, stage: 'minigame', ...retryMetadata(opened.error) });
+                }
+                const window = await this.checkMinigameWindow();
+                if (window) return err(window);
                 return err({ code: 'ACTION_FAILED', message, ...retryMetadata(opened.error) });
             }
         }
@@ -621,23 +634,8 @@ export class JobExecutionService implements JobExecutionPort {
                 message: result.ok ? result.value.message ?? null : result.error.message,
             },
         );
-        if (!result.ok || !result.value.solved) {
-            // A failed round must not be followed by another job while the
-            // minigame window is still open. Navigating away is treated by the
-            // game as abandoning the room and locks it for 20 minutes.
-            const closed = await this.waitForMinigameClose();
-            if (!closed) {
-                return err({
-                    code: 'MINIGAME_FAILED',
-                    message: result.ok
-                        ? result.value.message ?? 'Minigame was not solved'
-                        : result.error.message,
-                    retryable: true,
-                    stage: 'minigame',
-                    lockExpiresAt: Date.now() + MINIGAME_ABANDON_LOCK_MS,
-                });
-            }
-        }
+        const pendingWindow = await this.checkMinigameWindow(true);
+        if (pendingWindow) return err(pendingWindow);
         if (openTimedOut) {
             // The decrypt.file reply can time out before a slow minigame room
             // loads. The in-flight solver (or the background solver tick after
@@ -672,13 +670,10 @@ export class JobExecutionService implements JobExecutionPort {
             if (/solver disabled/i.test(result.value.message ?? '')) {
                 // Market tasks always call the solver; this is a safety net for
                 // a disabled runtime, not a user solver-switch gate.
-                const until = Date.now() + 10 * 60_000;
                 return err({
                     code: 'MINIGAME_DISABLED',
                     message: result.value.message ?? 'Minigame solver is disabled',
                     retryable: false,
-                    retryAt: until,
-                    lockExpiresAt: until,
                     stage: 'minigame',
                 });
             }
@@ -700,15 +695,27 @@ export class JobExecutionService implements JobExecutionPort {
         return this.completeAfterDecrypt(job, file.id, state, executionResetAt);
     }
 
-    /**
-     * Polls the existing after-take refresh for a remotely claimable row. This
-     * is deliberately not a solver event: only the game row can prove that the
-     * reward is ready, and no second Take is issued.
-     */
-    private async waitForMinigameClose(): Promise<boolean> {
-        if (!this.minigames?.waitForClose) return true;
-        const closed = await this.minigames.waitForClose(30_000).catch(() => null);
-        return closed?.ok ? closed.value : true;
+    private async checkMinigameWindow(wait = false): Promise<JobExecutionError | null> {
+        let open: boolean | undefined;
+        if (wait && this.minigames?.waitForClose) {
+            const closed = await this.minigames.waitForClose(MINIGAME_RECHECK_MS).catch(() => null);
+            if (closed?.ok && closed.value) return null;
+            if (closed?.ok) open = true;
+        } else if (!this.minigames?.state) {
+            return null;
+        }
+        if (open === undefined && this.minigames?.state) {
+            const state = await this.minigames.state().catch(() => null);
+            if (state?.ok) open = state.value.open;
+        }
+        if (open === false) return null;
+        return {
+            code: 'MINIGAME_WINDOW_PENDING',
+            message: open ? 'Minigame window is still open' : 'Minigame window state is unconfirmed',
+            retryable: true,
+            stage: 'minigame',
+            retryAt: Date.now() + MINIGAME_RECHECK_MS,
+        };
     }
 
     private async waitForClaimableJob(job: JobOffer, expectedResetAt: string | null): Promise<JobOffer | null> {
@@ -760,6 +767,7 @@ export class JobExecutionService implements JobExecutionPort {
 
     /** Route before any post-decrypt market refresh or completion attempt. */
     private async routeForCompletion(job: JobOffer): Promise<boolean> {
+        if (await this.checkMinigameWindow()) return false;
         if (!this.beforeComplete) return true;
         const routed = await this.beforeComplete(job);
         return routed.ok;
@@ -787,6 +795,7 @@ export class JobExecutionService implements JobExecutionPort {
     ): Promise<Result<JobReward, JobExecutionError>> {
         let current = job;
         let last = await this.complete(current, state, executionResetAt);
+        let reopened = false;
         // Completion can fail because the game has not refreshed conditions yet,
         // the market endpoint was briefly unreachable, or the WS was reconnecting.
         // Refresh the job row before each retry: the deferred run-level pass proved
@@ -798,13 +807,19 @@ export class JobExecutionService implements JobExecutionPort {
             // until the next market/reconciliation pass confirms the state.
             if (last.error.unconfirmed === true) return last;
             if (last.error.code !== 'COMPLETE_FAILED' || /token|not found|stale/i.test(last.error.message)) return last;
-            if (options.reopenOnConditions !== false
-                && /conditions.*not.*met|not met/i.test(last.error.message)
-                && attempt < 2) {
-                await this.pace?.();
-                await this.reopenFileForCompletion(fileId);
+            const refreshed = await this.refreshForCompletion(current);
+            if (options.reopenOnConditions !== false && !reopened && refreshed && !refreshed.canComplete
+                && /conditions.*not.*met|not met/i.test(last.error.message)) {
+                const folder = await this.actions.getDownloadsFolder();
+                const listing = folder.ok ? await this.actions.openFolder(folder.value.id) : null;
+                if (listing?.ok && listing.value.some((file) => file.id === fileId && file.isEncrypted === true)) {
+                    reopened = true;
+                    await this.pace?.();
+                    const error = await this.reopenFileForCompletion(fileId);
+                    if (error) return err(error);
+                }
             }
-            current = await this.refreshForCompletion(current);
+            current = refreshed ?? current;
             await this.sleep(3000);
             last = await this.complete(current, state, executionResetAt);
         }
@@ -816,31 +831,26 @@ export class JobExecutionService implements JobExecutionPort {
      * job conditions after the decrypt minigame closes; retrying against a stale
      * row produces "retry" labels even though the job is already claimable.
      */
-    private async refreshForCompletion(job: JobOffer): Promise<JobOffer> {
-        if (!this.afterTake) return job;
-        await this.routeForCompletion(job);
+    private async refreshForCompletion(job: JobOffer): Promise<JobOffer | null> {
+        if (!this.afterTake || !await this.routeForCompletion(job)) return null;
         const refreshed = await this.afterTake(job);
-        return refreshed.ok && refreshed.value.status === 'fresh' ? refreshed.value.job : job;
+        return refreshed.ok && refreshed.value.status === 'fresh' ? refreshed.value.job : null;
     }
 
-    /**
-     * v1 nudged the game by re-opening an already processed file when the
-     * completion conditions lagged behind the decryption result. Do the same
-     * only a couple of times so it does not turn into a command burst.
-     */
-    private async reopenFileForCompletion(fileId: string): Promise<void> {
-        if (!this.minigames) {
-            await this.actions.decryptFile(fileId);
-            return;
-        }
-        const solving = this.minigames.solve(5_000);
+    private async reopenFileForCompletion(fileId: string): Promise<JobExecutionError | null> {
+        if (!this.minigames) return null;
+        const window = await this.checkMinigameWindow();
+        if (window) return window;
+        const solving = this.minigames.solve(MINIGAME_SOLVE_TIMEOUT_MS);
         const opened = await this.actions.decryptFile(fileId);
-        if (opened.ok || opened.error.code === 'GAME_TIMEOUT') {
-            await solving;
-            return;
+        if (!opened.ok && opened.error.code !== 'GAME_TIMEOUT') {
+            await this.minigames.cancel();
+            if (opened.error.lockExpiresAt !== undefined) {
+                return { code: 'MINIGAME_FAILED', message: opened.error.message, stage: 'minigame', ...retryMetadata(opened.error) };
+            }
         }
-        await this.minigames.cancel();
         await solving;
+        return this.checkMinigameWindow(true);
     }
 
     private async uploadFile(job: JobOffer, state: JobStateSession | null, executionResetAt: string | null): Promise<Result<JobReward, JobExecutionError>> {
@@ -884,13 +894,13 @@ export class JobExecutionService implements JobExecutionPort {
         let current = job;
         let last = await this.complete(current, state, executionResetAt);
         for (let attempt = 1; attempt <= TRANSIENT_COMPLETE_RETRY_ATTEMPTS && !last.ok; attempt++) {
-            if (!isTransientCompleteMessage(last.error.message)) return last;
+            if (last.error.unconfirmed === true || !isTransientCompleteMessage(last.error.message)) return last;
             this.trace?.(`Complete hit a transient market error; refreshing before retry ${attempt}`, {
                 jobId: current.id,
                 message: last.error.message,
             });
             await this.sleep(TRANSIENT_COMPLETE_RETRY_DELAY_MS);
-            current = await this.refreshForCompletion(current);
+            current = await this.refreshForCompletion(current) ?? current;
             last = await this.complete(current, state, executionResetAt);
         }
         return last;
@@ -898,12 +908,25 @@ export class JobExecutionService implements JobExecutionPort {
 
     private async complete(job: JobOffer, state: JobStateSession | null, executionResetAt: string | null): Promise<Result<JobReward, JobExecutionError>> {
         await this.pace?.();
+        const window = await this.checkMinigameWindow();
+        if (window) return err(window);
         await state?.transition('ready-to-claim');
-        // The complete request may mutate remote state; record the intent first.
-        await state?.transition('claiming');
         if (this.beforeComplete) {
             const hook = await this.beforeComplete(job);
             if (!hook.ok) return err({ code: 'COMPLETE_FAILED', message: hook.error.message, ...retryMetadata(hook.error) });
+        }
+        let intentRecorded = !this.stateRecorder;
+        if (state) {
+            intentRecorded = await state.transition('claiming').then(() => true, () => false);
+        }
+        const fallbackIntent = !intentRecorded && await this.rememberUnconfirmedCompletion(job, state, executionResetAt);
+        if (!intentRecorded && !fallbackIntent) {
+            return err({
+                code: 'COMPLETE_INTENT_UNAVAILABLE',
+                message: 'Could not record the completion intent',
+                stage: 'complete',
+                retryable: false,
+            });
         }
         const result = await this.actions.complete(job);
         if (!result.ok && isAlreadyCompletedMessage(result.error.message)) {
@@ -920,12 +943,23 @@ export class JobExecutionService implements JobExecutionPort {
             });
         }
         if (!result.ok) {
+            let unconfirmed = unconfirmedCompleteError(result.error);
+            if (fallbackIntent && !unconfirmed) {
+                const key = state?.key ?? { marketKey: job.marketKey, jobId: job.id, resetAt: executionResetAt };
+                const clear = this.completions?.clearUnconfirmed;
+                try {
+                    if (!clear) throw new Error('Completion fallback cannot be cleared');
+                    await clear.call(this.completions, key);
+                } catch {
+                    unconfirmed = true;
+                }
+            }
             return err({
                 code: 'COMPLETE_FAILED',
                 message: result.error.message,
                 ...retryMetadata(result.error),
                 ...(isTransientCompleteMessage(result.error.message) ? { retryable: true } : {}),
-                ...(unconfirmedCompleteError(result.error) ? { unconfirmed: true } : {}),
+                ...(unconfirmed ? { unconfirmed: true } : {}),
             });
         }
         const persisted = await this.persistCompletion(job, state, executionResetAt);
@@ -1045,9 +1079,9 @@ export class JobExecutionService implements JobExecutionPort {
         };
     }
 
-    private async rememberUnconfirmedCompletion(job: JobOffer, state: JobStateSession | null, executionResetAt: string | null): Promise<void> {
+    private async rememberUnconfirmedCompletion(job: JobOffer, state: JobStateSession | null, executionResetAt: string | null): Promise<boolean> {
         const mark = this.completions?.markUnconfirmed;
-        if (!mark) return;
+        if (!mark) return false;
         const key = state?.key ?? {
             marketKey: job.marketKey,
             jobId: job.id,
@@ -1055,12 +1089,14 @@ export class JobExecutionService implements JobExecutionPort {
         };
         try {
             await mark.call(this.completions, { marketKey: key.marketKey, jobId: key.jobId, resetAt: key.resetAt });
+            return true;
         } catch (error) {
             this.runtimeBarrierFailures.add(jobActiveKey(job.marketKey, job.id));
             this.trace?.('Failed to persist unconfirmed completion barrier', {
                 jobId: job.id,
                 message: error instanceof Error ? error.message : String(error),
             });
+            return false;
         }
     }
 

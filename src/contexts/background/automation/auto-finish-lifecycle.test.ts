@@ -4,27 +4,33 @@ import type { AutoFinishDeps } from './auto-finish-types.js';
 import type { JobOffer } from '../../../domains/jobs/model.js';
 import type { JobStateRecord } from '../../../contracts/job-state.js';
 import type { AutoJobQueueOptions } from '../../../application/auto-job/queue.js';
+import { AutoJobQueueService } from '../../../application/auto-job/queue.js';
+import { AUTO_FINISH_RETRY_ALARM } from './alarm-ids.js';
 import { settingsV1Schema } from '../../../contracts/storage.js';
 import { MarketCompletedJobsStore } from '../../../infrastructure/storage/market-completed-jobs-store.js';
 import type { MarketCompletionStateReadResult, MarketCompletionStorePort } from '../../../application/auto-job/market-completion.js';
+import { JobLockRegistry } from './job-locks.js';
+import { AutomationStateStore } from '../../../infrastructure/storage/automation-state-store.js';
 import { MemoryStorageArea } from '../../../infrastructure/storage/storage-area.js';
 
 const resetAt = '2026-11-20T11:00:00.000Z';
 
 function makeCoordinator(options: { readonly failingCompletionRead?: boolean; readonly failingClear?: boolean } = {}) {
-    const settings = settingsV1Schema.parse({ helperMode: false, autoFinishEnabled: true });
+    let settings = settingsV1Schema.parse({ helperMode: false, autoFinishEnabled: true });
+    const now = { value: 1 };
+    const lockStore = new AutomationStateStore(new MemoryStorageArea(), () => now.value);
     const legacy = {
         get: vi.fn(async () => ({ last: null, completedResets: { home: resetAt }, completedJobs: { legacy: resetAt } })),
         set: vi.fn(async () => undefined),
     };
     const completions = new MarketCompletedJobsStore(new MemoryStorageArea(), { now: () => 1 });
     const deps = {
-        settings: { get: vi.fn(async () => settings), update: vi.fn(async () => settings) },
+        settings: { get: vi.fn(async () => settings), update: vi.fn(async (patch) => settings = { ...settings, ...patch }) },
         scheduler: { create: vi.fn(), clear: vi.fn(async () => undefined), get: vi.fn(async () => null) },
         events: { publish: vi.fn() },
         logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
         runLogs: { add: vi.fn() },
-        clock: { now: () => 1 },
+        clock: { now: () => now.value },
         store: legacy,
         completions: options.failingCompletionRead
             ? {
@@ -43,17 +49,7 @@ function makeCoordinator(options: { readonly failingCompletionRead?: boolean; re
                     recordCompletion: async () => ({ status: 'written' as const }),
                 }
                 : completions,
-        locks: {
-            isLocked: () => false,
-            lockUntil: () => undefined,
-            isRetryExhausted: () => false,
-            deleteLock: vi.fn(),
-            clearAttempts: vi.fn(),
-            clearLocks: vi.fn(),
-            pruneExpiredLocks: vi.fn(),
-            persist: vi.fn(async () => undefined),
-            reconcileResets: vi.fn(),
-        },
+        locks: new JobLockRegistry(lockStore, () => now.value),
         history: { record: vi.fn(async () => undefined) },
         queue: { run: vi.fn() },
         markets: { syncAll: vi.fn(), syncOne: vi.fn(), refreshCachedOptions: vi.fn(async () => undefined) },
@@ -69,12 +65,137 @@ function makeCoordinator(options: { readonly failingCompletionRead?: boolean; re
         dismissFailedJobs: vi.fn(async () => ({ dismissed: 0, failed: 0, markets: [], errors: [] })),
     };
     coordinator.attachAutoJobs(sink);
-    return { coordinator, deps, legacy, completions, sink };
+    return { coordinator, deps, legacy, completions, sink, now, lockStore };
 }
 
 function prefetched() {
     return { jobs: [], markets: [] };
 }
+
+function decryptJob(id: string, marketKey = 'home'): JobOffer {
+    return {
+        id, name: id, type: 'File Decryption', marketId: marketKey, marketKey, serverId: null, serverName: null,
+        rewardCredits: 0, rewardReputation: 0, deposit: 0, alreadyTaken: true, canComplete: false,
+    };
+}
+
+function market(marketKey: string, reset = resetAt) {
+    return { marketKey, label: marketKey, ok: true as const, skipped: 0, resetAt: reset };
+}
+
+describe('Auto Finish trigger lifecycle', () => {
+    it.each([
+        { code: 'MINIGAME_FAILED', deadline: { lockExpiresAt: 25_000 }, reason: 'minigame lock', recheck: 40_000 },
+        { code: 'MINIGAME_WINDOW_PENDING', deadline: { retryAt: 50_000 }, reason: 'minigame window', recheck: 65_000 },
+    ])('reschedules a protected stop for $reason and keeps it through a partial refresh', async ({ code, deadline, reason, recheck }) => {
+        const made = makeCoordinator();
+        const first = decryptJob('first');
+        const second = decryptJob('second', 'dark');
+        const runner = { run: vi.fn(async () => ({
+            ok: false as const,
+            error: { code: 'JOB_FAILED' as const, detailCode: code, message: 'Waiting for minigame', stage: 'minigame', ...deadline },
+        })) };
+        const coordinator = new AutoFinishCoordinator({ ...made.deps, queue: new AutoJobQueueService(runner) });
+        coordinator.attachAutoJobs(made.sink);
+
+        expect(await coordinator.run('test', {}, { jobs: [first, second], markets: [market('home'), market('dark')] }))
+            .toMatchObject({ stopped: true, stopReason: 'minigame' });
+        expect(runner.run).toHaveBeenCalledTimes(1);
+        expect(made.deps.locks.lockUntil(first.marketKey, first.id)).toBe(deadline.lockExpiresAt);
+        expect(made.deps.scheduler.create).toHaveBeenCalledWith(AUTO_FINISH_RETRY_ALARM, { when: recheck });
+        expect(await coordinator.status()).toMatchObject({ nextRetryAt: recheck, retryReason: reason });
+
+        await coordinator.run('partial', {}, { jobs: [], markets: [market('soyuz')] });
+        expect(await coordinator.status()).toMatchObject({ nextRetryAt: recheck });
+        const restoredLocks = new JobLockRegistry(made.lockStore, () => made.now.value);
+        restoredLocks.restore((await made.lockStore.get('auto-jobs')).payload);
+        const restored = new AutoFinishCoordinator({ ...made.deps, locks: restoredLocks });
+        restored.attachAutoJobs(made.sink);
+        await restored.restore();
+        expect(await restored.status()).toMatchObject({ nextRetryAt: recheck });
+        expect(restoredLocks.pendingChecks()).toHaveLength(2);
+    });
+
+    it('retains a due check while the game page is unavailable, then reads only the affected market', async () => {
+        const made = makeCoordinator();
+        const canUseGamePage = vi.fn(async () => false);
+        const coordinator = new AutoFinishCoordinator({ ...made.deps, canUseGamePage });
+        coordinator.attachAutoJobs(made.sink);
+        (made.deps.networkOps.enqueue as unknown as ReturnType<typeof vi.fn>).mockImplementation((_request, run) => run());
+        const syncAll = made.deps.markets.syncAll as unknown as ReturnType<typeof vi.fn>;
+        syncAll.mockResolvedValue({ jobs: [], markets: [market('home')] });
+        made.deps.locks.setLock('home', 'gone', 1000, resetAt);
+        made.now.value = 16_000;
+
+        await coordinator.runDue();
+        expect(syncAll).not.toHaveBeenCalled();
+        expect(await coordinator.status()).toMatchObject({ nextRetryAt: 46_000 });
+        canUseGamePage.mockResolvedValue(true);
+        await coordinator.pageReady();
+        await coordinator.runDue();
+        expect(syncAll.mock.calls[0]?.[2]).toEqual([expect.objectContaining({ key: 'home' })]);
+        expect(made.deps.locks.pendingChecks()).toEqual([]);
+        expect(await coordinator.status()).toMatchObject({ nextRetryAt: null });
+    });
+
+    it('does not reschedule the current task when the user cancels the run', async () => {
+        const made = makeCoordinator();
+        const first = decryptJob('first');
+        const runner = { run: vi.fn(async () => {
+            await coordinator.cancel();
+            return { ok: false as const, error: {
+                code: 'JOB_FAILED' as const, detailCode: 'MINIGAME_WINDOW_PENDING',
+                message: 'Waiting for minigame', stage: 'minigame', retryAt: 50_000,
+            } };
+        }) };
+        const coordinator = new AutoFinishCoordinator({ ...made.deps, queue: new AutoJobQueueService(runner) });
+        coordinator.attachAutoJobs(made.sink);
+        expect(await coordinator.run('test', {}, { jobs: [first], markets: [market('home')] }))
+            .toMatchObject({ stopped: true, stopReason: 'user' });
+        expect(await coordinator.status()).toMatchObject({ nextRetryAt: null });
+    });
+
+    it('reconciles an old reset lock before selecting the new task', async () => {
+        const made = makeCoordinator();
+        const first = decryptJob('first');
+        made.deps.locks.setLock('home', first.id, 50_000, resetAt);
+        const queue = made.deps.queue.run as unknown as ReturnType<typeof vi.fn>;
+        queue.mockResolvedValue({ done: [], failed: [], stopped: false });
+        await made.coordinator.run('test', {}, { jobs: [first], markets: [market('home', '2026-11-21T11:00:00.000Z')] });
+        expect(queue).toHaveBeenCalledWith([first], expect.anything());
+        expect(made.deps.locks.pendingChecks()).toEqual([]);
+    });
+
+    it('stores the first start in the background and rejects a due request received after disabling', async () => {
+        const made = makeCoordinator();
+        (made.deps.networkOps.enqueue as unknown as ReturnType<typeof vi.fn>).mockImplementation((_request, run) => run());
+        await made.coordinator.disable();
+        await made.coordinator.enable();
+        expect((await made.lockStore.get('auto-jobs')).payload.finishStartAt).toBe(5001);
+        expect(made.deps.scheduler.create).toHaveBeenCalledWith(AUTO_FINISH_RETRY_ALARM, { when: 5001 });
+        await made.coordinator.disable();
+        made.now.value = 6000;
+        await made.coordinator.runDue();
+        expect(made.deps.markets.syncAll).not.toHaveBeenCalled();
+        expect(await made.coordinator.status()).toMatchObject({ enabled: false, nextStartAt: null });
+    });
+
+    it('runs a restored initial start once without an open popup', async () => {
+        const made = makeCoordinator();
+        await made.lockStore.set('auto-jobs', { payload: { finishStartAt: 5001 } });
+        made.now.value = 8000;
+        made.deps.locks.restore((await made.lockStore.get('auto-jobs')).payload);
+        (made.deps.networkOps.enqueue as unknown as ReturnType<typeof vi.fn>).mockImplementation((_request, run) => run());
+        const syncAll = made.deps.markets.syncAll as unknown as ReturnType<typeof vi.fn>;
+        syncAll.mockResolvedValue({ jobs: [], markets: [market('home')] });
+        await made.coordinator.restore();
+        await Promise.all([made.coordinator.runDue(), made.coordinator.runDue()]);
+        await made.coordinator.runDue();
+        expect(syncAll).toHaveBeenCalledOnce();
+        expect(await made.coordinator.status()).toMatchObject({ nextStartAt: null });
+        expect((await made.lockStore.get('auto-jobs')).payload.finishStartAt).toBeNull();
+    });
+});
 
 describe('AutoFinish completion lifecycle', () => {
     it('clears sidecar persistence and coordinator memory together', async () => {

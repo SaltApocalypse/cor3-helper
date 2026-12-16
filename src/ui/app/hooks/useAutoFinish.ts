@@ -50,7 +50,7 @@ export function useAutoFinish(portal: PopupPortal, deps: AutoFinishDeps): AutoFi
     const [autoFinish, setAutoFinish] = useState<AutoFinishStatus | null>(null);
     const [autoFinishBusy, setAutoFinishBusy] = useState(false);
     const [autoFinishCanceling, setAutoFinishCanceling] = useState(false);
-    const [autoCompleteCountdown, setAutoCompleteCountdown] = useState<number | null>(null);
+    const [countdownNow, setCountdownNow] = useState(Date.now);
     const autoFinishRequestSeq = useRef(0);
     const [finishPolling, setFinishPolling] = useState(false);
     const finishPollingRef = useRef(false);
@@ -102,7 +102,8 @@ export function useAutoFinish(portal: PopupPortal, deps: AutoFinishDeps): AutoFi
         setFinishPollingActive(false);
         if (response.ok) {
             setJobReport(autoFinishMarketsToJobReport(response.value.markets));
-            setJobStatus(response.value.stopped ? tt('Auto Jobs stopped.') : tt('Auto Jobs complete.'));
+            if (response.value.stopReason === 'minigame') setJobStatus(tt('Auto Jobs paused for a minigame.'));
+            else setJobStatus(response.value.stopped ? tt('Auto Jobs stopped.') : tt('Auto Jobs complete.'));
         } else {
             setJobStatus(response.error.message);
         }
@@ -115,7 +116,6 @@ export function useAutoFinish(portal: PopupPortal, deps: AutoFinishDeps): AutoFi
         setAutoFinishBusy(true);
         try {
             if (autoFinish?.enabled) {
-                setAutoCompleteCountdown(null);
                 const response = await portal.disableAutoFinish();
                 if (!response.ok) setJobStatus(response.error.message);
                 else setAutoFinish((current) => current ? { ...current, enabled: false } : current);
@@ -148,23 +148,23 @@ export function useAutoFinish(portal: PopupPortal, deps: AutoFinishDeps): AutoFi
                 enabled: true,
             }));
             updatePanelOpen('auto-complete', true);
-            setAutoCompleteCountdown(5);
             await loadAutoFinish();
         } finally {
             setAutoFinishBusy(false);
         }
     }, [portal, autoFinish, autoFinishBusy, jobRunId, loadAutoFinish, setJobStatus, updatePanelOpen]);
 
+    const nextStartAt = autoFinish?.nextStartAt ?? null;
+    const autoCompleteCountdown = nextStartAt === null || nextStartAt <= countdownNow
+        ? null
+        : Math.ceil((nextStartAt - countdownNow) / 1000);
     useEffect(() => {
-        if (autoCompleteCountdown === null) return;
-        if (autoCompleteCountdown <= 0) {
-            setAutoCompleteCountdown(null);
-            void runAutoFinishNow();
-            return;
-        }
-        const timer = setTimeout(() => setAutoCompleteCountdown((value) => value === null ? null : value - 1), 1000);
-        return () => clearTimeout(timer);
-    }, [autoCompleteCountdown, runAutoFinishNow]);
+        if (nextStartAt === null) return;
+        const tick = (): void => setCountdownNow(Date.now());
+        tick();
+        const timer = setInterval(tick, 1000);
+        return () => clearInterval(timer);
+    }, [nextStartAt]);
 
     const cancelAutoFinish = useCallback(async () => {
         if (autoFinishCanceling) return;

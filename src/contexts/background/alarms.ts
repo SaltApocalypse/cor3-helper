@@ -62,11 +62,7 @@ export function alarmRoutes(automation: AutomationRuntime, logger: AutomationLog
             scope: 'auto-finish',
             run: async () => {
                 try {
-                    const result = await automation.autoFinish.runExclusive('auto-finish-retry');
-                    if (!result.ok) logger.warn('auto-finish', 'Auto Finish retry did not run', {
-                        code: result.error?.code ?? 'AUTO_FINISH_FAILED',
-                        message: result.error?.message ?? 'Auto Finish retry failed',
-                    });
+                    await automation.autoFinish.runDue();
                 } catch (error) {
                     logger.error('auto-finish', 'Auto Finish retry failed', {
                         message: errorText(error),
@@ -195,11 +191,13 @@ export async function clearAutomationAlarms(scheduler: SchedulerPort, routes: re
     await Promise.all(routes.map((route) => scheduler.clear(route.alarm)));
 }
 
-export function registerAlarmRouter(automation: AutomationRuntime, logger: AutomationLogger): void {
+export function registerAlarmRouter(automation: AutomationRuntime, logger: AutomationLogger, ready: () => Promise<void>): void {
     const routes = alarmRoutes(automation, logger);
     chrome.alarms.onAlarm.addListener((alarm) => {
         const route = routes.find((entry) => entry.alarm === alarm.name);
         if (!route) return;
-        void route.run();
+        void ready().then(() => route.run()).catch((error: unknown) => {
+            logger.error(route.scope, 'Could not start scheduled automation', { message: errorText(error) });
+        });
     });
 }
