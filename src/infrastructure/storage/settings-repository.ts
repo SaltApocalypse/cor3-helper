@@ -1,4 +1,4 @@
-import { settingsPatchSchema, settingsV1Schema, type SettingsPatch, type SettingsV1 } from '../../contracts/storage.js';
+import { normalizeDroneRepairTarget, settingsPatchSchema, settingsV1Schema, type SettingsPatch, type SettingsV1 } from '../../contracts/storage.js';
 import type { Logger } from '../logging/logger.js';
 import type { StorageArea } from './storage-area.js';
 import { VersionedRepository } from './versioned-repository.js';
@@ -22,6 +22,15 @@ const SETTINGS_MIGRATIONS: readonly ((settings: SettingsV1) => SettingsV1)[] = [
     (settings) => settings.droneDecisionPolicy === 'veterans'
         ? { ...settings, droneDecisionPolicy: 'loot' }
         : settings,
+    // The repair target defaulted to 100; a legacy threshold of 100 has no
+    // strictly greater target, so it moves one step down to 99.
+    (settings) => {
+        const normalized = normalizeDroneRepairTarget(settings.droneRepairThreshold, settings.droneRepairTarget);
+        return normalized.droneRepairThreshold === settings.droneRepairThreshold
+            && normalized.droneRepairTarget === settings.droneRepairTarget
+            ? settings
+            : { ...settings, ...normalized };
+    },
 ];
 
 function migrateSettings(settings: SettingsV1): SettingsV1 {

@@ -342,6 +342,8 @@ export function AutoExpeditionCard({
     const droneDecisionMode = settings?.droneDecisionMode ?? 'simple';
     const droneDecisionLoot = settings?.droneDecisionScoreLoot ?? 3;
     const droneDecisionRisk = settings?.droneDecisionScoreRisk ?? -2;
+    const droneRepairThreshold = settings?.droneRepairThreshold ?? 60;
+    const droneRepairTarget = settings?.droneRepairTarget ?? 100;
 
     const moveMarket = (index: number, direction: -1 | 1) => {
         const target = index + direction;
@@ -1121,20 +1123,49 @@ export function AutoExpeditionCard({
                         {(settings?.droneRepairEnabled ?? false) ? (
                             <div class="v2-expedition-subsettings">
                                 <label class="v2-field">
-                                    <span>{tr('Repair when durability is below')}</span>
+                                    <span>{tr('Repair when durability is at or below')}</span>
                                     <input
                                         type="number"
                                         min={0}
                                         max={100}
-                                        value={settings?.droneRepairThreshold ?? 60}
+                                        value={droneRepairThreshold}
                                         onInput={(event) => {
                                             const value = Number((event.currentTarget as HTMLInputElement).value);
                                             if (!Number.isFinite(value) || value < 0 || value > 100) {
                                                 setDroneError(tr('Durability threshold must be between 0 and 100.'));
                                                 return;
                                             }
+                                            const threshold = Math.floor(value);
+                                            if (threshold >= droneRepairTarget) {
+                                                setDroneError(tr('Repair threshold must be less than the repair target.'));
+                                                return;
+                                            }
                                             setDroneError(null);
-                                            void updateSettings({ droneRepairThreshold: Math.floor(value) });
+                                            void updateSettings({ droneRepairThreshold: threshold });
+                                        }}
+                                    />
+                                </label>
+                                <label class="v2-field">
+                                    <span>{tr('Repair durability to')}</span>
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        max={100}
+                                        step={1}
+                                        value={droneRepairTarget}
+                                        onInput={(event) => {
+                                            const value = Number((event.currentTarget as HTMLInputElement).value);
+                                            if (!Number.isFinite(value) || value < 1 || value > 100) {
+                                                setDroneError(tr('Repair target must be between 1 and 100.'));
+                                                return;
+                                            }
+                                            const target = Math.floor(value);
+                                            if (target <= droneRepairThreshold) {
+                                                setDroneError(tr('Repair target must be greater than the repair threshold.'));
+                                                return;
+                                            }
+                                            setDroneError(null);
+                                            void updateSettings({ droneRepairTarget: target });
                                         }}
                                     />
                                 </label>

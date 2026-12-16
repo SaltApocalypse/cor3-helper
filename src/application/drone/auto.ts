@@ -16,6 +16,8 @@ import type { DroneService } from './service.js';
 export interface DroneAutomationSettings {
     readonly repairEnabled: boolean;
     readonly repairThreshold: number;
+    /** Durability to repair to; defaults to 100 (full). */
+    readonly repairTarget?: number;
     readonly repairOnCharge: boolean;
     readonly decisionPolicy: DroneDecisionPolicy;
     readonly decisionAutoEnabled?: boolean;
@@ -47,6 +49,7 @@ export function droneEventKey(event: Pick<DroneMissionEvent, 'missionId' | 'even
 export const DEFAULT_DRONE_AUTOMATION_SETTINGS: DroneAutomationSettings = {
     repairEnabled: false,
     repairThreshold: 60,
+    repairTarget: 100,
     repairOnCharge: false,
     decisionPolicy: 'off',
     decisionAutoEnabled: true,
@@ -155,17 +158,19 @@ export class DroneAutoService {
 
         if (settings.repairEnabled) {
             const threshold = Math.max(0, Math.min(100, settings.repairThreshold));
-            const needsDurabilityRepair = state.drone.durability <= threshold;
+            const configuredTarget = Math.max(1, Math.min(100, Math.floor(settings.repairTarget ?? 100)));
+            const targetDurability = Math.min(state.drone.maxDurability, Math.max(threshold + 1, configuredTarget));
+            const needsDurabilityRepair = state.drone.durability <= threshold && state.drone.durability < targetDurability;
             // The game does not expose a separate charging flag; charging and
             // idle are both non-mission states. `repairOnCharge` therefore
             // applies to any low-battery idle drone with missing durability.
             const needsLowBatteryRepair = settings.repairOnCharge
                 && state.battery < 30
-                && state.drone.durability < state.drone.maxDurability;
-            if ((needsDurabilityRepair || needsLowBatteryRepair) && state.drone.durability < state.drone.maxDurability) {
-                const repaired = await this.drone.repair(state.drone.maxDurability);
+                && state.drone.durability < targetDurability;
+            if ((needsDurabilityRepair || needsLowBatteryRepair) && state.drone.durability < targetDurability) {
+                const repaired = await this.drone.repair(targetDurability);
                 if (repaired.ok) {
-                    return ok({ status: 'repaired', message: `Repairing to ${state.drone.maxDurability}`, missionId: null });
+                    return ok({ status: 'repaired', message: `Repairing to ${targetDurability}`, missionId: null });
                 }
                 if (/insufficient|not-enough|no-credits|credits/i.test(repaired.error.message)) {
                     return ok({ status: 'insufficient-credits', message: `Repair failed: ${repaired.error.message}`, missionId: null });

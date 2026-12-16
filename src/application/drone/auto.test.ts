@@ -17,19 +17,29 @@ function mission(overrides: Partial<DroneMission> = {}): DroneMission {
     };
 }
 
-function fakePort(options: { readonly missions?: readonly DroneMission[] } = {}): DronePort & { readonly launches: string[] } {
+function fakePort(options: {
+    readonly missions?: readonly DroneMission[];
+    readonly durability?: number;
+    readonly maxDurability?: number;
+    readonly battery?: number;
+} = {}): DronePort & { readonly launches: string[]; readonly repairs: number[] } {
     const launches: string[] = [];
+    const repairs: number[] = [];
+    const durability = options.durability ?? 100;
+    const maxDurability = options.maxDurability ?? 100;
+    const battery = options.battery ?? 100;
     return {
         launches,
+        repairs,
         getOptions: async () => ({
             ok: true,
             value: {
                 drone: {
-                    id: 'drone', name: 'Drone', durability: 100, maxDurability: 100,
+                    id: 'drone', name: 'Drone', durability, maxDurability,
                     isRepairing: false, isDestroyed: false, repairSecondsRemaining: null,
-                    battery: { current: 100, max: 100 },
+                    battery: { current: battery, max: 100 },
                 },
-                battery: { current: 100, max: 100 },
+                battery: { current: battery, max: 100 },
                 activeMissionId: null,
                 locations: [{
                     id: 'location-id',
@@ -47,13 +57,17 @@ function fakePort(options: { readonly missions?: readonly DroneMission[] } = {})
             return { ok: true, value: undefined };
         },
         resolve: async () => ({ ok: true, value: undefined }),
-        repair: async () => ({ ok: true, value: undefined }),
+        repair: async (targetDurability) => {
+            repairs.push(targetDurability);
+            return { ok: true, value: undefined };
+        },
     };
 }
 
 const settings: DroneAutomationSettings = {
     repairEnabled: false,
     repairThreshold: 60,
+    repairTarget: 100,
     repairOnCharge: false,
     decisionPolicy: 'off',
     locationId: null,
@@ -157,5 +171,58 @@ describe('DroneAutoService fixed target', () => {
         const result = await service.runOnce(settings);
         expect(result.ok && result.value.status).toBe('blocked');
         expect(port.launches).toEqual([]);
+    });
+});
+
+describe('DroneAutoService repair target', () => {
+    it('repairs when durability equals the threshold and uses the configured target', async () => {
+        const port = fakePort({ durability: 60 });
+        const service = new DroneAutoService(new DroneService(port));
+        const result = await service.runOnce({ ...settings, repairEnabled: true, repairThreshold: 60, repairTarget: 80 });
+        expect(result.ok && result.value.status).toBe('repaired');
+        expect(port.repairs).toEqual([80]);
+        expect(result.ok && result.value.message).toBe('Repairing to 80');
+        expect(port.launches).toEqual([]);
+    });
+
+    it('defaults to full durability when no target is configured', async () => {
+        const port = fakePort({ durability: 40 });
+        const service = new DroneAutoService(new DroneService(port));
+        const result = await service.runOnce({
+            repairEnabled: true,
+            repairThreshold: 60,
+            repairOnCharge: false,
+            decisionPolicy: 'off',
+            locationId: null,
+            goalId: null,
+            targetLocationConfigId: 'location-id',
+            targetMissionConfigId: 'mission-config-id',
+        });
+        expect(port.repairs).toEqual([100]);
+        expect(result.ok && result.value.status).toBe('repaired');
+    });
+
+    it('does not repair when durability is already at or above the target', async () => {
+        const port = fakePort({ durability: 70 });
+        const service = new DroneAutoService(new DroneService(port));
+        const result = await service.runOnce({ ...settings, repairEnabled: true, repairThreshold: 60, repairTarget: 70 });
+        expect(port.repairs).toEqual([]);
+        expect(result.ok && result.value.status).toBe('launched');
+    });
+
+    it('clamps the target to the drone max durability', async () => {
+        const port = fakePort({ durability: 40, maxDurability: 80 });
+        const service = new DroneAutoService(new DroneService(port));
+        const result = await service.runOnce({ ...settings, repairEnabled: true, repairThreshold: 60, repairTarget: 100 });
+        expect(port.repairs).toEqual([80]);
+        expect(result.ok && result.value.message).toBe('Repairing to 80');
+    });
+
+    it('uses the configured target for the charging repair path', async () => {
+        const port = fakePort({ durability: 90, battery: 10 });
+        const service = new DroneAutoService(new DroneService(port));
+        const result = await service.runOnce({ ...settings, repairEnabled: true, repairThreshold: 60, repairTarget: 95, repairOnCharge: true });
+        expect(port.repairs).toEqual([95]);
+        expect(result.ok && result.value.status).toBe('repaired');
     });
 });

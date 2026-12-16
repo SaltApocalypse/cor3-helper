@@ -163,6 +163,7 @@ export class AutoDroneCoordinator {
             const result = await this.deps.droneAuto.runOnce({
                 repairEnabled: false,
                 repairThreshold: current.droneRepairThreshold,
+                repairTarget: current.droneRepairTarget,
                 repairOnCharge: false,
                 decisionPolicy: current.droneDecisionPolicy,
                 decisionAutoEnabled: true,
@@ -228,6 +229,7 @@ export class AutoDroneCoordinator {
             this.deps.logger.info('auto-drone', 'Auto Drone run started', {
                 repairEnabled: current.droneRepairEnabled,
                 repairThreshold: current.droneRepairThreshold,
+                repairTarget: current.droneRepairTarget,
                 repairOnCharge: current.droneRepairOnCharge,
                 decisionPolicy: current.droneDecisionPolicy,
                 locationId: current.droneLocationId,
@@ -235,6 +237,7 @@ export class AutoDroneCoordinator {
             const result = await this.deps.droneAuto.runOnce({
                 repairEnabled: current.droneRepairEnabled,
                 repairThreshold: current.droneRepairThreshold,
+                repairTarget: current.droneRepairTarget,
                 repairOnCharge: current.droneRepairOnCharge,
                 decisionPolicy: current.droneDecisionPolicy,
                 decisionAutoEnabled: current.droneDecisionAutoEnabled,

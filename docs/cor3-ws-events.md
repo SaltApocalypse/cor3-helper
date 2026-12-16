@@ -435,9 +435,11 @@ reading `get.options` alone always reports "no event".
 
 - Mission selection is automatic: lowest `batteryCost`, then lowest
   `location.baseRisk`, then shortest `durationSeconds`.
-- Auto repair is optional. When enabled, it triggers when `battery.current < 30`
-  or `durability <= 60`, repairs to `targetDurability: 100`, and waits for the
-  repair to finish without launching another action.
+- Auto repair is optional. When enabled, it triggers when `durability` is at or
+  below the configured threshold, or when `battery.current < 30` with
+  repair-on-charge enabled, and repairs to the configured target durability
+  (integer 1–100, default 100, strictly greater than the threshold). It waits
+  for the repair to finish without launching another action.
 - Repair failure pauses auto expedition and reports the reason in `droneWarning`.
 - Drone decisions are always resolved with the aggressive policy.
 - The helper no longer waits for a full battery before launch; it launches when

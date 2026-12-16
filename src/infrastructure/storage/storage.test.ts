@@ -50,6 +50,8 @@ describe('SettingsRepository', () => {
         expect(defaults.autoDismissFailedJobsEnabled).toBe(false);
         expect(defaults.mercMinCreditsEnabled).toBe(false);
         expect(defaults.mercMinCredits).toBe(50000);
+        expect(defaults.droneRepairThreshold).toBe(60);
+        expect(defaults.droneRepairTarget).toBe(100);
 
         const updated = await repo.update({ uiLanguage: 'zh', autoDismissFailedJobsEnabled: true });
         expect(updated.uiLanguage).toBe('zh');
@@ -89,6 +91,34 @@ describe('SettingsRepository', () => {
         await area.set({ 'v2.settings': { schemaVersion: 1, writtenAt: 1, data } });
         const repo = new SettingsRepository(area, { now: () => 1 });
         expect((await repo.get()).droneDecisionPolicy).toBe('loot');
+    });
+
+    it('moves a legacy drone repair threshold of 100 below the default target', async () => {
+        const area = new MemoryStorageArea();
+        const data = {
+            ...settingsV1Schema.parse({}),
+            droneRepairThreshold: 100,
+            droneRepairTarget: 100,
+        };
+        await area.set({ 'v2.settings': { schemaVersion: 1, writtenAt: 1, data } });
+        const repo = new SettingsRepository(area, { now: () => 1 });
+        const settings = await repo.get();
+        expect(settings.droneRepairThreshold).toBe(99);
+        expect(settings.droneRepairTarget).toBe(100);
+    });
+
+    it('raises an invalid persisted repair target above its threshold', async () => {
+        const area = new MemoryStorageArea();
+        const data = {
+            ...settingsV1Schema.parse({}),
+            droneRepairThreshold: 60,
+            droneRepairTarget: 50,
+        };
+        await area.set({ 'v2.settings': { schemaVersion: 1, writtenAt: 1, data } });
+        const repo = new SettingsRepository(area, { now: () => 1 });
+        const settings = await repo.get();
+        expect(settings.droneRepairThreshold).toBe(60);
+        expect(settings.droneRepairTarget).toBe(61);
     });
 });
 

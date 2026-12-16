@@ -23,6 +23,7 @@ export function registerDroneHandlers(server: CoreRuntime['server'], deps: Drone
         const result = await game.droneAuto.runOnce({
             repairEnabled: current.droneRepairEnabled,
             repairThreshold: current.droneRepairThreshold,
+            repairTarget: current.droneRepairTarget,
             repairOnCharge: current.droneRepairOnCharge,
             decisionPolicy: current.droneDecisionPolicy,
             decisionAutoEnabled: current.droneDecisionAutoEnabled,
