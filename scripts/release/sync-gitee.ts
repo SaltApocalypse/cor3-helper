@@ -120,7 +120,10 @@ async function sync(): Promise<void> {
     if (blob.size !== asset.size) throw new Error('The downloaded ZIP size differs from the GitHub release asset.');
 
     const current = await request(`${giteeReleases}/${releasePath}`, giteeToken);
-    const saved = current.status === 404 ? null : releaseSchema.parse(await requireSuccess(current, 'Looking up the Gitee release').json());
+    // Gitee may return HTTP 200 with JSON null for a tag with no release.
+    const saved = current.status === 404 ? null : releaseSchema.nullable().parse(
+        await requireSuccess(current, 'Looking up the Gitee release').json(),
+    );
     const metadata = {
         tag_name: tag,
         name: source.name ?? tag,
