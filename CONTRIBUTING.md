@@ -91,6 +91,10 @@ GitHub Actions runs typecheck, lint, tests, and the build. It attaches `COR3 Hel
 
 Do not use `git push --tags`: the repository carries upstream v1 tags. Push the specific release tag.
 
+### Gitee mirror
+
+Configure a public Gitee repository as a one-way Pull mirror of GitHub. In the GitHub repository’s Actions settings, set the variable `GITEE_REPOSITORY` to `owner/repository` and the secret `GITEE_TOKEN` to a Gitee personal token with repository write access. The `Sync published release to Gitee` workflow waits for the mirrored tag and copies the release notes and extension ZIP after GitHub publishes the release. You can also run it on `v2` with an already published tag to retry a sync or copy a release created before the workflow was added.
+
 ## Code rules
 
 - All new source is TypeScript (`.ts`/`.tsx`). Do not add new `.js` source; `src/libs/` is vendored exception.
