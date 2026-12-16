@@ -27,7 +27,7 @@ Load the extension:
 3. Choose **Load unpacked** and select the generated `dist/` directory
 4. Open <https://cor3.gg> and test against the live game
 
-Re-run `npm run build` after source changes, then reload the extension.
+After source changes, run `npm run bump:build` and `npm run build`, then reload the extension.
 
 ## Project structure
 
@@ -61,7 +61,7 @@ npm run build
 The same checks run in GitHub Actions for pushes and pull requests targeting `v2`.
 
 4. Test the changed feature in Chrome against cor3.gg.
-5. Update the relevant documentation (`README`, `ARCHITECTURE`, `MODULES`, ADR and design notes) when behavior, layout or decisions change.
+5. Update the relevant guide under `docs/` when behavior or architecture decisions change.
 6. Local builds use `npm run bump:build` to increment `cor3Fork.build`. Release builds do not use the local build counter; see below.
 
 Formatting:
@@ -73,23 +73,7 @@ npm run format:check
 
 ## Release
 
-Releases are tag-driven. The tag must equal `package.json.version` plus `cor3Fork.releaseLabel`:
-
-```bash
-# 1. set "version" in package.json (for example 2.1.0)
-# 2. commit
-git add package.json package-lock.json
-git commit -m "chore(release): v2.1.0-<maintainer>"
-
-# 3. push the branch and the tag
-git push origin v2
-git tag v2.1.0-<maintainer>
-git push origin v2.1.0-<maintainer>
-```
-
-GitHub Actions runs typecheck, lint, tests, and the build. It attaches `COR3 Helper v2.1.0-<maintainer>.zip` to a GitHub Release draft for a maintainer to publish. A tag that does not match the committed version fails before building.
-
-Do not use `git push --tags`: the repository carries upstream v1 tags. Push the specific release tag.
+Maintainers update `package.json` and `package-lock.json`, then push a tag matching `v<version>-<releaseLabel>` on the release commit. GitHub Actions verifies the version, builds the extension and attaches the ZIP to a GitHub Release draft. Push only the intended release tag.
 
 ### Gitee mirror
 

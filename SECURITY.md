@@ -27,7 +27,7 @@ This extension runs client-side in the browser. It:
 - Does **not** persist authentication credentials. The game session token is held in memory and reacquired from the live page.
 - Redacts tokens, JWTs, cookies and session identifiers from logs and exports.
 
-Engineering-level token and logging rules are documented in [docs/security.md](./docs/security.md).
+Engineering rules for credentials, logs and permissions are in the [architecture decisions](./docs/architecture/README.md#长期决策adr).
 
 ## Response
 

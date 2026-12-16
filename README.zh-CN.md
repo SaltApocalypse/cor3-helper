@@ -17,7 +17,7 @@
 - 分支：`v2`
 - 架构：分层、强类型的 2.0 重写（domain / application / infrastructure / contexts）
 - 构建输出：`dist/`（Manifest V3）
-- 验证状态：`2.2.5-salta.396` 下 typecheck、lint、Vitest（153 个文件 / 1332 个测试）和构建均通过；PR 会运行同样的 CI 检查
+- 面向 `v2` 的 PR 会运行类型检查、Lint、Vitest 和构建
 - 已知缺口：静态物品目录仍需真实模块转储，后台/内容/portal 与 UI 渲染测试仍不完整
 
 ## 环境要求
@@ -48,18 +48,7 @@ npm run build:min
 
 ## 发布
 
-发布由 tag 驱动。修改 `package.json` 的 `version` 并推送匹配的 tag 后，GitHub Actions 会构建 `COR3 Helper v<version>-salta.zip` 并上传到 Release 草稿，由维护者在 GitHub Releases 手动发布。
-
-```bash
-# package.json: "version": "2.2.0"
-git add package.json package-lock.json
-git commit -m "chore(release): v2.2.0-salta"
-git tag v2.2.0-salta
-git push origin v2
-git push origin v2.2.0-salta
-```
-
-tag 必须等于 `<version>-<cor3Fork.releaseLabel>`。本地构建使用 `<version>-salta.<build>`；发布版使用 `<version>-salta`。两者共用 `COR3 Helper 2.0` 身份和扩展 key。
+发布由 tag 驱动，默认生成 GitHub Release 草稿。参见 [发布步骤](./CONTRIBUTING.md#release)。
 
 ## 常用命令
 
@@ -72,7 +61,7 @@ tag 必须等于 `<version>-<cor3Fork.releaseLabel>`。本地构建使用 `<vers
 | `npm test` | 运行 Vitest 单元测试 |
 | `npm run format` | 使用 Prettier 格式化源码 |
 | `npm run clean` | 删除 `dist/` 与 `dist-tools/` |
-| `npm run bump:build` | 功能性更新时递增 `cor3Fork.build` |
+| `npm run bump:build` | 修改扩展源码后递增 `cor3Fork.build` |
 | `npm run catalog` | 构建/校验静态物品目录 CLI |
 
 ## 目录结构
@@ -84,7 +73,7 @@ src/
   domains/         纯领域模型与规则
   application/     用例与端口
   infrastructure/  Chrome、存储、WebSocket、日志适配器
-  contexts/        background、content、main-world、popup、sidepanel、devtools、update
+  contexts/        background、content、main-world、popup、sidepanel、devtools
   ui/              Preact 组件、hooks、view models、i18n
   html/            Popup / 侧边栏 / DevTools HTML 与 CSS
   tools/           目录 CLI 与开发工具
@@ -96,13 +85,8 @@ manifest.json      Manifest V3 源文件（构建时注入版本号）
 
 ## 文档入口
 
-- [架构说明](./ARCHITECTURE.md)
-- [模块状态](./MODULES.md)
-- [架构决策记录](./docs/architecture/cor3-helper-2.0-architecture-decision-record.md)
-- [H8 后台拆分设计](./docs/architecture/cor3-helper-2.0-h8-background-decomposition-design.md)
-- [设置同步评估](./docs/architecture/cor3-helper-2.0-settings-sync-assessment.md)
+- [架构速读与模块入口](./docs/architecture/README.md)
 - [静态物品目录生成](./catalog/README.md)
-- [安全说明](./docs/security.md)
 
 ## 参与开发
 

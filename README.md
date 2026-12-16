@@ -17,7 +17,7 @@ This branch (`v2`) contains the **2.0 release line**. It is not the stable v1 ex
 - Branch: `v2`
 - Architecture: typed, layered 2.0 rewrite (domain / application / infrastructure / contexts)
 - Build output: `dist/` (Manifest V3)
-- Verification: typecheck, lint, Vitest (153 files / 1332 tests) and build pass at `2.2.5-salta.396`; CI runs the same checks on pull requests
+- CI runs typecheck, lint, Vitest and the build on pull requests to `v2`
 - Known gaps: the static catalog artifact still needs a real module dump, and background/content/portal plus UI rendering tests remain incomplete
 
 ## Requirements
@@ -48,18 +48,7 @@ npm run build:min
 
 ## Release
 
-Releases are tag-driven. Set `package.json` `version` and push a matching tag to build `COR3 Helper v<version>-salta.zip` and attach it to a GitHub Release draft. A maintainer publishes the draft from GitHub Releases.
-
-```bash
-# package.json: "version": "2.2.0"
-git add package.json package-lock.json
-git commit -m "chore(release): v2.2.0-salta"
-git tag v2.2.0-salta
-git push origin v2
-git push origin v2.2.0-salta
-```
-
-The tag must equal `<version>-<cor3Fork.releaseLabel>`. Local builds use `<version>-salta.<build>`; releases use `<version>-salta`. Both use the `COR3 Helper 2.0` identity and extension key.
+Releases are tag-driven and default to a GitHub Release draft. See the [release procedure](./CONTRIBUTING.md#release).
 
 ## Scripts
 
@@ -72,7 +61,7 @@ The tag must equal `<version>-<cor3Fork.releaseLabel>`. Local builds use `<versi
 | `npm test` | Vitest unit tests |
 | `npm run format` | Format source with Prettier |
 | `npm run clean` | Remove `dist/` and `dist-tools/` |
-| `npm run bump:build` | Increment `cor3Fork.build` for a functional update |
+| `npm run bump:build` | Increment `cor3Fork.build` after changing extension source |
 | `npm run catalog` | Build/validate the static item catalog CLI |
 
 ## Project structure
@@ -84,7 +73,7 @@ src/
   domains/         Pure domain model and rules
   application/     Use cases and ports
   infrastructure/  Chrome, storage, WebSocket and logging adapters
-  contexts/        background, content, main-world, popup, sidepanel, devtools, update
+  contexts/        background, content, main-world, popup, sidepanel, devtools
   ui/              Preact components, hooks, view models, i18n, update page
   html/            Popup / side panel / DevTools / update HTML and CSS
   tools/           Catalog CLI, release tooling and developer tooling
@@ -96,13 +85,8 @@ manifest.json      Manifest V3 source (version injected at build time)
 
 ## Documentation
 
-- [Architecture](./ARCHITECTURE.md)
-- [Module status](./MODULES.md)
-- [Architecture decision record](./docs/architecture/cor3-helper-2.0-architecture-decision-record.md)
-- [H8 background decomposition design](./docs/architecture/cor3-helper-2.0-h8-background-decomposition-design.md)
-- [Settings sync assessment](./docs/architecture/cor3-helper-2.0-settings-sync-assessment.md)
+- [Architecture and module map (Chinese)](./docs/architecture/README.md)
 - [Static catalog generation](./catalog/README.md)
-- [Security notes](./docs/security.md)
 
 ## Contributing
 
