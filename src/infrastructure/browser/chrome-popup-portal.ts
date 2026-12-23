@@ -17,6 +17,7 @@ import type { DroneState } from '../../domains/drone/model.js';
 import type { JobMarketDefinition } from '../../domains/jobs/markets.js';
 import { jobOfferSchema } from '../../contracts/jobs.js';
 import { loadoutDumpFileSchema, type LoadoutDumpFile } from '../../contracts/loadout.js';
+import { inventoryDumpFileSchema, type InventoryDumpFile } from '../../contracts/inventory.js';
 import { marketCompletedJobsSchema } from '../../contracts/market-completed-jobs.js';
 import { autoJobsScheduleStateSchema, autoJobsStatusSchema } from '../../contracts/auto-jobs.js';
 import { autoFinishLastRunSchema, autoFinishMarketSchema, autoFinishRunResultSchema, autoFinishUnknownJobSchema } from '../../contracts/auto-finish.js';
@@ -1129,6 +1130,10 @@ export class ChromePopupPortal implements PopupPortal {
 
     inventoryView(): Promise<{ ok: true; value: InventoryView } | { ok: false; error: { code: string; message: string } }> {
         return this.client.request('inventory.view', {}, inventoryViewSchema, 30000) as Promise<{ ok: true; value: InventoryView } | { ok: false; error: { code: string; message: string } }>;
+    }
+
+    dumpInventory(): Promise<{ ok: true; value: InventoryDumpFile } | { ok: false; error: { code: string; message: string } }> {
+        return this.client.request('inventory.dump', {}, inventoryDumpFileSchema, 90000);
     }
 
     sortInventory(mode: 'smart' | 'compact'): Promise<{ ok: true; value: InventorySortResult } | { ok: false; error: { code: string; message: string } }> {

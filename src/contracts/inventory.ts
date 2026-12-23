@@ -16,6 +16,7 @@ export const rawInventoryItemSchema = z.object({
     quantity: z.number().optional(),
     canSell: z.boolean().optional(),
     sellPrice: z.number().optional(),
+    baseValue: z.number().optional().catch(undefined),
     canCraft: z.boolean().optional(),
     canUse: z.boolean().optional(),
     tags: z.array(z.string()).optional(),
@@ -38,3 +39,10 @@ export const rawInventoryStashSchema = z.object({
 }).passthrough();
 
 export type RawInventoryStash = z.infer<typeof rawInventoryStashSchema>;
+
+export const inventoryDumpFileSchema = z.object({
+    fileName: z.string().min(1),
+    json: z.string().min(1),
+}).strict();
+
+export type InventoryDumpFile = z.infer<typeof inventoryDumpFileSchema>;

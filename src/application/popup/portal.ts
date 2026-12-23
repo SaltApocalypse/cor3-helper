@@ -20,6 +20,7 @@ import type { DroneState } from '../../domains/drone/model.js';
 import type { ExpeditionPauseNotice } from '../expeditions/pause.js';
 import type { LoadoutView } from '../loadout/view.js';
 import type { LoadoutDumpFile } from '../../contracts/loadout.js';
+import type { InventoryDumpFile } from '../../contracts/inventory.js';
 
 export type { LoadoutView } from '../loadout/view.js';
 
@@ -647,6 +648,7 @@ export interface PopupPortal {
     equipLoadoutSoftware(moduleConfigId: string): Promise<BridgeResult<void>>;
     unequipLoadoutSoftware(moduleConfigId: string): Promise<BridgeResult<void>>;
     inventoryView(): Promise<BridgeResult<InventoryView>>;
+    dumpInventory(): Promise<BridgeResult<InventoryDumpFile>>;
     specialistView(): Promise<BridgeResult<SpecialistState>>;
     purchaseSpecialist(purchase: SpecialistPurchase): Promise<BridgeResult<void>>;
     stashRenewStatus(): Promise<BridgeResult<StashRenewStatus>>;

@@ -65,6 +65,7 @@ const EXPECTED_BRIDGE_TYPES = [
     'expeditions.dismissPauseNotice',
     'expeditions.respond',
     'expeditions.view',
+    'inventory.dump',
     'inventory.previewFilter',
     'inventory.sellFilter',
     'inventory.sellItem',

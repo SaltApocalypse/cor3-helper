@@ -16,6 +16,7 @@ export interface InventoryItem {
     readonly quantity?: number | undefined;
     readonly canSell?: boolean | undefined;
     readonly sellPrice?: number | undefined;
+    readonly baseValue?: number | undefined;
     readonly canCraft?: boolean | undefined;
     readonly canUse?: boolean | undefined;
     readonly tags?: readonly string[] | undefined;

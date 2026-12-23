@@ -98,6 +98,7 @@ function mapItem(item: {
     readonly quantity?: number | undefined;
     readonly canSell?: boolean | undefined;
     readonly sellPrice?: number | undefined;
+    readonly baseValue?: number | undefined;
     readonly canCraft?: boolean | undefined;
     readonly canUse?: boolean | undefined;
     readonly tags?: readonly string[] | undefined;
@@ -120,6 +121,7 @@ function mapItem(item: {
         ...(item.quantity !== undefined ? { quantity: item.quantity } : {}),
         ...(item.canSell !== undefined ? { canSell: item.canSell } : {}),
         ...(item.sellPrice !== undefined ? { sellPrice: item.sellPrice } : {}),
+        ...(item.baseValue !== undefined ? { baseValue: item.baseValue } : {}),
         ...(item.canCraft !== undefined ? { canCraft: item.canCraft } : {}),
         ...(item.canUse !== undefined ? { canUse: item.canUse } : {}),
         ...(item.tags !== undefined ? { tags: item.tags } : {}),

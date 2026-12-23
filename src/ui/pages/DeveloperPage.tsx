@@ -29,6 +29,9 @@ export interface DeveloperPageProps {
     readonly onExportLoadout: () => void | Promise<void>;
     readonly loadoutDumpBusy: boolean;
     readonly loadoutDumpStatus: string;
+    readonly onExportInventory: () => void | Promise<void>;
+    readonly inventoryDumpBusy: boolean;
+    readonly inventoryDumpStatus: string;
     readonly debugLines: readonly DebugLogLine[];
     readonly debugLoading: boolean;
     readonly debugLive: boolean;
@@ -60,6 +63,9 @@ export function DeveloperPage({
     onExportLoadout,
     loadoutDumpBusy,
     loadoutDumpStatus,
+    onExportInventory,
+    inventoryDumpBusy,
+    inventoryDumpStatus,
     debugLines,
     debugLoading,
     debugLive,
@@ -223,8 +229,7 @@ export function DeveloperPage({
             id: 'developer.loadout',
             node: (
                 <GameSection
-                    title={t(language, 'developer.loadout.title')}
-                    description={t(language, 'developer.loadout.description')}
+                    title={t(language, 'developer.export.title')}
                     expanded={panelOpen['developer.loadout'] ?? false}
                     onOpenChange={(open) => onPanelOpenChange('developer.loadout', open)}
                 >
@@ -235,8 +240,15 @@ export function DeveloperPage({
                                 : t(language, 'developer.loadout.export')}
                         </ActionButton>
                     </div>
-                    {loadoutDumpStatus ? <p class="v2-muted">{loadoutDumpStatus}</p> : null}
-                    <p class="v2-muted">{t(language, 'developer.loadout.hint')}</p>
+                    {loadoutDumpStatus ? <p class="v2-muted" role="status">{loadoutDumpStatus}</p> : null}
+                    <div class="v2-actions">
+                        <ActionButton disabled={inventoryDumpBusy} onClick={() => void onExportInventory()}>
+                            {inventoryDumpBusy
+                                ? t(language, 'developer.inventory.reading')
+                                : t(language, 'developer.inventory.export')}
+                        </ActionButton>
+                    </div>
+                    {inventoryDumpStatus ? <p class="v2-muted" role="status">{inventoryDumpStatus}</p> : null}
                 </GameSection>
             ),
         },

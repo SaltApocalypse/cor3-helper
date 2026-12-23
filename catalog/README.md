@@ -6,11 +6,11 @@ come from real game data, not from hand-written fixtures.
 
 ## Capture from the extension
 
-The side panel Developer page has a "Loadout dump" tool that exports the raw
+The side panel Developer page has a "Data export" section that exports the raw
 `loadout:get.options` payload, so a WebSocket capture is no longer required:
 
 1. Open cor3.gg, then open the side panel and enable **Settings → Developer tools**.
-2. Go to **Developer → Loadout dump** and click **Export loadout dump**.
+2. Go to **Developer → Data export** and click **Export loadout data**.
 3. The downloaded `cor3-loadout-*.json` already contains
    `ownedHardware` / `ownedSoftware` at the top level. `_meta` is informational
    and is ignored by the passthrough `rawLoadoutSchema`.
@@ -23,6 +23,12 @@ npm run catalog -- from-loadout --input ~/Downloads/cor3-loadout-*.json \
 
 The same export is also available in the Chrome DevTools panel. A normal
 account only captures owned items; use a maxed account for a complete catalog.
+
+**Export inventory data** in the same section downloads one JSON record per
+owned warehouse item type, including items on the sorting table. Each record
+contains its configuration ID, name, rarity, image address, unit sale price,
+base value and description. Missing values are `null`. Stock counts and
+warehouse positions are excluded.
 
 ## Generate
 

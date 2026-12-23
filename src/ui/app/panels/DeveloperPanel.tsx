@@ -19,22 +19,26 @@ export interface DeveloperPanelProps {
 export function DeveloperPanel({ portal, connection, network, debug, settings, debugLive }: DeveloperPanelProps) {
     const [loadoutDumpBusy, setLoadoutDumpBusy] = useState(false);
     const [loadoutDumpStatus, setLoadoutDumpStatus] = useState('');
+    const [inventoryDumpBusy, setInventoryDumpBusy] = useState(false);
+    const [inventoryDumpStatus, setInventoryDumpStatus] = useState('');
 
-    const exportLoadout = async () => {
-        setLoadoutDumpBusy(true);
-        setLoadoutDumpStatus(t(settings.language, 'developer.loadout.reading'));
+    const exportData = async (kind: 'loadout' | 'inventory') => {
+        const setBusy = kind === 'loadout' ? setLoadoutDumpBusy : setInventoryDumpBusy;
+        const setStatus = kind === 'loadout' ? setLoadoutDumpStatus : setInventoryDumpStatus;
+        setBusy(true);
+        setStatus(t(settings.language, `developer.${kind}.reading`));
         try {
-            const response = await portal.dumpLoadout();
+            const response = await (kind === 'loadout' ? portal.dumpLoadout() : portal.dumpInventory());
             if (!response.ok) {
-                setLoadoutDumpStatus(response.error.message);
+                setStatus(response.error.message);
                 return;
             }
             portal.exportText(response.value.fileName, response.value.json);
-            setLoadoutDumpStatus(`${t(settings.language, 'developer.loadout.done')} · ${response.value.fileName}`);
+            setStatus(`${t(settings.language, `developer.${kind}.done`)} · ${response.value.fileName}`);
         } catch (error) {
-            setLoadoutDumpStatus(error instanceof Error ? error.message : String(error));
+            setStatus(error instanceof Error ? error.message : String(error));
         } finally {
-            setLoadoutDumpBusy(false);
+            setBusy(false);
         }
     };
 
@@ -63,9 +67,12 @@ export function DeveloperPanel({ portal, connection, network, debug, settings, d
                         : { snapshot: null, autoJobsDiagnostics: network.diagnostics?.autoJobs ?? null };
                 await portal.copyText(JSON.stringify(value, null, 2));
             }}
-            onExportLoadout={exportLoadout}
+            onExportLoadout={() => exportData('loadout')}
             loadoutDumpBusy={loadoutDumpBusy}
             loadoutDumpStatus={loadoutDumpStatus}
+            onExportInventory={() => exportData('inventory')}
+            inventoryDumpBusy={inventoryDumpBusy}
+            inventoryDumpStatus={inventoryDumpStatus}
             debugLines={debug.debugLogs}
             debugLoading={debug.debugLogsLoading}
             debugLive={debugLive}

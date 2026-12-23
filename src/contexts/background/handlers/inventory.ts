@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { buildOwnedItemDefinitions } from '../../../application/inventory/export.js';
+import { redact } from '../../../infrastructure/logging/logger.js';
 import { ok } from '../../../kernel/result.js';
 import type { CoreRuntime } from '../composition/core.js';
 import type { GameRuntime } from '../composition/game.js';
@@ -39,8 +41,36 @@ const inventoryBatchSellSchema = z.object({
 
 const inventorySortSchema = z.object({ mode: z.enum(['smart', 'compact']).default('smart') }).strict();
 
+function redactImageUrl(value: string | null): string | null {
+    if (!value) return null;
+    const base = 'https://cor3.gg';
+    if (!URL.canParse(value, base)) return null;
+    const url = new URL(value, base);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+    url.username = '';
+    url.password = '';
+    url.hash = '';
+    for (const key of [...url.searchParams.keys()]) {
+        if (/token|session|cookie|authorization|signature|^jwt$|^api[_-]?key$/i.test(key)) url.searchParams.delete(key);
+    }
+    return /^(?:https?:)?\/\//i.test(value) ? url.href : `${url.pathname}${url.search}`;
+}
+
 export function registerInventoryHandlers(server: CoreRuntime['server'], deps: InventoryHandlerDeps): void {
     const { core, game, automation } = deps;
+    server.register('inventory.dump', z.object({}).strict(), async () => {
+        const stash = await readWithRetry(() => game.inventoryAdapter.getStash(), 3);
+        if (!stash.ok) return { ok: false, error: { code: stash.error.code, message: stash.error.message } };
+        const items = buildOwnedItemDefinitions(stash.value).map((item) => ({
+            ...item,
+            imageUrl: redactImageUrl(item.imageUrl),
+        }));
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+        return ok({
+            fileName: `cor3-inventory-${stamp}.json`,
+            json: JSON.stringify(redact(items), null, 2),
+        });
+    });
     server.register('inventory.view', z.object({}).strict(), async () => {
         const stash = await readWithRetry(() => game.inventoryAdapter.getStash(), 3);
         if (!stash.ok) return { ok: false, error: { code: stash.error.code, message: stash.error.message } };
