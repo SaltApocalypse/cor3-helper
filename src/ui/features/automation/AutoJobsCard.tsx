@@ -59,6 +59,7 @@ export interface AutoJobsCardProps {
     readonly autoDismissCountdown: number | null;
     readonly settings: SettingsV1 | null;
     readonly toggleAutoDismissFailed: () => void | Promise<void>;
+    readonly toggleServerRecovery: () => void | Promise<void>;
     readonly jobMarketViews: readonly JobMarketView[];
     readonly marketKey: string;
     readonly now: number;
@@ -104,6 +105,7 @@ export function AutoJobsCard(props: AutoJobsCardProps) {
     autoDismissCountdown,
     settings,
     toggleAutoDismissFailed,
+    toggleServerRecovery,
     jobMarketViews,
     marketKey,
     now,
@@ -220,6 +222,19 @@ export function AutoJobsCard(props: AutoJobsCardProps) {
                         label={tr('Auto submit failed / expired jobs')}
                         title={settings?.autoDismissFailedJobsEnabled ? tr('Disable auto submit') : tr('Enable auto submit')}
                         onChange={() => void toggleAutoDismissFailed()}
+                    />
+                </div>
+
+                <div class="v2-automation-mode">
+                    <span class="v2-auto-complete-title">
+                        {tr('[Experimental] Recover missing server resources')}
+                        <InfoTip text={tr('A game server search may trigger maintenance and refresh missing job targets. With compatible SEARCH equipment, the extension searches once, then checks for the target again.')} />
+                    </span>
+                    <ToggleSwitch
+                        checked={settings?.autoJobServerRecoveryEnabled ?? false}
+                        disabled={!settings}
+                        label={tr('[Experimental] Recover missing server resources')}
+                        onChange={() => void toggleServerRecovery()}
                     />
                 </div>
 

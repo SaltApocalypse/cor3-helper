@@ -3,6 +3,7 @@ import { AutoJobRunner } from '../../../application/auto-job/runner.js';
 import { AutoJobQueueService } from '../../../application/auto-job/queue.js';
 import { decryptFileType } from '../../../domains/jobs/model.js';
 import { err, ok } from '../../../kernel/result.js';
+import { asServerId } from '../../../kernel/ids.js';
 import type { CoreRuntime } from './core.js';
 import type { GameRuntime } from './game.js';
 import { ChromeScheduler } from './chrome-scheduler.js';
@@ -209,6 +210,16 @@ export function createAutomationRuntime(core: CoreRuntime, game: GameRuntime): A
         specialists: game.specialistAdapter,
     });
 
+    const canUseGamePage = async (tabId?: number): Promise<boolean> => {
+        const state = await game.minigames.state(tabId);
+        return state.ok && !state.value.open;
+    };
+    const shouldStopJob = () => autoFinishRef?.isCancelRequested() === true || queueRef?.hasPendingCancellation() === true;
+    const resourceSearchEnabled = async () => {
+        const current = await settings.get();
+        return current.autoJobServerRecoveryEnabled && !current.helperMode;
+    };
+
     const jobExecution = new JobExecutionService(
         game.jobActions,
         (job) => routing.routeJobToMarket(job, 'complete'),
@@ -266,7 +277,7 @@ export function createAutomationRuntime(core: CoreRuntime, game: GameRuntime): A
         (job) => routing.routeJobToTarget(job),
         (job) => routing.refreshJobAfterTake(job),
         (job) => preflight.preflight(job),
-        () => autoFinishRef?.isCancelRequested() === true || queueRef?.hasPendingCancellation() === true,
+        shouldStopJob,
         () => humanDelay(),
         (message, data) => logger.info('auto-job', message, data),
         undefined,
@@ -275,6 +286,36 @@ export function createAutomationRuntime(core: CoreRuntime, game: GameRuntime): A
         stores.marketCompletedJobs,
         stores.jobState,
         resetAtForMarket,
+        {
+            enabled: resourceSearchEnabled,
+            search: async (job, resetAt) => {
+                if (!job.serverId || locks.hasResourceSearch(job.marketKey, job.id, resetAt)) return false;
+                if (!await resourceSearchEnabled() || !await canUseGamePage()) return false;
+                const snapshot = await game.snapshots.get();
+                const server = snapshot.ok ? snapshot.value.servers.get(asServerId(job.serverId)) : undefined;
+                if (!server?.typeName || server.maintenance.active || shouldStopJob()) return false;
+                const context = { jobId: job.id, marketKey: job.marketKey, serverId: server.id };
+                const loadout = await game.loadout.ensure({ ability: 'SEARCH', target: server.typeName, requiredPower: 1 });
+                if (!loadout.ok) {
+                    logger.info('auto-job', 'Skipped server resource search: no usable SEARCH loadout', { ...context, code: loadout.error.code });
+                    return false;
+                }
+                if (!await resourceSearchEnabled() || shouldStopJob() || tabs.gamePageUnavailable()) return false;
+                const reserved = await locks.reserveResourceSearch(job.marketKey, job.id, resetAt).catch(() => {
+                    logger.warn('auto-job', 'Could not record the server resource search', context);
+                    return false;
+                });
+                if (!reserved || shouldStopJob() || tabs.gamePageUnavailable()) return false;
+                const searched = await game.valuableAdapter.searchFiles(server.id, 15_000);
+                logger.info('auto-job', 'Searched server once for missing job resources', {
+                    ...context,
+                    ...(searched.ok ? { power: searched.value.searchPowerUsed ?? loadout.value.power } : { code: searched.error.code }),
+                });
+                if (!searched.ok) return false;
+                await humanDelay(1000, 1500);
+                return true;
+            },
+        },
     );
     const autoJobsRunner = new AutoJobRunner(jobExecution);
     autoJobsRunnerRef = autoJobsRunner;
@@ -294,10 +335,6 @@ export function createAutomationRuntime(core: CoreRuntime, game: GameRuntime): A
     });
     queueRef = queue;
 
-    const canUseGamePage = async (tabId?: number): Promise<boolean> => {
-        const state = await game.minigames.state(tabId);
-        return state.ok && !state.value.open;
-    };
     const autoFinish = new AutoFinishCoordinator({
         settings,
         scheduler,

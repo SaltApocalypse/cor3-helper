@@ -103,6 +103,7 @@ export function AutomationPanel({
                     autoDismissCountdown={autoJobs.autoDismissCountdown}
                     settings={settings.settings}
                     toggleAutoDismissFailed={autoJobs.toggleAutoDismissFailed}
+                    toggleServerRecovery={autoJobs.toggleServerRecovery}
                     jobMarketViews={jobViews.jobMarketViews}
                     marketKey={jobs.marketKey}
                     now={now}

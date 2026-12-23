@@ -8,6 +8,7 @@ export const MAX_RETRY_ATTEMPTS = 3;
  * must not strand it forever. After this window the budget is refreshed.
  */
 export const RETRY_BUDGET_COOLDOWN_MS = 10 * 60_000;
+const RESOURCE_SEARCH_RETENTION_MS = 7 * 24 * 60 * 60_000;
 
 export interface RetryAttempt {
     readonly count: number;
@@ -30,6 +31,8 @@ const retryCheckSchema = z.object({
 });
 export type JobRetryCheck = z.infer<typeof retryCheckSchema>;
 
+const resourceSearchSchema = z.object({ resetAt: z.string().nullable(), at: z.number().finite() });
+
 /**
  * Sole owner of the Auto Jobs job locks and retry budget. Persistence goes
  * through the existing automation state store; no other module mutates these
@@ -41,6 +44,7 @@ export class JobLockRegistry {
     private readonly locks = new Map<string, LockEntry>();
     private readonly attempts = new Map<string, RetryAttempt>();
     private readonly checks = new Map<string, JobRetryCheck>();
+    private readonly resourceSearches = new Map<string, z.infer<typeof resourceSearchSchema>>();
     finishStartAt: number | null = null;
 
     constructor(
@@ -131,6 +135,20 @@ export class JobLockRegistry {
         return this.attempts.get(jobIdentityKey(marketKey, jobId))?.count ?? 0;
     }
 
+    hasResourceSearch(marketKey: string, jobId: string, resetAt: string | null): boolean {
+        const entry = this.resourceSearches.get(jobIdentityKey(marketKey, jobId));
+        return entry !== undefined && this.now() - entry.at < RESOURCE_SEARCH_RETENTION_MS
+            && (entry.resetAt === resetAt || entry.resetAt === null || resetAt === null);
+    }
+
+    async reserveResourceSearch(marketKey: string, jobId: string, resetAt: string | null): Promise<boolean> {
+        if (this.hasResourceSearch(marketKey, jobId, resetAt)) return false;
+        this.resourceSearches.set(jobIdentityKey(marketKey, jobId), { resetAt, at: this.now() });
+        // Record before sending because even a failed response can follow a search that ran.
+        await this.persist('running');
+        return true;
+    }
+
     recordRetry(marketKey: string, jobId: string, resetAt: string | null): void {
         const now = this.now();
         const key = jobIdentityKey(marketKey, jobId);
@@ -188,14 +206,26 @@ export class JobLockRegistry {
         }
         const attempts: Record<string, RetryAttempt> = {};
         for (const [key, entry] of this.attempts) attempts[key] = entry;
+        for (const [key, entry] of this.resourceSearches) {
+            if (this.now() - entry.at >= RESOURCE_SEARCH_RETENTION_MS) this.resourceSearches.delete(key);
+        }
         await this.state.set('auto-jobs', {
             phase,
-            payload: { locks, retryAttempts: attempts, retryChecks: Object.fromEntries(this.checks), finishStartAt: this.finishStartAt },
+            payload: {
+                locks, retryAttempts: attempts, retryChecks: Object.fromEntries(this.checks), finishStartAt: this.finishStartAt,
+                ...(this.resourceSearches.size > 0 ? { resourceSearches: Object.fromEntries(this.resourceSearches) } : {}),
+            },
         });
     }
 
     /** Restore from the `auto-jobs` automation state entry during bootstrap. */
     restore(payload: Readonly<Record<string, unknown>>): void {
+        const searches = z.record(z.string(), resourceSearchSchema).safeParse(payload.resourceSearches);
+        if (searches.success) {
+            for (const [key, entry] of Object.entries(searches.data)) {
+                if (jobIdentityParts(key) && this.now() - entry.at < RESOURCE_SEARCH_RETENTION_MS) this.resourceSearches.set(key, entry);
+            }
+        }
         const startAt = z.number().finite().positive().safeParse(payload.finishStartAt);
         this.finishStartAt = startAt.success ? startAt.data : null;
         const checks = z.record(z.string(), retryCheckSchema).safeParse(payload.retryChecks);

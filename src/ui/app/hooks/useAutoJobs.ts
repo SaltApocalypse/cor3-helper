@@ -31,6 +31,7 @@ export interface AutoJobsState {
     readonly toggleAutoCompleteType: (type: JobOffer['type']) => Promise<void>;
     readonly toggleAllAutoCompleteTypes: () => Promise<void>;
     readonly toggleAutoDismissFailed: () => Promise<void>;
+    readonly toggleServerRecovery: () => Promise<void>;
 }
 
 export function useAutoJobs(portal: PopupPortal, deps: AutoJobsDeps): AutoJobsState {
@@ -102,6 +103,13 @@ export function useAutoJobs(portal: PopupPortal, deps: AutoJobsDeps): AutoJobsSt
         }
     }, [portal, settings, setJobStatus, setSettings]);
 
+    const toggleServerRecovery = useCallback(async () => {
+        if (!settings) return;
+        const response = await portal.updateSettings({ autoJobServerRecoveryEnabled: !settings.autoJobServerRecoveryEnabled });
+        if (response.ok) setSettings(response.value);
+        else setJobStatus(response.error.message);
+    }, [portal, settings, setJobStatus, setSettings]);
+
     const runAutoDismissNow = useCallback(async () => {
         const response = await portal.dismissFailedJobs();
         if (response.ok) {
@@ -137,5 +145,6 @@ export function useAutoJobs(portal: PopupPortal, deps: AutoJobsDeps): AutoJobsSt
         toggleAutoCompleteType,
         toggleAllAutoCompleteTypes,
         toggleAutoDismissFailed,
+        toggleServerRecovery,
     };
 }

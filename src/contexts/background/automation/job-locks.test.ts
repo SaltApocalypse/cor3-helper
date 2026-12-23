@@ -7,6 +7,17 @@ function makeRegistry(now = { value: 1_000 }) {
     return { registry: new JobLockRegistry(store, () => now.value), store, now };
 }
 
+it('does not reserve another server search for the same job after restoring the worker', async () => {
+    const first = makeRegistry();
+    expect(await first.registry.reserveResourceSearch('home', 'job-1', 'reset-a')).toBe(true);
+    const patch = vi.mocked(first.store.set).mock.calls[0]![1];
+    const restarted = makeRegistry();
+    restarted.registry.restore(patch.payload ?? {});
+    expect(await restarted.registry.reserveResourceSearch('home', 'job-1', null)).toBe(false);
+    expect(await restarted.registry.reserveResourceSearch('dark', 'job-1', 'reset-a')).toBe(true);
+    expect(await restarted.registry.reserveResourceSearch('home', 'job-1', 'reset-b')).toBe(true);
+});
+
 describe('JobLockRegistry retry budget', () => {
     it('exhausts the budget after the configured attempts', () => {
         const { registry } = makeRegistry();

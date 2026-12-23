@@ -15,6 +15,17 @@ describe('ChromeTabJobActionAdapter', () => {
         expect((await adapter.getServerLogs('s')).ok).toBe(true);
     });
 
+    it('distinguishes a confirmed empty list from a reply without the requested list', async () => {
+        const adapter = new ChromeTabJobActionAdapter({
+            findCor3Tab: async () => 1,
+            send: async (_tab, message) => (message as { kind?: string }).kind === 'getLogs'
+                ? { ok: true, value: { logs: [] } }
+                : { ok: true, value: {} },
+        });
+        expect(await adapter.getServerLogs('s')).toEqual({ ok: true, value: [] });
+        expect(await adapter.getTransit('s')).toEqual({ ok: true, value: [], missingTargetUnconfirmed: true });
+    });
+
     it('maps desktop folders, files, and analysis', async () => {
         const adapter = new ChromeTabJobActionAdapter({
             findCor3Tab: async () => 1,

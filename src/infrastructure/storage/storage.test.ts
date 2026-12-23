@@ -48,6 +48,7 @@ describe('SettingsRepository', () => {
         expect(defaults.saiFileHighlightEnabled).toBe(false);
         expect(defaults.autoCompleteJobTypes).toHaveLength(9);
         expect(defaults.autoDismissFailedJobsEnabled).toBe(false);
+        expect(defaults.autoJobServerRecoveryEnabled).toBe(false);
         expect(defaults.mercMinCreditsEnabled).toBe(false);
         expect(defaults.mercMinCredits).toBe(50000);
         expect(defaults.droneRepairThreshold).toBe(60);

@@ -47,6 +47,63 @@ function actions() {
 }
 
 describe('JobExecutionService', () => {
+    function withServerRecovery(port: JobActionPort, recover: (job: JobOffer, resetAt: string | null) => Promise<boolean>) {
+        return new JobExecutionService(
+            port, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined,
+            undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined,
+            { enabled: async () => true, search: recover },
+        );
+    }
+
+    it('searches once after a successful log read without a matching target, then downloads the matching log', async () => {
+        const fake = actions();
+        fake.port.getServerLogs = vi.fn<JobActionPort['getServerLogs']>()
+            .mockResolvedValueOnce({ ok: true, value: [{ seq: 1, message: '', jobId: 'other' }] })
+            .mockResolvedValueOnce({ ok: true, value: [{ seq: 2, message: '', jobId: 'job1' }] });
+        fake.port.downloadLog = vi.fn(fake.port.downloadLog);
+        const recover = vi.fn(async () => true);
+        const offer = job('Log Download');
+        const result = await withServerRecovery(fake.port, recover).executeDetailed(offer);
+        expect(result.ok).toBe(true);
+        expect(recover).toHaveBeenCalledExactlyOnceWith(offer, null);
+        expect(fake.port.getServerLogs).toHaveBeenCalledTimes(2);
+        expect(fake.port.downloadLog).toHaveBeenCalledExactlyOnceWith('server1', 2);
+    });
+
+    it('skips cleanup recovery on a failed or unconfirmed transit read, and stops when SEARCH is unavailable', async () => {
+        const fake = actions();
+        fake.port.getTransit = vi.fn<JobActionPort['getTransit']>()
+            .mockResolvedValueOnce({ ok: false, error: { code: 'GAME_TIMEOUT', message: 'Timed out' } })
+            .mockResolvedValueOnce({ ok: true, value: [], missingTargetUnconfirmed: true })
+            .mockResolvedValueOnce({ ok: true, value: [] });
+        const recover = vi.fn(async () => false);
+        const service = withServerRecovery(fake.port, recover);
+        const offer = job('IP Cleanup', { alreadyTaken: true });
+        expect((await service.executeDetailed(offer)).ok).toBe(false);
+        expect((await service.executeDetailed(offer)).ok).toBe(false);
+        expect(recover).not.toHaveBeenCalled();
+        expect((await service.executeDetailed(offer)).ok).toBe(false);
+        expect(recover).toHaveBeenCalledOnce();
+        expect(fake.port.getTransit).toHaveBeenCalledTimes(3);
+        expect(fake.calls).toEqual([]);
+    });
+
+    it('searches when the IP in the job conditions is missing and removes only that IP after it appears', async () => {
+        const fake = actions();
+        const unrelated = { ip: '192.0.2.1', source: 'job', jobId: 'other' };
+        fake.port.getTransit = vi.fn<JobActionPort['getTransit']>()
+            .mockResolvedValueOnce({ ok: true, value: [unrelated] })
+            .mockResolvedValueOnce({ ok: true, value: [unrelated, { ip: '192.0.2.2' }] });
+        const recover = vi.fn(async () => true);
+        const result = await withServerRecovery(fake.port, recover).executeDetailed(job('IP Cleanup', {
+            alreadyTaken: true,
+            conditions: [{ type: 'DeleteIps', details: { ips: ['192.0.2.2'] } }],
+        }));
+        expect(result.ok).toBe(true);
+        expect(recover).toHaveBeenCalledOnce();
+        expect(fake.calls).toEqual(['remove:192.0.2.2', 'complete']);
+    });
+
     it('completes a claimable taken job without taking it again', async () => {
         const fake = actions();
         const service = new JobExecutionService(fake.port);

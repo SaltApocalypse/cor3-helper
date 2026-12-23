@@ -1,10 +1,14 @@
-import type { DownloadFile, FileAnalysis, JobActionPort, ServerFile, ServerLog, TransitEntry } from '../../application/auto-job/job-actions.js';
+import type { DownloadFile, FileAnalysis, JobActionPort, ServerFile, ServerLog, ServerResourceRead, TransitEntry } from '../../application/auto-job/job-actions.js';
 import type { JobOffer } from '../../domains/jobs/model.js';
 import type { GameError } from '../../application/game/ports.js';
 import { unwrapTabResult } from './tab-response.js';
 import type { JobReward } from '../../application/auto-job/runner.js';
 import { err, ok, type Result } from '../../kernel/result.js';
 import type { TabMessagePort } from '../auth/chrome-tab-auth-adapter.js';
+
+function resourceList<T>(entries: readonly T[], rawCount?: number): ServerResourceRead<readonly T[]> {
+    return entries.length === rawCount ? ok(entries) : { ok: true, value: entries, missingTargetUnconfirmed: true };
+}
 
 export class ChromeTabJobActionAdapter implements JobActionPort {
     constructor(private readonly tabs: TabMessagePort) {}
@@ -34,34 +38,36 @@ export class ChromeTabJobActionAdapter implements JobActionPort {
         return ok({ credits: job.rewardCredits, reputation: job.rewardReputation, renown: 0 });
     }
 
-    async getServerFiles(serverId: string): Promise<Result<readonly ServerFile[], GameError>> {
+    async getServerFiles(serverId: string): Promise<ServerResourceRead<readonly ServerFile[]>> {
         const result = await this.action('getFiles', { serverId });
         if (!result.ok) return result;
         const data = result.value as { files?: unknown } | null;
-        if (!Array.isArray(data?.files)) return ok([]);
-        return ok(data.files.filter((entry): entry is Record<string, unknown> => !!entry && typeof entry === 'object').map((entry) => ({
+        if (!Array.isArray(data?.files)) return resourceList([]);
+        const files = data.files.filter((entry): entry is Record<string, unknown> => !!entry && typeof entry === 'object').map((entry) => ({
             fileId: typeof entry.fileId === 'string' ? entry.fileId : '',
             name: typeof entry.name === 'string' ? entry.name : '',
             ...(typeof entry.jobId === 'string' ? { jobId: entry.jobId } : {}),
             ...(typeof entry.source === 'string' ? { source: entry.source } : {}),
             ...(entry.isEncrypted === true ? { isEncrypted: true } : {}),
-        })).filter((entry) => entry.fileId.length > 0));
+        })).filter((entry) => entry.fileId.length > 0);
+        return resourceList(files, data.files.length);
     }
 
     async deleteFile(serverId: string, fileId: string): Promise<Result<void, GameError>> {
         return this.actionVoid('deleteFile', { serverId, fileId });
     }
 
-    async getServerLogs(serverId: string): Promise<Result<readonly ServerLog[], GameError>> {
+    async getServerLogs(serverId: string): Promise<ServerResourceRead<readonly ServerLog[]>> {
         const result = await this.action('getLogs', { serverId });
         if (!result.ok) return result;
         const data = result.value as { logs?: unknown } | null;
-        if (!Array.isArray(data?.logs)) return ok([]);
-        return ok(data.logs.filter((entry): entry is Record<string, unknown> => !!entry && typeof entry === 'object').map((entry) => ({
+        if (!Array.isArray(data?.logs)) return resourceList([]);
+        const logs = data.logs.filter((entry): entry is Record<string, unknown> => !!entry && typeof entry === 'object').map((entry) => ({
             seq: typeof entry.seq === 'number' ? entry.seq : 0,
             message: typeof entry.message === 'string' ? entry.message : '',
             ...(typeof entry.jobId === 'string' ? { jobId: entry.jobId } : {}),
-        })).filter((entry) => entry.seq > 0));
+        })).filter((entry) => entry.seq > 0);
+        return resourceList(logs, data.logs.length);
     }
 
     async deleteLog(serverId: string, seq: number): Promise<Result<void, GameError>> {
@@ -76,16 +82,17 @@ export class ChromeTabJobActionAdapter implements JobActionPort {
         return this.actionVoid('downloadFile', { serverId, fileId });
     }
 
-    async getTransit(serverId: string): Promise<Result<readonly TransitEntry[], GameError>> {
+    async getTransit(serverId: string): Promise<ServerResourceRead<readonly TransitEntry[]>> {
         const result = await this.action('getTransit', { serverId });
         if (!result.ok) return result;
         const data = result.value as { ips?: unknown } | null;
-        if (!Array.isArray(data?.ips)) return ok([]);
-        return ok(data.ips.filter((entry): entry is Record<string, unknown> => !!entry && typeof entry === 'object').map((entry) => ({
+        if (!Array.isArray(data?.ips)) return resourceList([]);
+        const ips = data.ips.filter((entry): entry is Record<string, unknown> => !!entry && typeof entry === 'object').map((entry) => ({
             ip: typeof entry.ip === 'string' ? entry.ip : '',
             ...(typeof entry.source === 'string' ? { source: entry.source } : {}),
             ...(typeof entry.jobId === 'string' ? { jobId: entry.jobId } : {}),
-        })).filter((entry) => entry.ip.length > 0));
+        })).filter((entry) => entry.ip.length > 0);
+        return resourceList(ips, data.ips.length);
     }
 
     async addTransit(serverId: string, ip: string): Promise<Result<void, GameError>> {

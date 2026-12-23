@@ -37,16 +37,19 @@ export interface FileAnalysis {
     readonly source: string | null;
 }
 
+/** Some game replies lack the requested list. Preserve the empty fallback for callers without using it as evidence of absence. */
+export type ServerResourceRead<T> = Result<T, GameError> & { readonly missingTargetUnconfirmed?: true };
+
 export interface JobActionPort {
     take(job: JobOffer): Promise<Result<void, GameError>>;
     complete(job: JobOffer): Promise<Result<JobReward, GameError>>;
-    getServerFiles(serverId: string): Promise<Result<readonly ServerFile[], GameError>>;
+    getServerFiles(serverId: string): Promise<ServerResourceRead<readonly ServerFile[]>>;
     deleteFile(serverId: string, fileId: string): Promise<Result<void, GameError>>;
-    getServerLogs(serverId: string): Promise<Result<readonly ServerLog[], GameError>>;
+    getServerLogs(serverId: string): Promise<ServerResourceRead<readonly ServerLog[]>>;
     deleteLog(serverId: string, seq: number): Promise<Result<void, GameError>>;
     downloadLog(serverId: string, seq: number): Promise<Result<void, GameError>>;
     downloadFile(serverId: string, fileId: string): Promise<Result<void, GameError>>;
-    getTransit(serverId: string): Promise<Result<readonly TransitEntry[], GameError>>;
+    getTransit(serverId: string): Promise<ServerResourceRead<readonly TransitEntry[]>>;
     addTransit(serverId: string, ip: string): Promise<Result<void, GameError>>;
     removeTransit(serverId: string, ip: string): Promise<Result<void, GameError>>;
     uploadFile(serverId: string, name: string): Promise<Result<void, GameError>>;

@@ -3,7 +3,7 @@ import { isServerTargetMissingMessage } from '../../domains/jobs/errors.js';
 import type { GameError } from '../game/ports.js';
 import { err, ok, type Result } from '../../kernel/result.js';
 import type { JobExecutionPort, JobReward } from './runner.js';
-import { conditionsOf, fileReferencesFromConditions, ipsFromConditions, type DownloadFile, type FileAnalysis, type JobActionPort } from './job-actions.js';
+import { conditionsOf, fileReferencesFromConditions, ipsFromConditions, type DownloadFile, type FileAnalysis, type JobActionPort, type ServerResourceRead } from './job-actions.js';
 import type { MinigamePort } from './minigame-port.js';
 import type { JobStateRecorderPort, JobStateSession } from './job-state-recorder.js';
 import type { JobStateStorePort } from './job-state-port.js';
@@ -183,6 +183,10 @@ export class JobExecutionService implements JobExecutionPort {
         private readonly completions?: MarketCompletionStorePort,
         private readonly jobStates?: Pick<JobStateStorePort, 'get' | 'list' | 'getWithHealth' | 'listWithHealth'>,
         private readonly resetAtForMarket?: (marketKey: string) => string | null,
+        private readonly serverRecovery?: {
+            readonly enabled: () => Promise<boolean>;
+            readonly search: (job: JobOffer, resetAt: string | null) => Promise<boolean>;
+        },
     ) {}
 
     async execute(job: JobOffer): Promise<Result<JobReward, GameError>> {
@@ -357,13 +361,18 @@ export class JobExecutionService implements JobExecutionPort {
     }
 
     private async cleanupIps(job: JobOffer, state: JobStateSession | null, executionResetAt: string | null): Promise<Result<JobReward, JobExecutionError>> {
-        let ips = ipsFromConditions(job, 'DeleteIps');
-        if (ips.length === 0) {
-            const transit = await this.actions.getTransit(job.serverId!);
-            if (transit.ok) {
-                ips = transit.value.filter((entry) => entry.source === 'job' && entry.jobId === job.id).map((entry) => entry.ip);
-            }
+        const expected = ipsFromConditions(job, 'DeleteIps');
+        let ips = expected;
+        if (expected.length === 0 || await this.serverRecovery?.enabled()) {
+            const target = await this.readServerTarget(job, executionResetAt, () => this.actions.getTransit(job.serverId!), (entries) => {
+                const matching = expected.length > 0
+                    ? entries.filter((entry) => expected.includes(entry.ip))
+                    : entries.filter((entry) => entry.source === 'job' && entry.jobId === job.id);
+                return matching.length > 0 ? matching.map((entry) => entry.ip) : undefined;
+            });
+            if (target.ok && !target.missingTargetUnconfirmed) ips = target.value ?? [];
         }
+        if (this.shouldStop?.()) return err({ code: 'JOB_CANCELLED', message: 'Job run cancelled' });
         if (ips.length === 0) return err({ code: 'ACTION_FAILED', message: 'No IPs found to remove' });
         for (const ip of ips) {
             const result = await this.actions.removeTransit(job.serverId!, ip);
@@ -388,9 +397,10 @@ export class JobExecutionService implements JobExecutionPort {
     }
 
     private async deleteLog(job: JobOffer, state: JobStateSession | null, executionResetAt: string | null): Promise<Result<JobReward, JobExecutionError>> {
-        const logs = await this.actions.getServerLogs(job.serverId!);
+        const logs = await this.readServerTarget(job, executionResetAt, () => this.actions.getServerLogs(job.serverId!),
+            (entries) => entries.find((log) => log.jobId === job.id));
         if (!logs.ok) return err({ code: 'ACTION_FAILED', message: logs.error.message });
-        const target = logs.value.find((log) => log.jobId === job.id);
+        const target = logs.value;
         if (!target) return this.completeWithTransientRetry(job, state, executionResetAt);
         const result = await this.actions.deleteLog(job.serverId!, target.seq);
         if (!result.ok) return err({ code: 'ACTION_FAILED', message: result.error.message });
@@ -398,9 +408,10 @@ export class JobExecutionService implements JobExecutionPort {
     }
 
     private async downloadLog(job: JobOffer, state: JobStateSession | null, executionResetAt: string | null): Promise<Result<JobReward, JobExecutionError>> {
-        const logs = await this.actions.getServerLogs(job.serverId!);
+        const logs = await this.readServerTarget(job, executionResetAt, () => this.actions.getServerLogs(job.serverId!),
+            (entries) => entries.find((log) => log.jobId === job.id));
         if (!logs.ok) return err({ code: 'ACTION_FAILED', message: logs.error.message });
-        const target = logs.value.find((log) => log.jobId === job.id);
+        const target = logs.value;
         if (!target) return this.completeWithTransientRetry(job, state, executionResetAt);
         const result = await this.actions.downloadLog(job.serverId!, target.seq);
         if (!result.ok) return err({ code: 'ACTION_FAILED', message: result.error.message });
@@ -408,9 +419,10 @@ export class JobExecutionService implements JobExecutionPort {
     }
 
     private async downloadFile(job: JobOffer, state: JobStateSession | null, executionResetAt: string | null): Promise<Result<JobReward, JobExecutionError>> {
-        const files = await this.actions.getServerFiles(job.serverId!);
+        const files = await this.readServerTarget(job, executionResetAt, () => this.actions.getServerFiles(job.serverId!),
+            (entries) => entries.find((file) => file.jobId === job.id));
         if (!files.ok) return err({ code: 'ACTION_FAILED', message: files.error.message });
-        const target = files.value.find((file) => file.jobId === job.id);
+        const target = files.value;
         if (!target) return this.completeWithTransientRetry(job, state, executionResetAt);
         const result = await this.actions.downloadFile(job.serverId!, target.fileId);
         if (!result.ok) return err({ code: 'ACTION_FAILED', message: result.error.message });
@@ -420,6 +432,29 @@ export class JobExecutionService implements JobExecutionPort {
             return this.decryptAndComplete(job, download.value, state, executionResetAt);
         }
         return this.completeWithTransientRetry(job, state, executionResetAt);
+    }
+
+    private async readServerTarget<T, Match>(
+        job: JobOffer,
+        resetAt: string | null,
+        read: () => Promise<ServerResourceRead<T>>,
+        find: (entries: T) => Match | undefined,
+    ): Promise<ServerResourceRead<Match | undefined>> {
+        const initial = await read();
+        if (!initial.ok) return initial;
+        const target = find(initial.value);
+        if (target !== undefined || !this.serverRecovery) return ok(target);
+        if (initial.missingTargetUnconfirmed) return { ok: true, value: undefined, missingTargetUnconfirmed: true };
+        if (this.shouldStop?.()) return err({ code: 'JOB_CANCELLED', message: 'Job run cancelled' });
+        const searched = await this.serverRecovery.search(job, resetAt);
+        if (this.shouldStop?.()) return err({ code: 'JOB_CANCELLED', message: 'Job run cancelled' });
+        if (!searched) return ok(undefined);
+        const refreshed = await read();
+        if (!refreshed.ok) return refreshed;
+        const refreshedTarget = find(refreshed.value);
+        return refreshedTarget === undefined && refreshed.missingTargetUnconfirmed
+            ? { ok: true, value: undefined, missingTargetUnconfirmed: true }
+            : ok(refreshedTarget);
     }
 
     private async fileDecryption(job: JobOffer, state: JobStateSession | null, executionResetAt: string | null): Promise<Result<JobReward, JobExecutionError>> {

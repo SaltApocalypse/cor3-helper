@@ -108,6 +108,8 @@ export const ZH_MESSAGES: Readonly<Record<string, string>> = {
     'Expand auto complete options': '展开自动完成选项',
     'Select all': '全选',
     'Auto submit failed / expired jobs': '自动提交失败/过期任务',
+    '[Experimental] Recover missing server resources': '【实验性】自动处理服务器问题',
+    'A game server search may trigger maintenance and refresh missing job targets. With compatible SEARCH equipment, the extension searches once, then checks for the target again.': '游戏内搜索可能触发服务器维护，从而刷新缺失的任务目标。有匹配的 SEARCH 装备时，扩展只搜索一次，再检查目标是否出现。',
     'Submitting a failed or expired job applies its reputation penalty, if any.': '提交失败或过期任务会结算其声望惩罚（如果有）。',
     'Disable auto submit': '禁用自动提交',
     'Enable auto submit': '启用自动提交',
